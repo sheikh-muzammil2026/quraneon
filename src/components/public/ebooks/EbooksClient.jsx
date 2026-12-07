@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useState, useMemo } from "react";
 import {
@@ -14,76 +15,80 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function EbooksClient({ initialEbooks = [] }) {
+  const { t, formatNumber } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("সকল");
+  const [selectedCategory, setSelectedCategory] = useState("__all__");
   const [activeBook, setActiveBook] = useState(null);
 
-  const defaultEbooks = useMemo(() => [
-    {
-      id: "book-1",
-      numBn: "০১",
-      title: "তাজবীদের সহজ পাঠ ও অনুশীলন",
-      author: siteConfig.ebookAuthors.educationPanel,
-      pages: "১২০ পৃষ্ঠা",
-      price: "$2 (ফ্রি প্রিভিউ)",
-      category: "তাজবীদ",
-      description:
-        "কুরআন শুদ্ধ তিলাওয়াতের মৌলিক নিয়মাবলি সহজ ভাষায় লিখিত আন্তর্জাতিক প্র্যাক্টিক্যাল গাইড বুক।",
-      image:
-        "https://images.unsplash.com/photo-1609599006353-e629aaabfeae?q=80&w=600&auto=format&fit=crop",
-      isSpotlight: true,
-    },
-    {
-      id: "book-2",
-      numBn: "০২",
-      title: "দৈনন্দিন মাসনূন দোয়া ও সকাল-সন্ধ্যার জিকির",
-      author: siteConfig.ebookAuthors.researchDepartment,
-      pages: "৬৪ পৃষ্ঠা",
-      price: "ফ্রি (Free)",
-      category: "দোয়া",
-      description:
-        "সহীহ হাদীসভিত্তিক দৈনন্দিন জীবনের সকল জরুরি মাসনূন দোয়া ও সকাল-সন্ধ্যার প্রামাণ্য জিকির।",
-      image:
-        "https://images.unsplash.com/photo-1585036156171-384164a8c675?q=80&w=600&auto=format&fit=crop",
-    },
-    {
-      id: "book-3",
-      numBn: "০৩",
-      title: "আত-তামরীনুল কুরআনী (মাশক নির্দেশিকা)",
-      author: "আন্তর্জাতিক ক্বিরাত পরিষদ",
-      pages: "১৮০ পৃষ্ঠা",
-      price: "$3 (ফ্রি প্রিভিউ)",
-      category: "মাশক ও অনুশীলন",
-      description:
-        "হরফের মাখরাজ ও সিফাত দ্রুত আয়ত্ত করার প্র্যাকটিস এক্সারসাইজ শিট ও নির্দেশিকা।",
-      image:
-        "https://images.unsplash.com/photo-1542816417-0983c9c9ad53?q=80&w=600&auto=format&fit=crop",
-      isTinted: true,
-    },
-    {
-      id: "book-4",
-      numBn: "০৪",
-      title: "তারতীল ও সুরের সৌন্দর্যসহ কুরআন পাঠ",
-      author: siteConfig.ebookAuthors.teacherCouncil,
-      pages: "৮০ পৃষ্ঠা",
-      price: "ফ্রি (Free)",
-      category: "তিলাওয়াত",
-      description:
-        "তারতীল ও সুরের সৌন্দর্যসহ কুরআন তিলাওয়াতের আন্তর্জাতিক নিয়মাবলি।",
-      image:
-        "https://images.unsplash.com/photo-1519817650390-64a93db51149?q=80&w=600&auto=format&fit=crop",
-    },
-  ], []);
+  const padNum = (n) => formatNumber(n < 10 ? `0${n}` : `${n}`);
+
+  const defaultEbooks = useMemo(
+    () => [
+      {
+        id: "book-1",
+        numLabel: padNum(1),
+        title: t("home.fallbackBook1Title"),
+        author: t("brand.chairmanName"),
+        pages: t("home.fallbackBook1Pages"),
+        price: t("home.freeLabel"),
+        category: t("home.fallbackBook1Cat"),
+        description: t("home.fallbackBook1Desc"),
+        image:
+          "https://images.unsplash.com/photo-1609599006353-e629aaabfeae?q=80&w=600&auto=format&fit=crop",
+        isSpotlight: true,
+      },
+      {
+        id: "book-2",
+        numLabel: padNum(2),
+        title: t("home.fallbackBook2Title"),
+        author: t("brand.chairmanName"),
+        pages: t("home.fallbackBook2Pages"),
+        price: t("home.freeLabel"),
+        category: t("home.fallbackBook2Cat"),
+        description: t("home.fallbackBook2Desc"),
+        image:
+          "https://images.unsplash.com/photo-1585036156171-384164a8c675?q=80&w=600&auto=format&fit=crop",
+      },
+      {
+        id: "book-3",
+        numLabel: padNum(3),
+        title: t("home.fallbackBook3Title"),
+        author: t("brand.chairmanName"),
+        pages: t("home.fallbackBook3Pages"),
+        price: t("home.freeLabel"),
+        category: t("home.fallbackBook3Cat"),
+        description: t("home.fallbackBook3Desc"),
+        image:
+          "https://images.unsplash.com/photo-1542816417-0983c9c9ad53?q=80&w=600&auto=format&fit=crop",
+        isTinted: true,
+      },
+      {
+        id: "book-4",
+        numLabel: padNum(4),
+        title: t("home.fallbackBook4Title"),
+        author: t("brand.chairmanName"),
+        pages: t("home.fallbackBook4Pages"),
+        price: t("home.freeLabel"),
+        category: t("home.fallbackBook4Cat"),
+        description: t("home.fallbackBook4Desc"),
+        image:
+          "https://images.unsplash.com/photo-1519817650390-64a93db51149?q=80&w=600&auto=format&fit=crop",
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, formatNumber]
+  );
 
   const handleDownloadBook = (book) => {
     const targetUrl = String(book?.pdfUrl || book?.downloadUrl || "").trim();
     if (targetUrl) {
       window.open(targetUrl, "_blank", "noopener,noreferrer");
-      toast.success(`"${book.title}" পিডিএফ খোলা হয়েছে।`);
+      toast.success(t("ebooks.openedPdfToast", { title: book.title }));
     } else {
-      toast.info(`"${book.title}"-এর পিডিএফ শীঘ্রই যুক্ত করা হবে।`);
+      toast.info(t("ebooks.comingSoonToast", { title: book.title }));
     }
   };
 
@@ -92,14 +97,17 @@ export default function EbooksClient({ initialEbooks = [] }) {
       return initialEbooks.map((b, idx) => ({
         ...b,
         id: String(b._id || b.id || `ebook-${idx}`),
-        numBn: b.numBn || String(idx + 1).padStart(2, "0").replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]),
-        title: b.title || b.titleBn || "ই-বুক",
-        author: b.author || siteConfig.ebookAuthors.defaultAuthor,
-        pages: b.pages || (b.fileSize ? `PDF • ${b.fileSize}` : "ডিজিটাল PDF"),
+        numLabel: padNum(idx + 1),
+        title: b.title || b.titleBn || t("nav.ebooks"),
+        author:
+          b.author ||
+          siteConfig.ebookAuthors?.defaultAuthor ||
+          t("brand.chairmanName"),
+        pages: b.pages || (b.fileSize ? `PDF • ${b.fileSize}` : "Digital PDF"),
         fileSize: b.fileSize || "",
         pdfUrl: b.pdfUrl || b.downloadUrl || "",
-        price: b.price || "ফ্রি (Free)",
-        category: b.category || "কুরআন শিক্ষা",
+        price: b.price || t("home.freeLabel"),
+        category: b.category || t("home.facultyDefaultDept"),
         description: b.description || "",
         image:
           b.coverImage ||
@@ -109,12 +117,16 @@ export default function EbooksClient({ initialEbooks = [] }) {
       }));
     }
     return defaultEbooks;
-  }, [initialEbooks, defaultEbooks]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialEbooks, defaultEbooks, t, formatNumber]);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(ebooks.map((b) => b.category)));
-    return ["সকল", ...unique];
-  }, [ebooks]);
+    return [
+      { key: "__all__", label: t("common.all") },
+      ...unique.map((c) => ({ key: c, label: c })),
+    ];
+  }, [ebooks, t]);
 
   const filtered = useMemo(() => {
     return ebooks.filter((b) => {
@@ -123,79 +135,77 @@ export default function EbooksClient({ initialEbooks = [] }) {
         b.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
         b.category.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCat =
-        selectedCategory === "সকল" || b.category === selectedCategory;
+        selectedCategory === "__all__" || b.category === selectedCategory;
       return matchesSearch && matchesCat;
     });
   }, [ebooks, searchTerm, selectedCategory]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#F4F9FF] via-white to-[#E3F2FD]/45 font-bornomala">
+    <div className="min-h-screen bg-gradient-to-b from-[#F4F9FF] via-white to-[#E3F2FD]/45 dark:from-[#081226] dark:via-[#0B1730] dark:to-[#0F1F3D] font-bornomala transition-colors duration-200">
       {/* UPPER DARK ARCHITECTURAL HERO BAND */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] text-white pt-12 pb-28 sm:pt-16 sm:pb-32">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] dark:from-[#04112B] dark:via-[#081D45] dark:to-[#0D3270] text-white pt-12 pb-28 sm:pt-16 sm:pb-32">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-15 bg-lattice"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#2196F3]/30 blur-3xl"
+          className="pointer-events-none absolute -top-24 end-1/4 h-80 w-80 rounded-full bg-[#2196F3]/30 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-10 h-64 w-64 rounded-full bg-[#90CAF9]/15 blur-3xl"
+          className="pointer-events-none absolute bottom-0 start-10 h-64 w-64 rounded-full bg-[#90CAF9]/15 blur-3xl"
         />
 
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-4 py-1.5 text-xs font-bold text-[#90CAF9] mb-4">
             <Library className="w-3.5 h-3.5" />
-            <span>ডিজিটাল ইসলামিক লাইব্রেরি</span>
+            <span>{t("ebooks.badge")}</span>
           </div>
 
           <h1 className="text-2xl sm:text-4xl lg:text-[44px] font-extrabold tracking-tight leading-[1.2] text-white">
-            {siteConfig.identity.name.shortBn}{" "}
+            {t("brand.short")}{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#90CAF9] to-white">
-              ডিজিটাল ই-বুক লাইব্রেরি
+              {t("ebooks.title")}
             </span>
           </h1>
 
           <p className="mt-3.5 text-xs sm:text-base text-[#E3F2FD]/90 max-w-2xl mx-auto leading-relaxed">
-            কুরআন ও ইসলামিক স্টাডিজের বিশুদ্ধ বইসমূহ বিনামূল্যে নমুনা পড়ে
-            দেখুন এবং অনলাইনে পড়ুন ও সংগ্রহ করুন।
+            {t("ebooks.subtitle")}
           </p>
         </div>
       </section>
 
-      {/* OVERLAPPING FLOATING SEARCH & FILTER DOCK (-mt-16) */}
+      {/* OVERLAPPING FLOATING SEARCH & FILTER DOCK */}
       <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20">
-        <div className="rounded-3xl bg-white border border-[#90CAF9]/80 p-5 sm:p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.16)] space-y-4">
+        <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#244785] p-5 sm:p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.16)] dark:shadow-black/40 space-y-4">
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3.5">
-            {/* Search Input */}
             <div className="relative flex-1">
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="বইয়ের নাম, লেখক বা বিষয় খুঁজুন..."
-                className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white pl-11 pr-4 py-3 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#2196F3] focus:ring-2 focus:ring-[#2196F3]/20 transition"
+                placeholder={t("ebooks.searchPlaceholder")}
+                className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#162C54] ps-11 pe-4 py-3 text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#2196F3] focus:ring-2 focus:ring-[#2196F3]/20 transition"
               />
-              <Search className="w-4 h-4 text-[#2196F3] absolute left-4 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#2196F3] absolute start-4 top-1/2 -translate-y-1/2" />
             </div>
 
-            {/* Category Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
               {categories.map((cat) => {
-                const isActive = selectedCategory === cat;
+                const isActive = selectedCategory === cat.key;
                 return (
                   <button
-                    key={cat}
+                    key={cat.key}
                     type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${isActive
-                        ? "bg-[#0D47A1] text-white shadow-xs"
-                        : "bg-[#F4F9FF] text-[#0D47A1] border border-[#90CAF9]/70 hover:bg-[#E3F2FD]"
-                      }`}
+                    onClick={() => setSelectedCategory(cat.key)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
+                      isActive
+                        ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-xs"
+                        : "bg-[#F4F9FF] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/70 dark:border-[#244785] hover:bg-[#E3F2FD] dark:hover:bg-[#1A3566]"
+                    }`}
                   >
-                    {cat}
+                    {cat.label}
                   </button>
                 );
               })}
@@ -206,60 +216,63 @@ export default function EbooksClient({ initialEbooks = [] }) {
 
       {/* MAIN CONTENT SECTION */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-10">
-        {/* Editorial Split Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#90CAF9]/50">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white border border-[#90CAF9]/80 px-3.5 py-1 text-xs font-bold text-[#0D47A1] shadow-2xs">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 text-[#2196F3]" />
-              <span>প্রামাণ্য প্রকাশনা ও গাইড বুক</span>
+              <span>{t("ebooks.sectionBadge")}</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D47A1] tracking-tight">
-              নির্বাচিত{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0D47A1] to-[#2196F3]">
-                ই-বুক সংগ্রহশালা
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D47A1] dark:text-white tracking-tight">
+              {t("ebooks.sectionTitleStart")}{" "}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0D47A1] to-[#2196F3] dark:from-[#64B5F6] dark:to-[#90CAF9]">
+                {t("ebooks.sectionTitleHighlight")}
               </span>
             </h2>
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-600 max-w-md lg:text-right">
-            প্রতিটি বইয়ের নমুনা পৃষ্ঠা প্রিভিউ দেখে সরাসরি ডিজিটাল সংস্করণ
-            ডাউনলোড বা সংগ্রহ করুন।
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md lg:text-end">
+            {t("ebooks.sectionSubtitle")}
           </p>
         </div>
 
-        {/* Empty Search State */}
         {filtered.length === 0 ? (
-          <div className="rounded-3xl bg-white border-2 border-dashed border-[#90CAF9] p-12 text-center max-w-lg mx-auto space-y-3 shadow-soft">
+          <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border-2 border-dashed border-[#90CAF9] dark:border-[#244785] p-12 text-center max-w-lg mx-auto space-y-3 shadow-soft">
             <BookOpen className="w-10 h-10 text-[#2196F3] mx-auto" />
-            <h3 className="text-lg font-extrabold text-[#0D47A1]">
-              কোনো বই খুঁজে পাওয়া যায়নি
+            <h3 className="text-lg font-extrabold text-[#0D47A1] dark:text-white">
+              {t("ebooks.noMatchTitle")}
             </h3>
-            <p className="text-xs text-slate-600">
-              অন্য কোনো কীওয়ার্ড দিয়ে অনুসন্ধান করুন অথবা ফিল্টার পরিবর্তন করুন।
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {t("ebooks.noMatchDesc")}
             </p>
             <button
               type="button"
               onClick={() => {
                 setSearchTerm("");
-                setSelectedCategory("সকল");
+                setSelectedCategory("__all__");
               }}
               className="btn-outline text-xs mt-2"
             >
-              সব বই দেখুন
+              {t("ebooks.viewAllBtn")}
             </button>
           </div>
         ) : (
-          /* ASYMMETRIC 12-COLUMN BENTO GRID */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
             {filtered.map((book) => {
-              const isFree = book.price.includes("ফ্রি");
+              const isFree =
+                !book.price ||
+                book.price.includes("ফ্রি") ||
+                book.price.includes("مجاني") ||
+                book.price.toLowerCase().includes("free");
 
-              // CARD STYLE 1: Dark Navy Spotlight Featured Book (Full 12 Cols on Desktop when index 0 & spotlight)
-              if (book.isSpotlight && selectedCategory === "সকল" && !searchTerm) {
+              if (
+                book.isSpotlight &&
+                selectedCategory === "__all__" &&
+                !searchTerm
+              ) {
                 return (
                   <article
                     key={book.id}
-                    className="lg:col-span-12 group relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] text-white shadow-[0_20px_50px_-15px_rgba(13,71,161,0.3)] transition-all duration-300 hover:-translate-y-1"
+                    className="lg:col-span-12 group relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] dark:from-[#0A1E46] dark:via-[#0F2F6B] dark:to-[#15418D] text-white shadow-[0_20px_50px_-15px_rgba(13,71,161,0.3)] dark:border dark:border-[#244785] transition-all duration-300 hover:-translate-y-1"
                   >
                     <div
                       aria-hidden="true"
@@ -267,11 +280,10 @@ export default function EbooksClient({ initialEbooks = [] }) {
                     />
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -bottom-20 -right-20 h-72 w-72 rounded-full bg-[#2196F3]/35 blur-3xl"
+                      className="pointer-events-none absolute -bottom-20 -end-20 h-72 w-72 rounded-full bg-[#2196F3]/35 blur-3xl"
                     />
 
                     <div className="relative grid grid-cols-1 lg:grid-cols-12 items-center gap-6 p-6 sm:p-8 lg:p-10">
-                      {/* Left 3D Hardcover Book Presentation (4 Cols) */}
                       <div className="lg:col-span-4 flex justify-center">
                         <div className="relative w-40 h-56 sm:w-44 sm:h-60 rounded-r-xl rounded-l-xs shadow-[12px_18px_30px_-8px_rgba(0,0,0,0.45)] overflow-hidden border border-white/25 transition-transform duration-300 group-hover:-translate-y-1.5 group-hover:rotate-1">
                           <img
@@ -291,11 +303,10 @@ export default function EbooksClient({ initialEbooks = [] }) {
                         </div>
                       </div>
 
-                      {/* Right Metadata & Docked Actions (8 Cols) */}
-                      <div className="lg:col-span-8 space-y-5 text-center lg:text-left">
+                      <div className="lg:col-span-8 space-y-5 text-center lg:text-start">
                         <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
                           <span className="rounded-lg bg-white/15 px-3 py-1 text-xs font-extrabold text-[#90CAF9]">
-                            {book.numBn} • ফিচার্ড ই-বুক
+                            {t("ebooks.featuredLabel", { num: book.numLabel })}
                           </span>
                           <span className="rounded-full bg-[#2196F3] px-3 py-1 text-[11px] font-bold text-white">
                             {book.category}
@@ -311,21 +322,20 @@ export default function EbooksClient({ initialEbooks = [] }) {
                             {book.title}
                           </h3>
                           <p className="text-xs sm:text-sm font-semibold text-[#90CAF9]">
-                            লেখক / সম্পাদনা: {book.author}
+                            {t("ebooks.authorEditorLabel")}: {book.author}
                           </p>
                           <p className="text-xs sm:text-sm text-[#E3F2FD]/90 max-w-2xl mx-auto lg:mx-0 leading-relaxed pt-1">
                             {book.description}
                           </p>
                         </div>
 
-                        {/* Docked Action Bar */}
                         <div className="pt-4 border-t border-white/15 flex flex-wrap items-center justify-center lg:justify-between gap-4">
                           <div>
                             <span className="text-[11px] text-[#90CAF9] block">
-                              হাদিয়া / মূল্য
+                              {t("home.priceLabel")}
                             </span>
                             <span className="text-xl sm:text-2xl font-extrabold text-white">
-                              {book.price}
+                              {isFree ? t("home.freeLabel") : book.price}
                             </span>
                           </div>
 
@@ -336,16 +346,20 @@ export default function EbooksClient({ initialEbooks = [] }) {
                               className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 backdrop-blur-xs hover:bg-white/20 px-5 py-3 text-xs sm:text-sm font-bold text-white transition cursor-pointer"
                             >
                               <Eye className="w-4 h-4 text-[#90CAF9]" />
-                              <span>নমুনা পড়ুন</span>
+                              <span>{t("ebooks.readSampleBtn")}</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => handleDownloadBook(book)}
-                              className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-[#E3F2FD] px-6 py-3 text-xs sm:text-sm font-extrabold text-[#0D47A1] shadow-lg transition cursor-pointer"
+                              className="inline-flex items-center gap-2 rounded-xl bg-white dark:bg-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#1976D2] px-6 py-3 text-xs sm:text-sm font-extrabold text-[#0D47A1] dark:text-white shadow-lg transition cursor-pointer"
                             >
-                              <Download className="w-4 h-4 text-[#2196F3]" />
-                              <span>{book.pdfUrl ? "ডাউনলোড করুন" : "সংগ্রহ করুন"}</span>
+                              <Download className="w-4 h-4 text-[#2196F3] dark:text-white" />
+                              <span>
+                                {book.pdfUrl
+                                  ? t("ebooks.downloadBtn")
+                                  : t("ebooks.collectBtn")}
+                              </span>
                             </button>
                           </div>
                         </div>
@@ -355,33 +369,32 @@ export default function EbooksClient({ initialEbooks = [] }) {
                 );
               }
 
-              // CARD STYLE 2 & 3: Crisp White & Tinted #F4F9FF 3D Hardcover Book Cards (4 Cols each)
               const isTinted = book.isTinted;
               return (
                 <article
                   key={book.id}
-                  className={`lg:col-span-4 group rounded-3xl overflow-hidden border shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] hover:border-[#2196F3] transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between ${isTinted
-                      ? "bg-[#F4F9FF] border-[#90CAF9]/80"
-                      : "bg-white border-[#90CAF9]/70"
-                    }`}
+                  className={`lg:col-span-4 group rounded-3xl overflow-hidden border shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 hover:border-[#2196F3] transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between ${
+                    isTinted
+                      ? "bg-[#F4F9FF] dark:bg-[#13264A] border-[#90CAF9]/80 dark:border-[#244785]"
+                      : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#1E3A6D]"
+                  }`}
                 >
                   <div>
-                    {/* 3D Book Stage */}
                     <div
-                      className={`relative h-56 p-6 flex items-center justify-center overflow-hidden border-b border-[#90CAF9]/35 ${isTinted
-                          ? "bg-gradient-to-b from-[#E3F2FD]/80 to-[#F4F9FF]"
-                          : "bg-gradient-to-b from-[#E3F2FD]/65 to-white"
-                        }`}
+                      className={`relative h-56 p-6 flex items-center justify-center overflow-hidden border-b border-[#90CAF9]/35 dark:border-[#1E3A6D] ${
+                        isTinted
+                          ? "bg-gradient-to-b from-[#E3F2FD]/80 to-[#F4F9FF] dark:from-[#162C54] dark:to-[#13264A]"
+                          : "bg-gradient-to-b from-[#E3F2FD]/65 to-white dark:from-[#162C54] dark:to-[#0F1F3D]"
+                      }`}
                     >
-                      <span className="absolute top-3.5 left-3.5 rounded-full bg-white/95 border border-[#90CAF9]/70 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1]">
+                      <span className="absolute top-3.5 start-3.5 rounded-full bg-white/95 dark:bg-[#0F1F3D]/95 border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
                         {book.category}
                       </span>
 
-                      <span className="absolute top-3.5 right-3.5 rounded-lg bg-[#0D47A1] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                        {book.numBn}
+                      <span className="absolute top-3.5 end-3.5 rounded-lg bg-[#0D47A1] dark:bg-[#2196F3] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        {book.numLabel}
                       </span>
 
-                      {/* 3D Book Mockup */}
                       <div
                         onClick={() => setActiveBook(book)}
                         className="relative mt-2 w-32 h-44 rounded-r-lg rounded-l-xs shadow-[10px_14px_24px_-6px_rgba(7,43,102,0.32)] transition-transform duration-300 group-hover:-translate-y-1.5 group-hover:rotate-1 overflow-hidden cursor-pointer bg-[#0D47A1]"
@@ -398,41 +411,45 @@ export default function EbooksClient({ initialEbooks = [] }) {
                       </div>
                     </div>
 
-                    {/* Metadata Body */}
                     <div className="p-6 pb-4 space-y-2">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#2196F3]">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#2196F3] dark:text-[#64B5F6]">
                         <FileText className="w-3.5 h-3.5 shrink-0" />
-                        <span>{book.pages} • PDF</span>
+                        <span>{book.pages}</span>
                       </div>
 
-                      <h3 className="font-extrabold text-base sm:text-lg text-[#0D47A1] line-clamp-1 group-hover:text-[#2196F3] transition-colors">
+                      <h3 className="font-extrabold text-base sm:text-lg text-[#0D47A1] dark:text-white line-clamp-1 group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors">
                         {book.title}
                       </h3>
 
-                      <p className="text-xs font-semibold text-slate-600">
+                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                         {book.author}
                       </p>
 
-                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed pt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed pt-0.5">
                         {book.description}
                       </p>
                     </div>
                   </div>
 
-                  {/* Docked Price & Action Footer */}
                   <div
-                    className={`px-6 py-4 border-t border-[#90CAF9]/45 flex items-center justify-between gap-2 ${isTinted ? "bg-white" : "bg-[#F4F9FF]/80"
-                      }`}
+                    className={`px-6 py-4 border-t border-[#90CAF9]/45 dark:border-[#1E3A6D] flex items-center justify-between gap-2 ${
+                      isTinted
+                        ? "bg-white dark:bg-[#0F1F3D]"
+                        : "bg-[#F4F9FF]/80 dark:bg-[#13264A]"
+                    }`}
                   >
                     <div>
-                      <span className="text-[10px] font-semibold text-slate-500 block">
-                        হাদিয়া / মূল্য
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block">
+                        {t("home.priceLabel")}
                       </span>
                       <span
-                        className={`font-extrabold text-base ${isFree ? "text-emerald-600" : "text-[#0D47A1]"
-                          }`}
+                        className={`font-extrabold text-base ${
+                          isFree
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-[#0D47A1] dark:text-white"
+                        }`}
                       >
-                        {book.price}
+                        {isFree ? t("home.freeLabel") : book.price}
                       </span>
                     </div>
 
@@ -440,8 +457,8 @@ export default function EbooksClient({ initialEbooks = [] }) {
                       <button
                         type="button"
                         onClick={() => setActiveBook(book)}
-                        className="p-2 rounded-xl border border-[#90CAF9]/80 bg-white text-[#0D47A1] hover:text-[#2196F3] hover:bg-[#E3F2FD] transition cursor-pointer"
-                        title="নমুনা পড়ুন"
+                        className="p-2 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0F1F3D] text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
+                        title={t("ebooks.readSampleBtn")}
                       >
                         <Eye className="w-4 h-4" />
                       </button>
@@ -452,7 +469,11 @@ export default function EbooksClient({ initialEbooks = [] }) {
                         className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:shadow-md transition cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>{book.pdfUrl ? "ডাউনলোড" : "সংগ্রহ"}</span>
+                        <span>
+                          {book.pdfUrl
+                            ? t("ebooks.downloadBtn")
+                            : t("ebooks.collectBtn")}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -471,13 +492,12 @@ export default function EbooksClient({ initialEbooks = [] }) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="rounded-3xl bg-white border border-[#90CAF9]/80 max-w-lg w-full overflow-hidden shadow-2xl"
+            className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#244785] max-w-lg w-full overflow-hidden shadow-2xl"
           >
-            {/* Modal Header */}
             <div className="px-6 py-4 bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#1565C0] text-white flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold text-[#90CAF9] uppercase tracking-wider block">
-                  নমুনা পৃষ্ঠা প্রিভিউ • {activeBook.category}
+                  {t("ebooks.samplePreviewTag")} • {activeBook.category}
                 </span>
                 <h3 className="text-base sm:text-lg font-extrabold truncate mt-0.5">
                   {activeBook.title}
@@ -488,55 +508,54 @@ export default function EbooksClient({ initialEbooks = [] }) {
                 type="button"
                 onClick={() => setActiveBook(null)}
                 className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
-                aria-label="Close modal"
+                aria-label={t("common.close")}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="p-6 space-y-4">
-              <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/70 p-4 text-xs leading-relaxed space-y-2.5 text-slate-700">
-                <p className="font-extrabold text-[#0D47A1] text-sm">
-                  বইয়ের পরিচিতি ও তথ্য:
+              <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] p-4 text-xs leading-relaxed space-y-2.5 text-slate-700 dark:text-slate-200">
+                <p className="font-extrabold text-[#0D47A1] dark:text-white text-sm">
+                  {t("ebooks.bookInfoHeading")}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="rounded-full bg-white border border-[#90CAF9]/70 px-2.5 py-0.5 font-bold text-[#072B66]">
-                    লেখক: {activeBook.author}
+                  <span className="rounded-full bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("home.authorLabel")}: {activeBook.author}
                   </span>
                   {activeBook.pages && (
-                    <span className="rounded-full bg-white border border-[#90CAF9]/70 px-2.5 py-0.5 font-bold text-[#0D47A1]">
+                    <span className="rounded-full bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                       {activeBook.pages}
                     </span>
                   )}
                   {activeBook.fileSize && (
-                    <span className="rounded-full bg-white border border-[#90CAF9]/70 px-2.5 py-0.5 font-bold text-[#072B66] font-ubuntu-sans">
+                    <span className="rounded-full bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 font-bold text-[#072B66] dark:text-[#90CAF9] font-ubuntu-sans">
                       {activeBook.fileSize}
                     </span>
                   )}
                 </div>
                 {activeBook.description ? (
-                  <p className="text-slate-700 leading-relaxed pt-1">
+                  <p className="text-slate-700 dark:text-slate-300 leading-relaxed pt-1">
                     {activeBook.description}
                   </p>
                 ) : (
                   <div className="space-y-1.5">
                     <p className="flex items-center gap-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
-                      <span>০১. বিশুদ্ধ মাখরাজ ও হরফের উচ্চারণ স্থানসমূহ</span>
+                      <span>{t("ebooks.defaultBullet1")}</span>
                     </p>
                     <p className="flex items-center gap-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
-                      <span>০২. গুন্নাহ ও তাজবীদের ব্যবহারিক প্রয়োগ</span>
+                      <span>{t("ebooks.defaultBullet2")}</span>
                     </p>
                     <p className="flex items-center gap-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
-                      <span>০৩. প্রতিদিনের তারতীল ও অনুশীলন চার্ট</span>
+                      <span>{t("ebooks.defaultBullet3")}</span>
                     </p>
                   </div>
                 )}
-                <p className="text-emerald-700 font-bold pt-2 border-t border-[#90CAF9]/40">
-                  সম্পূর্ণ বইটি পড়ার জন্য নিচের বাটনে ক্লিক করে পিডিএফ ডাউনলোড বা ওপেন করুন।
+                <p className="text-emerald-700 dark:text-emerald-400 font-bold pt-2 border-t border-[#90CAF9]/40 dark:border-[#1E3A6D]">
+                  {t("ebooks.modalFooterNote")}
                 </p>
               </div>
 
@@ -546,7 +565,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
                   onClick={() => setActiveBook(null)}
                   className="btn-outline"
                 >
-                  বন্ধ করুন
+                  {t("common.close")}
                 </button>
                 <button
                   type="button"
@@ -557,7 +576,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-5 py-2.5 text-xs font-bold text-white shadow-md cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{activeBook.pdfUrl ? "PDF পড়ুন / ডাউনলোড" : "ডাউনলোড করুন"}</span>
+                  <span>{t("ebooks.readDownload")}</span>
                 </button>
               </div>
             </div>

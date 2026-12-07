@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { normalizeLeavePolicy } from "@/lib/leave-policy-defaults";
 
 /**
  * Resolves the Express backend base URL from environment variables.
@@ -559,6 +560,14 @@ export async function fetchTeacherLeavesServer(params = {}) {
   if (Array.isArray(res.data?.leaves)) return res.data.leaves;
   if (Array.isArray(res.data)) return res.data;
   return [];
+}
+
+export async function fetchLeavePolicyServer() {
+  const res = await expressFetch("/api/leave-policies", { auth: true });
+  if (res.ok && res.data?.policy) {
+    return normalizeLeavePolicy(res.data.policy);
+  }
+  return normalizeLeavePolicy(null);
 }
 
 export async function fetchTeacherDailyAttendanceServer(params = {}) {

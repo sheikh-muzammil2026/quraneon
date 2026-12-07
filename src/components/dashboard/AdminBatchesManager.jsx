@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import {
-  Users,
   UserPlus,
   GraduationCap,
   Layers,
@@ -23,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function AdminBatchesManager({
   initialTeachers = [],
@@ -30,6 +30,7 @@ export default function AdminBatchesManager({
   initialAssignments = [],
   initialCourses = [],
 }) {
+  const { t, formatNumber } = useLanguage();
   const [teachers, setTeachers] = useState(() =>
     (Array.isArray(initialTeachers) ? initialTeachers : []).filter(
       (u) => (u.status || "active") === "active"
@@ -114,7 +115,7 @@ export default function AdminBatchesManager({
       setCourses(courseList);
     } catch (err) {
       console.error("Failed to load batch management data:", err);
-      toast.error("ব্যাচ ও শিক্ষক-শিক্ষার্থী তথ্য লোড করতে সমস্যা হয়েছে।");
+      toast.error(t("batches.errLoadData"));
     } finally {
       setLoading(false);
     }
@@ -173,7 +174,6 @@ export default function AdminBatchesManager({
     );
   }, [students, batchStudentSearch]);
 
-  // Helper counts for directory cards
   const teacherLoadMap = useMemo(() => {
     const map = {};
     for (const a of assignments) {
@@ -192,11 +192,13 @@ export default function AdminBatchesManager({
       for (const sid of a.studentIds || []) {
         const key = String(sid);
         if (!map[key]) map[key] = [];
-        map[key].push(a.type === "batch" ? a.name : `১-টু-১ (${a.teacherName})`);
+        map[key].push(
+          a.type === "batch" ? a.name : `${t("studentModal.oneToOneBadge")} (${a.teacherName})`
+        );
       }
     }
     return map;
-  }, [assignments]);
+  }, [assignments, t]);
 
   // ================= BATCH HANDLERS =================
   const openCreateBatchModal = (prefillTeacherId = "") => {
@@ -238,11 +240,11 @@ export default function AdminBatchesManager({
   const handleSaveBatch = async (e) => {
     e.preventDefault();
     if (!batchForm.name.trim()) {
-      toast.error("ব্যাচের নাম লিখুন।");
+      toast.error(t("batches.errBatchNameReq"));
       return;
     }
     if (!batchForm.teacherId) {
-      toast.error("একজন শিক্ষক নির্বাচন করুন।");
+      toast.error(t("batches.errTeacherReq"));
       return;
     }
 
@@ -267,16 +269,16 @@ export default function AdminBatchesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "ব্যাচ সফলভাবে সংরক্ষিত হয়েছে।");
+        toast.success(t("batches.batchSavedToast"));
         setBatchModalOpen(false);
         setEditingBatch(null);
         loadAllData();
       } else {
-        toast.error(data.message || "ব্যাচ সংরক্ষণ ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("batches.errBatchSave"));
       }
     } catch (err) {
       console.error("Save batch error:", err);
-      toast.error("সার্ভার সংযোগে ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSaving(false);
     }
@@ -286,7 +288,7 @@ export default function AdminBatchesManager({
     const batchId = batch._id || batch.id;
     const studentId = quickAddStudentMap[batchId];
     if (!studentId) {
-      toast.error("যোগ করার জন্য একজন শিক্ষার্থী নির্বাচন করুন।");
+      toast.error(t("batches.errSelectStudentAdd"));
       return;
     }
 
@@ -299,15 +301,15 @@ export default function AdminBatchesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success("শিক্ষার্থী ব্যাচে যুক্ত হয়েছে এবং মেসেজিং অ্যাক্সেস চালু হয়েছে।");
+        toast.success(t("batches.studentAddedToast"));
         setQuickAddStudentMap((prev) => ({ ...prev, [batchId]: "" }));
         loadAllData();
       } else {
-        toast.error(data.message || "শিক্ষার্থী যুক্ত করা যায়নি।");
+        toast.error(data.message || t("batches.errStudentAdd"));
       }
     } catch (err) {
       console.error("Quick add student error:", err);
-      toast.error("সার্ভার ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setBusyId(null);
     }
@@ -316,7 +318,7 @@ export default function AdminBatchesManager({
   const handleRemoveStudentFromBatch = async (batch, studentId, studentName) => {
     if (
       !confirm(
-        `আপনি কি "${studentName}"-কে "${batch.name}" ব্যাচ থেকে সরাতে চান? অন্য কোনো ব্যাচে যুক্ত না থাকলে তাদের স্বয়ংক্রিয় মেসেজিং অনুমতিও বাতিল হবে।`
+        t("batches.confirmRemoveStudent", { student: studentName, batch: batch.name })
       )
     ) {
       return;
@@ -332,14 +334,14 @@ export default function AdminBatchesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.info("শিক্ষার্থী ব্যাচ থেকে সরানো হয়েছে।");
+        toast.info(t("batches.studentRemovedToast"));
         loadAllData();
       } else {
-        toast.error(data.message || "শিক্ষার্থী সরানো যায়নি।");
+        toast.error(data.message || t("batches.errStudentRemove"));
       }
     } catch (err) {
       console.error("Remove student from batch error:", err);
-      toast.error("সার্ভার ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setBusyId(null);
     }
@@ -371,7 +373,7 @@ export default function AdminBatchesManager({
   const handleSavePair = async (e) => {
     e.preventDefault();
     if (!pairForm.teacherId || !pairForm.studentId) {
-      toast.error("একজন শিক্ষক এবং একজন শিক্ষার্থী নির্বাচন করুন।");
+      toast.error(t("batches.errTeacherStudentReq"));
       return;
     }
 
@@ -395,16 +397,16 @@ export default function AdminBatchesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "১-টু-১ পেয়ারিং সফলভাবে সংরক্ষিত হয়েছে।");
+        toast.success(t("batches.pairSavedToast"));
         setPairModalOpen(false);
         setEditingPair(null);
         loadAllData();
       } else {
-        toast.error(data.message || "১-টু-১ পেয়ারিং সংরক্ষণ ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("batches.errPairSave"));
       }
     } catch (err) {
       console.error("Save 1-to-1 pair error:", err);
-      toast.error("সার্ভার সংযোগে ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSaving(false);
     }
@@ -412,15 +414,15 @@ export default function AdminBatchesManager({
 
   // ================= DELETE ASSIGNMENT =================
   const handleDeleteAssignment = async (item) => {
-    const label =
+    const confirmMsg =
       item.type === "batch"
-        ? `"${item.name}" ব্যাচটি`
-        : `"${item.teacherName}" ও "${item.students?.[0]?.name || "শিক্ষার্থী"}"-এর ১-টু-১ পেয়ারিংটি`;
-    if (
-      !confirm(
-        `আপনি কি নিশ্চিতভাবে ${label} মুছে ফেলতে চান? অন্য কোনো সক্রিয় ব্যাচ বা পেয়ারিং না থাকলে তাদের স্বয়ংক্রিয় মেসেজিং অ্যাক্সেসও বন্ধ হয়ে যাবে।`
-      )
-    ) {
+        ? t("batches.confirmDeleteBatch", { name: item.name || "" })
+        : t("batches.confirmDeletePair", {
+            teacher: item.teacherName || "",
+            student: item.students?.[0]?.name || t("common.student"),
+          });
+
+    if (!confirm(confirmMsg)) {
       return;
     }
 
@@ -433,14 +435,14 @@ export default function AdminBatchesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.info(data.message || "সফলভাবে মুছে ফেলা হয়েছে।");
+        toast.info(t("toasts.deletedSuccess"));
         loadAllData();
       } else {
-        toast.error(data.message || "মুছে ফেলা যায়নি।");
+        toast.error(data.message || t("batches.errDelete"));
       }
     } catch (err) {
       console.error("Delete assignment error:", err);
-      toast.error("সার্ভার ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setBusyId(null);
     }
@@ -448,10 +450,10 @@ export default function AdminBatchesManager({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-12 text-center space-y-2.5">
+      <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-12 text-center space-y-2.5">
         <RefreshCw className="w-6 h-6 text-[#2196F3] animate-spin mx-auto" />
-        <p className="text-xs font-bold text-slate-500">
-          শিক্ষক, শিক্ষার্থী ও ব্যাচ তথ্য লোড হচ্ছে...
+        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+          {t("batches.loadingData")}
         </p>
       </div>
     );
@@ -460,15 +462,15 @@ export default function AdminBatchesManager({
   return (
     <div className="space-y-6">
       {/* Summary & Action Toolbar */}
-      <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-4 sm:p-5 shadow-2xs space-y-4">
+      <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-4 sm:p-5 shadow-2xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>অ্যাসাইনমেন্ট করলেই উস্তাদ ও শিক্ষার্থীর সরাসরি মেসেজিং স্বয়ংক্রিয়ভাবে চালু হয়</span>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>{t("batches.autoChatBanner")}</span>
             </div>
-            <h2 className="text-base sm:text-lg font-extrabold text-[#072B66]">
-              ব্যাচ / গ্রুপ এবং ১-টু-১ শিক্ষক–শিক্ষার্থী বণ্টন
+            <h2 className="text-base sm:text-lg font-extrabold text-[#072B66] dark:text-white">
+              {t("batches.heading")}
             </h2>
           </div>
 
@@ -479,7 +481,7 @@ export default function AdminBatchesManager({
               className="btn-primary py-2 px-3.5 text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>নতুন ব্যাচ তৈরি করুন</span>
+              <span>{t("batches.newBatchBtn")}</span>
             </button>
             <button
               type="button"
@@ -487,13 +489,13 @@ export default function AdminBatchesManager({
               className="btn-accent py-2 px-3.5 text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowRightLeft className="w-4 h-4" />
-              <span>নতুন ১-টু-১ পেয়ারিং</span>
+              <span>{t("batches.newPairBtn")}</span>
             </button>
             <button
               type="button"
               onClick={loadAllData}
-              className="p-2 rounded-xl border border-[#90CAF9]/70 text-[#0D47A1] hover:bg-[#E3F2FD] transition cursor-pointer"
-              title="রিফ্রেশ করুন"
+              className="p-2 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#13264A] transition cursor-pointer"
+              title={t("common.refresh")}
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -502,21 +504,37 @@ export default function AdminBatchesManager({
 
         {/* Mini Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/50 p-3">
-            <p className="text-[11px] text-slate-500 font-bold">সক্রিয় ব্যাচ / গ্রুপ</p>
-            <p className="text-xl font-black text-[#0D47A1] mt-0.5">{batches.length}</p>
+          <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#1E3A6D] p-3">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("batches.metricBatches")}
+            </p>
+            <p className="text-xl font-black text-[#0D47A1] dark:text-[#90CAF9] mt-0.5">
+              {formatNumber(batches.length)}
+            </p>
           </div>
-          <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/50 p-3">
-            <p className="text-[11px] text-slate-500 font-bold">১-টু-১ পেয়ারিং</p>
-            <p className="text-xl font-black text-[#2196F3] mt-0.5">{oneToOnePairs.length}</p>
+          <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#1E3A6D] p-3">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("batches.metricPairs")}
+            </p>
+            <p className="text-xl font-black text-[#2196F3] dark:text-[#64B5F6] mt-0.5">
+              {formatNumber(oneToOnePairs.length)}
+            </p>
           </div>
-          <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/50 p-3">
-            <p className="text-[11px] text-slate-500 font-bold">উপলব্ধ শিক্ষক</p>
-            <p className="text-xl font-black text-emerald-700 mt-0.5">{teachers.length}</p>
+          <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#1E3A6D] p-3">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("batches.metricTeachers")}
+            </p>
+            <p className="text-xl font-black text-emerald-700 dark:text-emerald-400 mt-0.5">
+              {formatNumber(teachers.length)}
+            </p>
           </div>
-          <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/50 p-3">
-            <p className="text-[11px] text-slate-500 font-bold">সক্রিয় শিক্ষার্থী</p>
-            <p className="text-xl font-black text-indigo-700 mt-0.5">{students.length}</p>
+          <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#1E3A6D] p-3">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("batches.metricStudents")}
+            </p>
+            <p className="text-xl font-black text-indigo-700 dark:text-indigo-400 mt-0.5">
+              {formatNumber(students.length)}
+            </p>
           </div>
         </div>
 
@@ -527,18 +545,18 @@ export default function AdminBatchesManager({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ব্যাচের নাম, শিক্ষক, শিক্ষার্থী বা আইডি দিয়ে খুঁজুন..."
-              className="w-full pl-9 pr-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs focus:outline-hidden focus:border-[#2196F3]"
+              placeholder={t("batches.searchPlaceholder")}
+              className="w-full ps-9 pe-3 py-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
             />
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
-              { id: "all", label: "সব দেখুন" },
-              { id: "batches", label: `ব্যাচ (${batches.length})` },
-              { id: "one_to_one", label: `১-টু-১ (${oneToOnePairs.length})` },
-              { id: "directory", label: "শিক্ষক ও শিক্ষার্থী" },
+              { id: "all", label: t("batches.filterAll") },
+              { id: "batches", label: t("batches.filterBatches", { count: formatNumber(batches.length) }) },
+              { id: "one_to_one", label: t("batches.filterOneToOne", { count: formatNumber(oneToOnePairs.length) }) },
+              { id: "directory", label: t("batches.filterDirectory") },
             ].map((pill) => (
               <button
                 key={pill.id}
@@ -547,7 +565,7 @@ export default function AdminBatchesManager({
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                   viewFilter === pill.id
                     ? "bg-[#0D47A1] text-white"
-                    : "bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#90CAF9]/40"
+                    : "bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40 dark:hover:bg-[#162C54]"
                 }`}
               >
                 {pill.label}
@@ -561,25 +579,25 @@ export default function AdminBatchesManager({
       {(viewFilter === "all" || viewFilter === "batches") && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] flex items-center gap-2">
+            <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-[#2196F3]" />
-              <span>ব্যাচ ও গ্রুপসমূহ ({filteredBatches.length}টি)</span>
+              <span>{t("batches.batchesHeading", { count: formatNumber(filteredBatches.length) })}</span>
             </h3>
             <button
               type="button"
               onClick={() => openCreateBatchModal("")}
-              className="text-xs font-bold text-[#2196F3] hover:text-[#0D47A1] inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-[#2196F3] dark:text-[#64B5F6] hover:text-[#0D47A1] dark:hover:text-[#90CAF9] inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>ব্যাচ যোগ করুন</span>
+              <span>{t("batches.addBatchLink")}</span>
             </button>
           </div>
 
           {filteredBatches.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-[#90CAF9] p-8 text-center space-y-2.5">
+            <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-dashed border-[#90CAF9] dark:border-[#244785] p-8 text-center space-y-2.5">
               <Layers className="w-8 h-8 text-[#90CAF9] mx-auto" />
-              <p className="text-xs font-bold text-slate-600">
-                এখনও কোনো ব্যাচ তৈরি করা হয়নি।
+              <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                {t("batches.noBatches")}
               </p>
               <button
                 type="button"
@@ -587,7 +605,7 @@ export default function AdminBatchesManager({
                 className="btn-primary py-1.5 px-4 text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>প্রথম ব্যাচ তৈরি করুন</span>
+                <span>{t("batches.createFirstBatch")}</span>
               </button>
             </div>
           ) : (
@@ -603,32 +621,31 @@ export default function AdminBatchesManager({
                 return (
                   <div
                     key={bId}
-                    className="bg-white rounded-2xl border border-[#90CAF9]/70 p-4 sm:p-5 shadow-2xs space-y-4 flex flex-col justify-between"
+                    className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-4 sm:p-5 shadow-2xs space-y-4 flex flex-col justify-between"
                   >
                     <div className="space-y-3">
-                      {/* Header */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] font-bold bg-[#E3F2FD] text-[#0D47A1] px-2 py-0.5 rounded-full border border-[#90CAF9]/60">
-                              ব্যাচ / গ্রুপ
+                            <span className="text-[10px] font-bold bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] px-2 py-0.5 rounded-full border border-[#90CAF9]/60 dark:border-[#244785]">
+                              {t("batches.batchTag")}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                               <MessageSquare className="w-2.5 h-2.5" />
-                              <span>মেসেজিং সক্রিয়</span>
+                              <span>{t("batches.chatActiveTag")}</span>
                             </span>
                           </div>
-                          <h4 className="text-sm sm:text-base font-extrabold text-[#072B66] mt-1.5 break-words">
+                          <h4 className="text-sm sm:text-base font-extrabold text-[#072B66] dark:text-white mt-1.5 break-words">
                             {batch.name}
                           </h4>
                           {batch.courseTitle && (
-                            <p className="text-xs text-slate-600 flex items-center gap-1 mt-0.5">
+                            <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1 mt-0.5">
                               <BookOpen className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
                               <span className="truncate">{batch.courseTitle}</span>
                             </p>
                           )}
                           {batch.schedule && (
-                            <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                               <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                               <span>{batch.schedule}</span>
                             </p>
@@ -640,8 +657,8 @@ export default function AdminBatchesManager({
                             type="button"
                             disabled={isBusy}
                             onClick={() => openEditBatchModal(batch)}
-                            className="p-1.5 rounded-lg text-[#0D47A1] hover:bg-[#E3F2FD] transition cursor-pointer"
-                            title="ব্যাচ সম্পাদনা করুন"
+                            className="p-1.5 rounded-lg text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#13264A] transition cursor-pointer"
+                            title={t("batches.editBatchTitle")}
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
@@ -649,8 +666,8 @@ export default function AdminBatchesManager({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleDeleteAssignment(batch)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                            title="ব্যাচ মুছে ফেলুন"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+                            title={t("batches.deleteBatchTitle")}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -658,26 +675,32 @@ export default function AdminBatchesManager({
                       </div>
 
                       {/* Assigned Teacher */}
-                      <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3 py-2 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="w-7 h-7 rounded-full bg-[#0D47A1] text-white text-xs font-bold flex items-center justify-center shrink-0">
-                            {(batch.teacherName || "উ").charAt(0).toUpperCase()}
+                            {(batch.teacherName || "T").charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[10px] text-slate-400 font-bold">নির্ধারিত উস্তাদ</p>
-                            <p className="text-xs font-extrabold text-[#072B66] truncate">
+                            <p className="text-[10px] text-slate-400 font-bold">
+                              {t("batches.assignedTeacherLabel")}
+                            </p>
+                            <p className="text-xs font-extrabold text-[#072B66] dark:text-white truncate">
                               {batch.teacherName}
                             </p>
                           </div>
                         </div>
-                        <span className="text-[10px] font-bold text-[#0D47A1] bg-white px-2 py-0.5 rounded-md border border-[#90CAF9]/50 shrink-0">
-                          {(batch.students || []).length} জন শিক্ষার্থী
+                        <span className="text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-white dark:bg-[#0B1730] px-2 py-0.5 rounded-md border border-[#90CAF9]/50 dark:border-[#244785] shrink-0">
+                          {t("batches.studentsCountBadge", {
+                            count: formatNumber((batch.students || []).length),
+                          })}
                         </span>
                       </div>
 
                       {/* Assigned Students Chips */}
                       <div className="space-y-1.5">
-                        <p className="text-[11px] font-bold text-slate-500">তালিকাভুক্ত শিক্ষার্থী:</p>
+                        <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          {t("batches.enrolledStudentsLabel")}
+                        </p>
                         {(batch.students || []).length > 0 ? (
                           <div className="flex flex-wrap gap-1.5">
                             {batch.students.map((st) => {
@@ -685,11 +708,11 @@ export default function AdminBatchesManager({
                               return (
                                 <span
                                   key={sid}
-                                  className="inline-flex items-center gap-1.5 bg-[#E3F2FD]/70 border border-[#90CAF9]/60 text-[#072B66] text-[11px] font-bold pl-2.5 pr-1.5 py-1 rounded-full"
+                                  className="inline-flex items-center gap-1.5 bg-[#E3F2FD]/70 dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] text-[#072B66] dark:text-white text-[11px] font-bold ps-2.5 pe-1.5 py-1 rounded-full"
                                 >
                                   <span>{st.name}</span>
                                   {st.studentId && (
-                                    <span className="font-mono text-[10px] text-[#0D47A1]/80">
+                                    <span className="font-mono text-[10px] text-[#0D47A1]/80 dark:text-[#90CAF9]">
                                       ({st.studentId})
                                     </span>
                                   )}
@@ -697,8 +720,8 @@ export default function AdminBatchesManager({
                                     type="button"
                                     disabled={isBusy}
                                     onClick={() => handleRemoveStudentFromBatch(batch, sid, st.name)}
-                                    className="w-4 h-4 rounded-full hover:bg-red-100 text-slate-500 hover:text-red-600 flex items-center justify-center transition cursor-pointer"
-                                    title="ব্যাচ থেকে সরান"
+                                    className="w-4 h-4 rounded-full hover:bg-red-100 dark:hover:bg-red-950/60 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center transition cursor-pointer"
+                                    title={t("batches.removeFromBatchTitle")}
                                   >
                                     <X className="w-3 h-3" />
                                   </button>
@@ -708,22 +731,22 @@ export default function AdminBatchesManager({
                           </div>
                         ) : (
                           <p className="text-[11px] text-slate-400 italic">
-                            এই ব্যাচে এখনো কোনো শিক্ষার্থী যোগ করা হয়নি।
+                            {t("batches.noStudentsInBatch")}
                           </p>
                         )}
                       </div>
                     </div>
 
                     {/* Quick Add Student Footer */}
-                    <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                    <div className="pt-3 border-t border-slate-100 dark:border-[#1E3A6D] flex items-center gap-2">
                       <select
                         value={quickAddStudentMap[bId] || ""}
                         onChange={(e) =>
                           setQuickAddStudentMap((prev) => ({ ...prev, [bId]: e.target.value }))
                         }
-                        className="flex-1 min-w-0 text-xs border border-[#90CAF9]/60 rounded-xl px-2.5 py-1.5 bg-[#F8FBFF] focus:outline-hidden focus:border-[#2196F3]"
+                        className="flex-1 min-w-0 text-xs border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl px-2.5 py-1.5 bg-[#F8FBFF] dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                       >
-                        <option value="">+ শিক্ষার্থী নির্বাচন করে যুক্ত করুন...</option>
+                        <option value="">{t("batches.quickAddPlaceholder")}</option>
                         {availableToAdd.map((st) => {
                           const sid = String(st._id || st.id);
                           return (
@@ -744,7 +767,7 @@ export default function AdminBatchesManager({
                         ) : (
                           <UserPlus className="w-3.5 h-3.5" />
                         )}
-                        <span>যুক্ত করুন</span>
+                        <span>{t("batches.addBtn")}</span>
                       </button>
                     </div>
                   </div>
@@ -759,25 +782,25 @@ export default function AdminBatchesManager({
       {(viewFilter === "all" || viewFilter === "one_to_one") && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] flex items-center gap-2">
+            <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
               <ArrowRightLeft className="w-4 h-4 text-[#2196F3]" />
-              <span>১-টু-১ শিক্ষক–শিক্ষার্থী পেয়ারিং ({filteredPairs.length}টি)</span>
+              <span>{t("batches.pairsHeading", { count: formatNumber(filteredPairs.length) })}</span>
             </h3>
             <button
               type="button"
               onClick={() => openCreatePairModal("", "")}
-              className="text-xs font-bold text-[#2196F3] hover:text-[#0D47A1] inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-[#2196F3] dark:text-[#64B5F6] hover:text-[#0D47A1] dark:hover:text-[#90CAF9] inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>পেয়ারিং যোগ করুন</span>
+              <span>{t("batches.addPairLink")}</span>
             </button>
           </div>
 
           {filteredPairs.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-[#90CAF9] p-8 text-center space-y-2.5">
+            <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-dashed border-[#90CAF9] dark:border-[#244785] p-8 text-center space-y-2.5">
               <ArrowRightLeft className="w-8 h-8 text-[#90CAF9] mx-auto" />
-              <p className="text-xs font-bold text-slate-600">
-                এখনও কোনো ১-টু-১ শিক্ষক–শিক্ষার্থী পেয়ারিং তৈরি করা হয়নি।
+              <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                {t("batches.noPairs")}
               </p>
               <button
                 type="button"
@@ -785,7 +808,7 @@ export default function AdminBatchesManager({
                 className="btn-accent py-1.5 px-4 text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>প্রথম ১-টু-১ পেয়ারিং করুন</span>
+                <span>{t("batches.createFirstPair")}</span>
               </button>
             </div>
           ) : (
@@ -798,24 +821,24 @@ export default function AdminBatchesManager({
                 return (
                   <div
                     key={pId}
-                    className="bg-white rounded-2xl border border-[#90CAF9]/70 p-4 shadow-2xs space-y-3"
+                    className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-4 shadow-2xs space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-200">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800">
                         <ArrowRightLeft className="w-2.5 h-2.5" />
-                        <span>১-টু-১ ক্লাস</span>
+                        <span>{t("batches.oneToOneTag")}</span>
                       </span>
                       <div className="flex items-center gap-1">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                           <MessageSquare className="w-2.5 h-2.5" />
-                          <span>মেসেজিং চালু</span>
+                          <span>{t("batches.chatOnTag")}</span>
                         </span>
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => openEditPairModal(pair)}
-                          className="p-1 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition cursor-pointer"
-                          title="সম্পাদনা করুন"
+                          className="p-1 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#13264A] rounded-lg transition cursor-pointer"
+                          title={t("common.edit")}
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -823,8 +846,8 @@ export default function AdminBatchesManager({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleDeleteAssignment(pair)}
-                          className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                          title="পেয়ারিং বাতিল করুন"
+                          className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition cursor-pointer"
+                          title={t("batches.deletePairTitle")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -832,36 +855,44 @@ export default function AdminBatchesManager({
                     </div>
 
                     <div className="space-y-2">
-                      <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 px-3 py-2">
-                        <p className="text-[10px] font-bold text-slate-400">উস্তাদ / শিক্ষক</p>
-                        <p className="text-xs font-extrabold text-[#072B66] truncate">
+                      <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3 py-2">
+                        <p className="text-[10px] font-bold text-slate-400">
+                          {t("batches.teacherLabel")}
+                        </p>
+                        <p className="text-xs font-extrabold text-[#072B66] dark:text-white truncate">
                           {pair.teacherName}
                         </p>
                         {pair.teacherEmail && (
-                          <p className="text-[10px] text-slate-500 truncate">{pair.teacherEmail}</p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                            {pair.teacherEmail}
+                          </p>
                         )}
                       </div>
 
-                      <div className="rounded-xl bg-[#E3F2FD]/45 border border-[#90CAF9]/50 px-3 py-2">
-                        <p className="text-[10px] font-bold text-slate-500">শিক্ষার্থী</p>
+                      <div className="rounded-xl bg-[#E3F2FD]/45 dark:bg-[#162C54] border border-[#90CAF9]/50 dark:border-[#244785] px-3 py-2">
+                        <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                          {t("batches.studentLabel")}
+                        </p>
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-extrabold text-[#0D47A1] truncate">
-                            {studentObj?.name || "শিক্ষার্থী"}
+                          <p className="text-xs font-extrabold text-[#0D47A1] dark:text-white truncate">
+                            {studentObj?.name || t("common.student")}
                           </p>
                           {studentObj?.studentId && (
-                            <span className="font-mono text-[10px] font-bold bg-white text-[#0D47A1] px-1.5 py-0.5 rounded border border-[#90CAF9]/50 shrink-0">
+                            <span className="font-mono text-[10px] font-bold bg-white dark:bg-[#0B1730] text-[#0D47A1] dark:text-[#90CAF9] px-1.5 py-0.5 rounded border border-[#90CAF9]/50 dark:border-[#244785] shrink-0">
                               {studentObj.studentId}
                             </span>
                           )}
                         </div>
                         {studentObj?.email && (
-                          <p className="text-[10px] text-slate-500 truncate">{studentObj.email}</p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                            {studentObj.email}
+                          </p>
                         )}
                       </div>
                     </div>
 
                     {(pair.courseTitle || pair.schedule) && (
-                      <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
+                      <div className="pt-2 border-t border-slate-100 dark:border-[#1E3A6D] text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
                         {pair.courseTitle && (
                           <p className="flex items-center gap-1.5 truncate">
                             <BookOpen className="w-3 h-3 text-[#2196F3] shrink-0" />
@@ -888,34 +919,44 @@ export default function AdminBatchesManager({
       {(viewFilter === "all" || viewFilter === "directory") && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Teachers List */}
-          <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-4 sm:p-5 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-sm font-extrabold text-[#072B66] flex items-center gap-2">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E3A6D] pb-2.5">
+              <h3 className="text-sm font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-[#2196F3]" />
-                <span>উপলব্ধ শিক্ষক তালিকা ({teachers.length} জন)</span>
+                <span>
+                  {t("batches.availableTeachersHeading", {
+                    count: formatNumber(teachers.length),
+                  })}
+                </span>
               </h3>
             </div>
             {teachers.length === 0 ? (
-              <p className="text-xs text-slate-400 py-6 text-center">কোনো সক্রিয় শিক্ষক পাওয়া যায়নি।</p>
+              <p className="text-xs text-slate-400 py-6 text-center">
+                {t("batches.noActiveTeachers")}
+              </p>
             ) : (
-              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                {teachers.map((t) => {
-                  const tid = String(t._id || t.id);
+              <div className="space-y-2 max-h-80 overflow-y-auto pe-1">
+                {teachers.map((teacher) => {
+                  const tid = String(teacher._id || teacher.id);
                   const load = teacherLoadMap[tid] || { batches: 0, oneToOne: 0 };
                   return (
                     <div
                       key={tid}
-                      className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 px-3 py-2.5 flex items-center justify-between gap-2"
+                      className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3 py-2.5 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-[#072B66] truncate">{t.name}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{t.email}</p>
+                        <p className="text-xs font-extrabold text-[#072B66] dark:text-white truncate">
+                          {teacher.name}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                          {teacher.email}
+                        </p>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] font-bold text-[#0D47A1] bg-[#E3F2FD] px-1.5 py-0.5 rounded">
-                            ব্যাচ: {load.batches}
+                          <span className="text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#0B1730] px-1.5 py-0.5 rounded">
+                            {t("batches.batchCountLabel", { count: formatNumber(load.batches) })}
                           </span>
-                          <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
-                            ১-টু-১: {load.oneToOne}
+                          <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded">
+                            {t("batches.pairCountLabel", { count: formatNumber(load.oneToOne) })}
                           </span>
                         </div>
                       </div>
@@ -923,16 +964,16 @@ export default function AdminBatchesManager({
                         <button
                           type="button"
                           onClick={() => openCreateBatchModal(tid)}
-                          className="px-2 py-1 rounded-lg bg-[#E3F2FD] hover:bg-[#0D47A1] text-[#0D47A1] hover:text-white text-[10px] font-bold transition cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-[#E3F2FD] dark:bg-[#0B1730] hover:bg-[#0D47A1] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white text-[10px] font-bold transition cursor-pointer"
                         >
-                          + ব্যাচ
+                          {t("batches.plusBatchBtn")}
                         </button>
                         <button
                           type="button"
                           onClick={() => openCreatePairModal(tid, "")}
-                          className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-[10px] font-bold transition cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-600 text-indigo-700 dark:text-indigo-300 hover:text-white text-[10px] font-bold transition cursor-pointer"
                         >
-                          + ১-টু-১
+                          {t("batches.plusPairBtn")}
                         </button>
                       </div>
                     </div>
@@ -943,51 +984,61 @@ export default function AdminBatchesManager({
           </div>
 
           {/* Active Students List */}
-          <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-4 sm:p-5 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-sm font-extrabold text-[#072B66] flex items-center gap-2">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E3A6D] pb-2.5">
+              <h3 className="text-sm font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
                 <GraduationCap className="w-4 h-4 text-[#2196F3]" />
-                <span>সক্রিয় শিক্ষার্থী তালিকা ({students.length} জন)</span>
+                <span>
+                  {t("batches.activeStudentsHeading", {
+                    count: formatNumber(students.length),
+                  })}
+                </span>
               </h3>
             </div>
             {students.length === 0 ? (
-              <p className="text-xs text-slate-400 py-6 text-center">কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।</p>
+              <p className="text-xs text-slate-400 py-6 text-center">
+                {t("batches.noActiveStudents")}
+              </p>
             ) : (
-              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-80 overflow-y-auto pe-1">
                 {students.map((s) => {
                   const sid = String(s._id || s.id);
                   const assignedLabels = studentAssignedMap[sid] || [];
                   return (
                     <div
                       key={sid}
-                      className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 px-3 py-2.5 flex items-center justify-between gap-2"
+                      className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3 py-2.5 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-extrabold text-[#072B66] truncate">{s.name}</p>
+                          <p className="text-xs font-extrabold text-[#072B66] dark:text-white truncate">
+                            {s.name}
+                          </p>
                           {s.studentId && (
-                            <span className="font-mono text-[10px] font-bold bg-[#E3F2FD] text-[#0D47A1] px-1.5 py-0.5 rounded shrink-0">
+                            <span className="font-mono text-[10px] font-bold bg-[#E3F2FD] dark:bg-[#0B1730] text-[#0D47A1] dark:text-[#90CAF9] px-1.5 py-0.5 rounded shrink-0">
                               {s.studentId}
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-500 truncate">{s.email}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                          {s.email}
+                        </p>
                         {assignedLabels.length > 0 ? (
-                          <p className="text-[10px] text-emerald-700 font-bold truncate mt-0.5">
-                            যুক্ত: {assignedLabels.join(", ")}
+                          <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold truncate mt-0.5">
+                            {t("batches.assignedPrefix")} {assignedLabels.join(", ")}
                           </p>
                         ) : (
-                          <p className="text-[10px] text-amber-600 font-semibold mt-0.5">
-                            এখনও কোনো ব্যাচে যুক্ত নয়
+                          <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5">
+                            {t("batches.unassignedLabel")}
                           </p>
                         )}
                       </div>
                       <button
                         type="button"
                         onClick={() => openCreatePairModal("", sid)}
-                        className="px-2.5 py-1 rounded-lg bg-[#E3F2FD] hover:bg-[#0D47A1] text-[#0D47A1] hover:text-white text-[10px] font-bold transition shrink-0 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[#E3F2FD] dark:bg-[#0B1730] hover:bg-[#0D47A1] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white text-[10px] font-bold transition shrink-0 cursor-pointer"
                       >
-                        ১-টু-১ অ্যাসাইন
+                        {t("batches.assignPairBtn")}
                       </button>
                     </div>
                   );
@@ -1006,16 +1057,21 @@ export default function AdminBatchesManager({
             if (e.target === e.currentTarget) setBatchModalOpen(false);
           }}
         >
-          <div className="bg-white rounded-2xl max-w-xl w-full border border-[#90CAF9] shadow-2xl overflow-hidden my-4 flex flex-col max-h-[90vh]">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#F8FBFF]">
-              <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] flex items-center gap-2">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-xl w-full border border-[#90CAF9] dark:border-[#244785] shadow-2xl overflow-hidden my-4 flex flex-col max-h-[90vh]">
+            <div className="px-5 py-3.5 border-b border-slate-100 dark:border-[#1E3A6D] flex items-center justify-between bg-[#F8FBFF] dark:bg-[#13264A]">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[#2196F3]" />
-                <span>{editingBatch ? "ব্যাচ সম্পাদনা করুন" : "নতুন ব্যাচ / গ্রুপ তৈরি করুন"}</span>
+                <span>
+                  {editingBatch
+                    ? t("batches.editBatchModalTitle")
+                    : t("batches.createBatchModalTitle")}
+                </span>
               </h3>
               <button
                 type="button"
                 onClick={() => setBatchModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                aria-label={t("common.close")}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162C54] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1024,31 +1080,35 @@ export default function AdminBatchesManager({
             <form onSubmit={handleSaveBatch} className="p-5 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#072B66]">ব্যাচের নাম *</label>
+                  <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("batches.batchNameLabel")}
+                  </label>
                   <input
                     type="text"
                     required
                     value={batchForm.name}
                     onChange={(e) => setBatchForm({ ...batchForm, name: e.target.value })}
-                    placeholder="যেমন: হিফজ স্পেশাল ব্যাচ - ০১"
-                    className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs focus:outline-hidden focus:border-[#2196F3]"
+                    placeholder={t("batches.batchNamePlaceholder")}
+                    className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-white dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#072B66]">নির্ধারিত শিক্ষক / উস্তাদ *</label>
+                  <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("batches.selectTeacherLabel")}
+                  </label>
                   <select
                     required
                     value={batchForm.teacherId}
                     onChange={(e) => setBatchForm({ ...batchForm, teacherId: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs bg-white focus:outline-hidden focus:border-[#2196F3]"
+                    className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl text-xs bg-white dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                   >
-                    <option value="">-- শিক্ষক নির্বাচন করুন --</option>
-                    {teachers.map((t) => {
-                      const tid = String(t._id || t.id);
+                    <option value="">{t("batches.selectTeacherOption")}</option>
+                    {teachers.map((teacher) => {
+                      const tid = String(teacher._id || teacher.id);
                       return (
                         <option key={tid} value={tid}>
-                          {t.name} ({t.email})
+                          {teacher.name} ({teacher.email})
                         </option>
                       );
                     })}
@@ -1058,14 +1118,16 @@ export default function AdminBatchesManager({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#072B66]">কোর্সের নাম (ঐচ্ছিক)</label>
+                  <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("batches.courseNameOptLabel")}
+                  </label>
                   <input
                     type="text"
                     list="batch-course-suggestions"
                     value={batchForm.courseTitle}
                     onChange={(e) => setBatchForm({ ...batchForm, courseTitle: e.target.value })}
-                    placeholder="যেমন: সহীহ কুরআন শিক্ষা কোর্স"
-                    className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs focus:outline-hidden focus:border-[#2196F3]"
+                    placeholder={t("batches.courseNamePlaceholder")}
+                    className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-white dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                   />
                   <datalist id="batch-course-suggestions">
                     {courses.map((c) => (
@@ -1075,13 +1137,15 @@ export default function AdminBatchesManager({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#072B66]">ক্লাসের সময়সূচি (ঐচ্ছিক)</label>
+                  <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("batches.scheduleOptLabel")}
+                  </label>
                   <input
                     type="text"
                     value={batchForm.schedule}
                     onChange={(e) => setBatchForm({ ...batchForm, schedule: e.target.value })}
-                    placeholder="যেমন: শনি-সোম-বুধ রাত ৮:৩০"
-                    className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs focus:outline-hidden focus:border-[#2196F3]"
+                    placeholder={t("batches.schedulePlaceholder")}
+                    className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-white dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                   />
                 </div>
               </div>
@@ -1089,16 +1153,18 @@ export default function AdminBatchesManager({
               {/* Multi-Select Students Checklist */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#072B66]">
-                    শিক্ষার্থী নির্বাচন করুন ({batchForm.studentIds.length} জন নির্বাচিত)
+                  <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("batches.selectStudentsHeading", {
+                      count: formatNumber(batchForm.studentIds.length),
+                    })}
                   </label>
                   {batchForm.studentIds.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setBatchForm((p) => ({ ...p, studentIds: [] }))}
-                      className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
-                      সব মুছুন
+                      {t("batches.clearAllBtn")}
                     </button>
                   )}
                 </div>
@@ -1108,15 +1174,17 @@ export default function AdminBatchesManager({
                     type="text"
                     value={batchStudentSearch}
                     onChange={(e) => setBatchStudentSearch(e.target.value)}
-                    placeholder="শিক্ষার্থীর নাম বা আইডি লিখে খুঁজুন..."
-                    className="w-full pl-8 pr-3 py-1.5 border border-[#90CAF9]/60 rounded-xl text-xs bg-[#F8FBFF] focus:outline-hidden focus:border-[#2196F3]"
+                    placeholder={t("batches.searchModalStudentPlaceholder")}
+                    className="w-full ps-8 pe-3 py-1.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl text-xs bg-[#F8FBFF] dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                   />
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-2" />
                 </div>
 
-                <div className="max-h-48 overflow-y-auto border border-[#90CAF9]/50 rounded-xl divide-y divide-slate-100">
+                <div className="max-h-48 overflow-y-auto border border-[#90CAF9]/50 dark:border-[#1E3A6D] rounded-xl divide-y divide-slate-100 dark:divide-[#1E3A6D]">
                   {filteredModalStudents.length === 0 ? (
-                    <p className="text-xs text-slate-400 p-4 text-center">কোনো সক্রিয় শিক্ষার্থী নেই।</p>
+                    <p className="text-xs text-slate-400 p-4 text-center">
+                      {t("batches.noActiveStudents")}
+                    </p>
                   ) : (
                     filteredModalStudents.map((st) => {
                       const sid = String(st._id || st.id);
@@ -1125,7 +1193,9 @@ export default function AdminBatchesManager({
                         <label
                           key={sid}
                           className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer transition ${
-                            checked ? "bg-[#E3F2FD]/60" : "hover:bg-slate-50"
+                            checked
+                              ? "bg-[#E3F2FD]/60 dark:bg-[#162C54]"
+                              : "hover:bg-slate-50 dark:hover:bg-[#13264A]"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1136,12 +1206,16 @@ export default function AdminBatchesManager({
                               className="w-4 h-4 accent-[#0D47A1] rounded"
                             />
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-[#072B66] truncate">{st.name}</p>
-                              <p className="text-[10px] text-slate-500 truncate">{st.email}</p>
+                              <p className="text-xs font-bold text-[#072B66] dark:text-white truncate">
+                                {st.name}
+                              </p>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                                {st.email}
+                              </p>
                             </div>
                           </div>
                           {st.studentId && (
-                            <span className="font-mono text-[10px] font-bold bg-white border border-[#90CAF9]/50 text-[#0D47A1] px-1.5 py-0.5 rounded shrink-0">
+                            <span className="font-mono text-[10px] font-bold bg-white dark:bg-[#0B1730] border border-[#90CAF9]/50 dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] px-1.5 py-0.5 rounded shrink-0">
                               {st.studentId}
                             </span>
                           )}
@@ -1152,13 +1226,13 @@ export default function AdminBatchesManager({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1E3A6D]">
                 <button
                   type="button"
                   onClick={() => setBatchModalOpen(false)}
                   className="btn-outline py-2 px-4 text-xs cursor-pointer"
                 >
-                  বাতিল
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -1166,7 +1240,9 @@ export default function AdminBatchesManager({
                   className="btn-primary py-2 px-4 text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                  <span>{editingBatch ? "পরিবর্তন সংরক্ষণ" : "ব্যাচ তৈরি করুন"}</span>
+                  <span>
+                    {editingBatch ? t("common.saveChanges") : t("batches.createBatchSubmit")}
+                  </span>
                 </button>
               </div>
             </form>
@@ -1182,18 +1258,21 @@ export default function AdminBatchesManager({
             if (e.target === e.currentTarget) setPairModalOpen(false);
           }}
         >
-          <div className="bg-white rounded-2xl max-w-md w-full border border-[#90CAF9] shadow-2xl overflow-hidden my-4">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#F8FBFF]">
-              <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] flex items-center gap-2">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-md w-full border border-[#90CAF9] dark:border-[#244785] shadow-2xl overflow-hidden my-4">
+            <div className="px-5 py-3.5 border-b border-slate-100 dark:border-[#1E3A6D] flex items-center justify-between bg-[#F8FBFF] dark:bg-[#13264A]">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
                 <ArrowRightLeft className="w-4 h-4 text-[#2196F3]" />
                 <span>
-                  {editingPair ? "১-টু-১ পেয়ারিং সম্পাদনা" : "নতুন ১-টু-১ শিক্ষক–শিক্ষার্থী পেয়ারিং"}
+                  {editingPair
+                    ? t("batches.editPairModalTitle")
+                    : t("batches.createPairModalTitle")}
                 </span>
               </h3>
               <button
                 type="button"
                 onClick={() => setPairModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                aria-label={t("common.close")}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162C54] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1201,19 +1280,21 @@ export default function AdminBatchesManager({
 
             <form onSubmit={handleSavePair} className="p-5 space-y-3.5">
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#072B66]">শিক্ষক / উস্তাদ নির্বাচন করুন *</label>
+                <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                  {t("batches.selectTeacherLabel")}
+                </label>
                 <select
                   required
                   value={pairForm.teacherId}
                   onChange={(e) => setPairForm({ ...pairForm, teacherId: e.target.value })}
-                  className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs bg-white focus:outline-hidden focus:border-[#2196F3]"
+                  className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl text-xs bg-white dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                 >
-                  <option value="">-- শিক্ষক নির্বাচন করুন --</option>
-                  {teachers.map((t) => {
-                    const tid = String(t._id || t.id);
+                  <option value="">{t("batches.selectTeacherOption")}</option>
+                  {teachers.map((teacher) => {
+                    const tid = String(teacher._id || teacher.id);
                     return (
                       <option key={tid} value={tid}>
-                        {t.name} ({t.email})
+                        {teacher.name} ({teacher.email})
                       </option>
                     );
                   })}
@@ -1221,14 +1302,16 @@ export default function AdminBatchesManager({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#072B66]">সক্রিয় শিক্ষার্থী নির্বাচন করুন *</label>
+                <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                  {t("batches.selectActiveStudentLabel")}
+                </label>
                 <select
                   required
                   value={pairForm.studentId}
                   onChange={(e) => setPairForm({ ...pairForm, studentId: e.target.value })}
-                  className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs bg-white focus:outline-hidden focus:border-[#2196F3]"
+                  className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl text-xs bg-white dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                 >
-                  <option value="">-- শিক্ষার্থী নির্বাচন করুন --</option>
+                  <option value="">{t("batches.selectStudentOption")}</option>
                   {students.map((s) => {
                     const sid = String(s._id || s.id);
                     return (
@@ -1241,14 +1324,16 @@ export default function AdminBatchesManager({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#072B66]">কোর্স / বিষয় (ঐচ্ছিক)</label>
+                <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                  {t("batches.courseNameOptLabel")}
+                </label>
                 <input
                   type="text"
                   list="pair-course-suggestions"
                   value={pairForm.courseTitle}
                   onChange={(e) => setPairForm({ ...pairForm, courseTitle: e.target.value })}
-                  placeholder="যেমন: ১-টু-১ তাজবীদ ও নাজেরা"
-                  className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs focus:outline-hidden focus:border-[#2196F3]"
+                  placeholder={t("batches.pairCoursePlaceholder")}
+                  className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-white dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                 />
                 <datalist id="pair-course-suggestions">
                   {courses.map((c) => (
@@ -1258,28 +1343,30 @@ export default function AdminBatchesManager({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#072B66]">ক্লাসের সময়সূচি (ঐচ্ছিক)</label>
+                <label className="text-xs font-bold text-[#072B66] dark:text-[#90CAF9]">
+                  {t("batches.scheduleOptLabel")}
+                </label>
                 <input
                   type="text"
                   value={pairForm.schedule}
                   onChange={(e) => setPairForm({ ...pairForm, schedule: e.target.value })}
-                  placeholder="যেমন: প্রতিদিন সন্ধ্যা ৭:০০টা"
-                  className="w-full px-3 py-2 border border-[#90CAF9]/70 rounded-xl text-xs focus:outline-hidden focus:border-[#2196F3]"
+                  placeholder={t("batches.pairSchedulePlaceholder")}
+                  className="w-full px-3 py-2 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-white dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
                 />
               </div>
 
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] text-emerald-800 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 shrink-0 text-emerald-600" />
-                <span>সংরক্ষণ করলেই শিক্ষক ও শিক্ষার্থীর সরাসরি চ্যাট স্বয়ংক্রিয়ভাবে চালু হয়ে যাবে।</span>
+              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>{t("batches.autoChatInfoBox")}</span>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1E3A6D]">
                 <button
                   type="button"
                   onClick={() => setPairModalOpen(false)}
                   className="btn-outline py-2 px-4 text-xs cursor-pointer"
                 >
-                  বাতিল
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -1287,7 +1374,9 @@ export default function AdminBatchesManager({
                   className="btn-primary py-2 px-4 text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                  <span>{editingPair ? "হালনাগাদ করুন" : "পেয়ারিং নিশ্চিত করুন"}</span>
+                  <span>
+                    {editingPair ? t("common.update") : t("batches.confirmPairSubmit")}
+                  </span>
                 </button>
               </div>
             </form>

@@ -1,39 +1,40 @@
 "use client";
 
 import { useEffect } from "react";
+import { AlertTriangle, RotateCcw } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function Error({ error, reset }) {
-    useEffect(() => {
-        // যেকোনো এরর ট্র্যাকিং সার্ভিসে লগ করার জন্য
-        console.error("System Error Log:", error);
-    }, [error]);
+  const { t } = useLanguage();
 
-    return (
-        <div className="min-h-screen bg-slate-50 text-gray-800 flex flex-col justify-center items-center px-6 transition-colors duration-300 dark:bg-slate-900 dark:text-gray-100">
+  useEffect(() => {
+    console.error("System Error Log:", error);
+  }, [error]);
 
-            <div className="text-center max-w-md bg-white p-8 rounded-2xl shadow-xl border-t-4 border-rose-500 transition-colors duration-300 dark:bg-slate-800 dark:border-rose-600">
-
-                <div className="text-5xl mb-4 animate-bounce">
-                    ⚠️
-                </div>
-
-                {/* ইউনিফর্ম হেডিং স্টাইল */}
-                <h2 className="text-xl font-black text-slate-900 mb-3 dark:text-white">
-                    কোথাও কোনো সমস্যা হয়েছে!
-                </h2>
-
-                <p className="text-sm text-gray-500 leading-relaxed mb-8 dark:text-slate-400">
-                    সিস্টেম লোড হতে সাময়িক ত্রুটি দেখা দিয়েছে। নিচের বাটনে ক্লিক করে আবার চেষ্টা করে দেখতে পারেন।
-                </p>
-
-                {/* হোম পেজের বাটন স্টাইল মেনটেইন করে রিলোড বাটন */}
-                <button
-                    onClick={() => reset()}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-md shadow transition transform hover:-translate-y-0.5 text-sm md:text-base dark:bg-emerald-700 dark:hover:bg-emerald-600"
-                >
-                    আবার চেষ্টা করুন
-                </button>
-            </div>
+  return (
+    <div className="min-h-screen bg-[#F5FAFD] dark:bg-[#081226] text-slate-800 dark:text-slate-100 flex flex-col justify-center items-center px-6 transition-colors duration-300 font-bornomala">
+      <div className="text-center max-w-md w-full bg-white dark:bg-[#0F1F3D] p-8 rounded-3xl shadow-xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] border-t-4 border-t-rose-500 transition-colors duration-300">
+        <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">
+          <AlertTriangle className="w-8 h-8" />
         </div>
-    );
+
+        <h2 className="text-xl font-black text-[#072B66] dark:text-white mb-3">
+          {t("systemStates.errorTitle")}
+        </h2>
+
+        <p className="text-sm text-slate-500 dark:text-slate-300 leading-relaxed mb-7">
+          {t("systemStates.errorDesc")}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => reset()}
+          className="inline-flex items-center justify-center gap-2 bg-[#0D47A1] hover:bg-[#1565C0] dark:bg-[#2196F3] dark:hover:bg-[#1976D2] text-white font-bold px-6 py-2.5 rounded-xl shadow transition text-sm cursor-pointer"
+        >
+          <RotateCcw className="w-4 h-4" />
+          <span>{t("systemStates.retryBtn")}</span>
+        </button>
+      </div>
+    </div>
+  );
 }

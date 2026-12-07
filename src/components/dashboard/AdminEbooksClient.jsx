@@ -24,44 +24,56 @@ import {
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { useLanguage } from "@/context/LanguageContext";
 
 const DEFAULT_COVER =
   "https://images.unsplash.com/photo-1609599006353-e629aaabfeae?q=80&w=600&auto=format&fit=crop";
 
-const EBOOK_CATEGORIES = [
-  "তাজবীদ ও মাখরাজ",
-  "তাফসীর ও কুরআন অনুবাদ",
-  "হাদীস ও সুন্নাহ",
-  "ফিকহ ও মাসআলা",
-  "আকীদা ও আখলাক",
-  "নাহু ও ছরফ (আরবি ভাষা)",
-  "সীরাত ও ইতিহাস",
-  "দোয়া ও যিকির",
-  "শিশুদের কুরআনিক শিক্ষা",
-  "কুরআন শিক্ষা",
+const EBOOK_CATEGORY_OPTIONS = [
+  { value: "তাজবীদ ও মাখরাজ", key: "adminEbooks.catTajweed" },
+  { value: "তাফসীর ও কুরআন অনুবাদ", key: "adminEbooks.catTafsir" },
+  { value: "হাদীস ও সুন্নাহ", key: "adminEbooks.catHadith" },
+  { value: "ফিকহ ও মাসআলা", key: "adminEbooks.catFiqh" },
+  { value: "আকীদা ও আখলাক", key: "adminEbooks.catAqeedah" },
+  { value: "নাহু ও ছরফ (আরবি ভাষা)", key: "adminEbooks.catArabic" },
+  { value: "সীরাত ও ইতিহাস", key: "adminEbooks.catSeerah" },
+  { value: "দোয়া ও যিকির", key: "adminEbooks.catDua" },
+  { value: "শিশুদের কুরআনিক শিক্ষা", key: "adminEbooks.catKids" },
+  { value: "কুরআন শিক্ষা", key: "adminEbooks.catQuran" },
 ];
 
-const EMPTY_FORM = {
-  title: "",
-  author: siteConfig.ebookAuthors?.educationPanel || `${siteConfig.identity.name.bn} শিক্ষা প্যানেল`,
-  category: EBOOK_CATEGORIES[0],
-  description: "",
-  coverImage: "",
-  coverPublicId: null,
-  pdfUrl: "",
-  pdfPublicId: null,
-  fileSize: "",
-  pages: "",
-  price: "ফ্রি",
-};
-
-const toBengaliNum = (num) => {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  const str = Number(num) < 10 ? `0${num}` : String(num);
-  return str.replace(/\d/g, (d) => digits[Number(d)]);
-};
-
 export default function AdminEbooksClient({ initialEbooks = [] }) {
+  const { lang, t, formatNumber } = useLanguage();
+
+  const defaultAuthor = useMemo(() => {
+    const brandName =
+      lang === "bn"
+        ? siteConfig.identity.name.bn
+        : lang === "ar"
+        ? siteConfig.identity.name.ar || siteConfig.identity.name.en
+        : siteConfig.identity.name.en;
+    return `${brandName} ${t("adminEbooks.defaultAuthor")}`;
+  }, [lang, t]);
+
+  const makeEmptyForm = () => ({
+    title: "",
+    author: defaultAuthor,
+    category: EBOOK_CATEGORY_OPTIONS[0].value,
+    description: "",
+    coverImage: "",
+    coverPublicId: null,
+    pdfUrl: "",
+    pdfPublicId: null,
+    fileSize: "",
+    pages: "",
+    price: t("adminEbooks.priceDefault"),
+  });
+
+  const translateCategory = (cat) => {
+    const match = EBOOK_CATEGORY_OPTIONS.find((c) => c.value === cat);
+    return match ? t(match.key) : cat;
+  };
+
   const [ebooks, setEbooks] = useState(Array.isArray(initialEbooks) ? initialEbooks : []);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -70,7 +82,19 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBook, setEditingBook] = useState(null);
   const [pdfMode, setPdfMode] = useState("upload"); // "upload" | "link"
-  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [formData, setFormData] = useState(() => ({
+    title: "",
+    author: siteConfig.identity.name.en,
+    category: EBOOK_CATEGORY_OPTIONS[0].value,
+    description: "",
+    coverImage: "",
+    coverPublicId: null,
+    pdfUrl: "",
+    pdfPublicId: null,
+    fileSize: "",
+    pages: "",
+    price: "Free",
+  }));
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -96,7 +120,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
   };
 
   const categoriesInUse = useMemo(() => {
-    const set = new Set(EBOOK_CATEGORIES);
+    const set = new Set(EBOOK_CATEGORY_OPTIONS.map((c) => c.value));
     ebooks.forEach((b) => {
       if (b?.category) set.add(b.category);
     });
@@ -119,7 +143,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
 
   const openCreateModal = () => {
     setEditingBook(null);
-    setFormData(EMPTY_FORM);
+    setFormData(makeEmptyForm());
     setPdfMode("upload");
     setModalOpen(true);
   };
@@ -128,8 +152,8 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
     setEditingBook(book);
     setFormData({
       title: book.title || "",
-      author: book.author || EMPTY_FORM.author,
-      category: book.category || EBOOK_CATEGORIES[0],
+      author: book.author || defaultAuthor,
+      category: book.category || EBOOK_CATEGORY_OPTIONS[0].value,
       description: book.description || "",
       coverImage: book.coverImage || book.image || "",
       coverPublicId: book.coverPublicId || null,
@@ -137,7 +161,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       pdfPublicId: book.pdfPublicId || null,
       fileSize: book.fileSize || "",
       pages: book.pages || "",
-      price: book.price || "ফ্রি",
+      price: book.price || t("adminEbooks.priceDefault"),
     });
     setPdfMode(book.pdfPublicId ? "upload" : "link");
     setModalOpen(true);
@@ -148,11 +172,11 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
     if (!file) return;
 
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
-      toast.error("শুধুমাত্র পিডিএফ (.pdf) ফাইল আপলোড করা যাবে।");
+      toast.error(t("adminEbooks.errPdfType"));
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      toast.error("পিডিএফ ফাইলের আকার সর্বোচ্চ ১০ মেগাবাইট হতে পারবে।");
+      toast.error(t("adminEbooks.errPdfSize"));
       return;
     }
 
@@ -161,7 +185,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       const fileData = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("ফাইল পড়া সম্ভব হয়নি।"));
+        reader.onerror = () => reject(new Error(t("adminEbooks.errFileRead")));
         reader.readAsDataURL(file);
       });
 
@@ -182,13 +206,13 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
           pdfPublicId: data.publicId || null,
           fileSize: data.fileSize || prev.fileSize,
         }));
-        toast.success("পিডিএফ ফাইল সফলভাবে আপলোড হয়েছে!");
+        toast.success(t("adminEbooks.pdfUploadedToast"));
       } else {
-        toast.error(data.message || "পিডিএফ আপলোড ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("adminEbooks.errPdfUpload"));
       }
     } catch (err) {
       console.error("PDF upload error:", err);
-      toast.error("পিডিএফ আপলোড করতে সমস্যা হয়েছে।");
+      toast.error(t("adminEbooks.errPdfUpload"));
     } finally {
       setUploadingPdf(false);
       if (pdfInputRef.current) pdfInputRef.current.value = "";
@@ -201,11 +225,11 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
 
     const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) {
-      toast.error("শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করা যাবে।");
+      toast.error(t("adminEbooks.errCoverType"));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("কভার ছবির আকার সর্বোচ্চ ৫ মেগাবাইট হতে পারবে।");
+      toast.error(t("adminEbooks.errCoverSize"));
       return;
     }
 
@@ -214,7 +238,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       const fileData = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("ছবি পড়া সম্ভব হয়নি।"));
+        reader.onerror = () => reject(new Error(t("adminEbooks.errFileRead")));
         reader.readAsDataURL(file);
       });
 
@@ -230,13 +254,13 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
           coverImage: data.url,
           coverPublicId: data.publicId || null,
         }));
-        toast.success("কভার ছবি সফলভাবে আপলোড হয়েছে!");
+        toast.success(t("adminEbooks.coverUploadedToast"));
       } else {
-        toast.error(data.message || "কভার ছবি আপলোড ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("adminEbooks.errCoverUpload"));
       }
     } catch (err) {
       console.error("Cover upload error:", err);
-      toast.error("কভার ছবি আপলোড করতে সমস্যা হয়েছে।");
+      toast.error(t("adminEbooks.errCoverUpload"));
     } finally {
       setUploadingCover(false);
       if (coverInputRef.current) coverInputRef.current.value = "";
@@ -246,11 +270,11 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.title.trim()) {
-      toast.error("ই-বুকের শিরোনাম আবশ্যক।");
+      toast.error(t("adminEbooks.errTitleReq"));
       return;
     }
     if (!formData.pdfUrl.trim()) {
-      toast.error("অনুগ্রহ করে PDF ফাইল আপলোড করুন অথবা ডাউনলোড লিংক দিন।");
+      toast.error(t("adminEbooks.errPdfReq"));
       return;
     }
 
@@ -268,16 +292,18 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || (isEdit ? "ই-বুক হালনাগাদ হয়েছে।" : "নতুন ই-বুক প্রকাশিত হয়েছে!"));
+        toast.success(
+          data.message || (isEdit ? t("adminEbooks.updatedToast") : t("adminEbooks.publishedToast"))
+        );
         setModalOpen(false);
         setEditingBook(null);
         await fetchEbooks();
       } else {
-        toast.error(data.message || "সংরক্ষণ করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("adminEbooks.errSave"));
       }
     } catch (err) {
       console.error("Save ebook error:", err);
-      toast.error("সার্ভার সংযোগে সমস্যা হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSaving(false);
     }
@@ -293,22 +319,22 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "ই-বুকটি মুছে ফেলা হয়েছে।");
+        toast.success(data.message || t("adminEbooks.deletedToast"));
         setDeleteTarget(null);
         await fetchEbooks();
       } else {
-        toast.error(data.message || "মুছে ফেলতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("adminEbooks.errDelete"));
       }
     } catch (err) {
       console.error("Delete ebook error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <div className="space-y-6 font-bornomala pb-10">
+    <div className="space-y-6 pb-10">
       {/* Dark Navy Editorial Header Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] p-6 sm:p-8 text-white shadow-[0_18px_40px_-15px_rgba(13,71,161,0.28)]">
         <div
@@ -319,14 +345,14 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
           <div className="space-y-2 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3.5 py-1 text-[11px] font-bold text-[#E3F2FD]">
               <Sparkles className="w-3.5 h-3.5 text-[#90CAF9]" />
-              <span>ডিজিটাল ইসলামিক লাইব্রেরি</span>
+              <span>{t("adminEbooks.badge")}</span>
             </span>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
               <Library className="w-7 h-7 text-[#90CAF9] shrink-0" />
-              <span>ই-বুক লাইব্রেরি ব্যবস্থাপনা</span>
+              <span>{t("adminEbooks.title")}</span>
             </h1>
             <p className="text-xs sm:text-sm text-[#E3F2FD]/85 leading-relaxed">
-              নতুন পিডিএফ ই-বুক আপলোড বা বাহ্যিক লিংক যুক্ত করুন — প্রকাশিত বইগুলো স্বয়ংক্রিয়ভাবে হোমপেজ ও পাবলিক ই-বুক লাইব্রেরিতে প্রদর্শিত হবে।
+              {t("adminEbooks.subtitle")}
             </p>
           </div>
 
@@ -337,7 +363,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 text-xs font-bold text-white transition"
             >
               <ExternalLink className="w-4 h-4 text-[#90CAF9]" />
-              <span>পাবলিক লাইব্রেরি দেখুন</span>
+              <span>{t("adminEbooks.viewPublicBtn")}</span>
             </Link>
             <button
               type="button"
@@ -345,28 +371,28 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
               className="inline-flex items-center gap-2 rounded-xl bg-white text-[#072B66] hover:bg-[#E3F2FD] px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-md transition cursor-pointer"
             >
               <Plus className="w-4 h-4 text-[#2196F3]" />
-              <span>নতুন ই-বুক যুক্ত করুন</span>
+              <span>{t("adminEbooks.addNewBtn")}</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="rounded-3xl bg-white border border-[#90CAF9]/75 p-4 sm:p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5">
+      <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-4 sm:p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#E3F2FD] border border-[#90CAF9]/70 px-3 py-1.5 text-xs font-extrabold text-[#0D47A1]">
-            <BookOpen className="w-3.5 h-3.5 text-[#2196F3]" />
-            <span>মোট ই-বুক: {toBengaliNum(ebooks.length)}টি</span>
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1.5 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
+            <BookOpen className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("adminEbooks.totalBooksLabel", { count: formatNumber(ebooks.length) })}</span>
           </span>
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-xl border border-[#90CAF9] bg-[#F4F9FF] px-3.5 py-2 text-xs font-bold text-[#072B66] focus:outline-none focus:border-[#2196F3] cursor-pointer"
+            className="rounded-xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF] dark:bg-[#0B1730] px-3.5 py-2 text-xs font-bold text-[#072B66] dark:text-slate-100 focus:outline-none focus:border-[#2196F3] cursor-pointer"
           >
-            <option value="all">সকল ক্যাটাগরি</option>
+            <option value="all">{t("adminEbooks.allCategoriesOption")}</option>
             {categoriesInUse.map((cat) => (
               <option key={cat} value={cat}>
-                {cat}
+                {translateCategory(cat)}
               </option>
             ))}
           </select>
@@ -377,24 +403,24 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="বইয়ের নাম, লেখক বা বিভাগ খুঁজুন..."
-            className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white pl-9 pr-4 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2196F3]"
+            placeholder={t("adminEbooks.searchPlaceholder")}
+            className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] ps-9 pe-4 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#2196F3]"
           />
-          <Search className="w-4 h-4 text-[#2196F3] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6] absolute start-3 top-1/2 -translate-y-1/2" />
         </div>
       </div>
 
       {/* E-Books Grid */}
       {filteredEbooks.length === 0 ? (
-        <div className="rounded-3xl bg-white border-2 border-dashed border-[#90CAF9] p-12 text-center space-y-3 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.1)]">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center">
-            <Library className="w-7 h-7 text-[#2196F3]" />
+        <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border-2 border-dashed border-[#90CAF9] dark:border-[#244785] p-12 text-center space-y-3 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.1)]">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center">
+            <Library className="w-7 h-7 text-[#2196F3] dark:text-[#64B5F6]" />
           </div>
-          <h3 className="text-base font-extrabold text-[#072B66]">
-            কোনো ই-বুক পাওয়া যায়নি
+          <h3 className="text-base font-extrabold text-[#072B66] dark:text-white">
+            {t("adminEbooks.emptyTitle")}
           </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            নতুন পিডিএফ ই-বুক আপলোড করুন অথবা বাহ্যিক ডাউনলোড লিংক যুক্ত করে আপনার ডিজিটাল লাইব্রেরি সমৃদ্ধ করুন।
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            {t("adminEbooks.emptyDesc")}
           </p>
           <button
             type="button"
@@ -402,7 +428,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
             className="btn-primary inline-flex items-center gap-1.5 text-xs py-2.5 px-5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>প্রথম ই-বুক যুক্ত করুন</span>
+            <span>{t("adminEbooks.addFirstBtn")}</span>
           </button>
         </div>
       ) : (
@@ -410,7 +436,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
           {filteredEbooks.map((book, idx) => (
             <article
               key={book._id || book.id}
-              className="rounded-3xl bg-white border border-[#90CAF9]/75 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] hover:border-[#2196F3] hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between"
+              className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/75 dark:border-[#1E3A6D] shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] hover:border-[#2196F3] hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between"
             >
               <div>
                 <div className="relative h-44 bg-gradient-to-br from-[#072B66] to-[#0D47A1] overflow-hidden">
@@ -420,18 +446,20 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                     className="w-full h-full object-cover opacity-85"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#072B66]/90 via-[#072B66]/20 to-transparent" />
-                  <span className="absolute top-3 left-3 rounded-full bg-white/95 text-[#072B66] border border-[#90CAF9]/80 px-2.5 py-0.5 text-[10px] font-extrabold">
-                    {toBengaliNum(idx + 1)} • {book.category}
+                  <span className="absolute top-3 start-3 rounded-full bg-white/95 dark:bg-[#0F1F3D]/95 text-[#072B66] dark:text-[#90CAF9] border border-[#90CAF9]/80 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-extrabold">
+                    {formatNumber(idx + 1)} • {translateCategory(book.category)}
                   </span>
-                  <span className="absolute top-3 right-3 rounded-full bg-[#2196F3] text-white px-2.5 py-0.5 text-[10px] font-extrabold">
-                    {book.price || "ফ্রি"}
+                  <span className="absolute top-3 end-3 rounded-full bg-[#2196F3] text-white px-2.5 py-0.5 text-[10px] font-extrabold">
+                    {book.price === "ফ্রি" || !book.price
+                      ? t("adminEbooks.priceDefault")
+                      : book.price}
                   </span>
-                  <div className="absolute bottom-3 left-3.5 right-3.5 text-white">
+                  <div className="absolute bottom-3 inset-x-3.5 text-white">
                     <h3 className="font-extrabold text-sm sm:text-base leading-snug line-clamp-1">
                       {book.title}
                     </h3>
                     <p className="text-[11px] text-[#E3F2FD]/85 truncate">
-                      লেখক: {book.author}
+                      {t("adminEbooks.authorPrefix")} {book.author}
                     </p>
                   </div>
                 </div>
@@ -439,54 +467,56 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                 <div className="p-5 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
                     {book.pages && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4F9FF] border border-[#90CAF9]/60 px-2.5 py-1 font-bold text-[#0D47A1]">
-                        <FileText className="w-3.5 h-3.5 text-[#2196F3]" />
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#1E3A6D] px-2.5 py-1 font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                        <FileText className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
                         <span>{book.pages}</span>
                       </span>
                     )}
                     {book.fileSize && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD]/70 border border-[#90CAF9]/60 px-2.5 py-1 font-bold text-[#072B66] font-ubuntu-sans">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD]/70 dark:bg-[#162C54] border border-[#90CAF9]/60 dark:border-[#244785] px-2.5 py-1 font-bold text-[#072B66] dark:text-slate-200 font-ubuntu-sans">
                         <span>{book.fileSize}</span>
                       </span>
                     )}
                   </div>
                   {book.description && (
-                    <p className="text-slate-600 line-clamp-2 leading-relaxed">
+                    <p className="text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
                       {book.description}
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="px-5 py-3.5 bg-[#F4F9FF] border-t border-[#90CAF9]/50 flex items-center justify-between gap-2">
+              <div className="px-5 py-3.5 bg-[#F4F9FF] dark:bg-[#13264A] border-t border-[#90CAF9]/50 dark:border-[#1E3A6D] flex items-center justify-between gap-2">
                 {book.pdfUrl ? (
                   <a
                     href={book.pdfUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D47A1] hover:bg-[#2196F3] text-white px-3.5 py-2 text-xs font-bold transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D47A1] dark:bg-[#2196F3] hover:bg-[#2196F3] dark:hover:bg-[#1976D2] text-white px-3.5 py-2 text-xs font-bold transition"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>PDF দেখুন</span>
+                    <span>{t("adminEbooks.viewPdfBtn")}</span>
                   </a>
                 ) : (
-                  <span className="text-[11px] text-slate-400 font-semibold">PDF লিংক নেই</span>
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 font-semibold">
+                    {t("adminEbooks.noPdfLink")}
+                  </span>
                 )}
 
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => openEditModal(book)}
-                    className="p-2 rounded-xl bg-white border border-[#90CAF9]/80 text-[#0D47A1] hover:bg-[#E3F2FD] transition cursor-pointer"
-                    title="সম্পাদনা করুন"
+                    className="p-2 rounded-xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#1E3A6D] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
+                    title={t("common.edit")}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(book)}
-                    className="p-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                    title="মুছে ফেলুন"
+                    className="p-2 rounded-xl bg-white dark:bg-[#0F1F3D] border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                    title={t("common.delete")}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -500,12 +530,12 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       {/* CREATE / EDIT E-BOOK MODAL */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#072B66]/65 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#072B66]/65 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !saving && setModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#90CAF9]/80 shadow-2xl"
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-2xl"
           >
             <div className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] px-6 py-5 text-white flex items-center justify-between gap-3">
               <div
@@ -514,10 +544,10 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
               />
               <div className="relative z-10">
                 <span className="text-[10px] font-bold text-[#90CAF9] uppercase tracking-wider">
-                  {editingBook ? "ই-বুক সম্পাদনা" : "নতুন ই-বুক প্রকাশনা"}
+                  {editingBook ? t("adminEbooks.editBadge") : t("adminEbooks.newBadge")}
                 </span>
                 <h2 className="text-lg font-extrabold text-white">
-                  {editingBook ? editingBook.title : "নতুন ই-বুক আপলোড / যুক্ত করুন"}
+                  {editingBook ? editingBook.title : t("adminEbooks.createModalTitle")}
                 </h2>
               </div>
               <button
@@ -532,104 +562,119 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
             <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66]">
-                    বইয়ের শিরোনাম <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("adminEbooks.bookTitleLabel")} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="যেমন: সহীহ তাজবীদের সহজ পাঠ"
-                    className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white px-3.5 py-2.5 text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                    placeholder={t("adminEbooks.bookTitlePlaceholder")}
+                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66]">লেখক / সংকলক</label>
+                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("adminEbooks.authorLabel")}
+                  </label>
                   <input
                     type="text"
                     value={formData.author}
                     onChange={(e) => setFormData({ ...formData, author: e.target.value })}
-                    placeholder="লেখকের নাম"
-                    className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white px-3.5 py-2.5 text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                    placeholder={t("adminEbooks.authorPlaceholder")}
+                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66]">বিভাগ / ক্যাটাগরি</label>
+                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("adminEbooks.categoryLabel")}
+                  </label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white px-3.5 py-2.5 text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                   >
                     {categoriesInUse.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {translateCategory(cat)}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66]">পৃষ্ঠা সংখ্যা</label>
+                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("adminEbooks.pagesLabel")}
+                  </label>
                   <input
                     type="text"
                     value={formData.pages}
                     onChange={(e) => setFormData({ ...formData, pages: e.target.value })}
-                    placeholder="যেমন: ৯৬ পৃষ্ঠা"
-                    className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white px-3.5 py-2.5 text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                    placeholder={t("adminEbooks.pagesPlaceholder")}
+                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66]">ফাইল সাইজ / মূল্য</label>
+                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
+                    {t("adminEbooks.sizePriceLabel")}
+                  </label>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
+                      dir="ltr"
                       value={formData.fileSize}
                       onChange={(e) => setFormData({ ...formData, fileSize: e.target.value })}
                       placeholder="2.4 MB"
-                      className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white px-3 py-2.5 text-slate-800 font-ubuntu-sans focus:outline-none focus:border-[#2196F3]"
+                      className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3 py-2.5 text-slate-800 dark:text-slate-100 font-ubuntu-sans focus:outline-none focus:border-[#2196F3]"
                     />
                     <input
                       type="text"
                       value={formData.price}
                       onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      placeholder="ফ্রি"
-                      className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white px-3 py-2.5 text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                      placeholder={t("adminEbooks.priceDefault")}
+                      className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                     />
                   </div>
                 </div>
               </div>
 
               {/* PDF Upload OR External Link */}
-              <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/75 p-4 space-y-3">
+              <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-extrabold text-[#072B66] flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-[#2196F3]" />
-                    <span>PDF ফাইল বা ডাউনলোড লিংক <span className="text-rose-500">*</span></span>
+                  <span className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+                    <span>
+                      {t("adminEbooks.pdfSectionTitle")} <span className="text-rose-500">*</span>
+                    </span>
                   </span>
-                  <div className="inline-flex rounded-xl bg-white border border-[#90CAF9]/70 p-0.5">
+                  <div className="inline-flex rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-0.5">
                     <button
                       type="button"
                       onClick={() => setPdfMode("upload")}
                       className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                        pdfMode === "upload" ? "bg-[#0D47A1] text-white" : "text-[#072B66]"
+                        pdfMode === "upload"
+                          ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                          : "text-[#072B66] dark:text-slate-300"
                       }`}
                     >
-                      PDF আপলোড
+                      {t("adminEbooks.pdfUploadTab")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setPdfMode("link")}
                       className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                        pdfMode === "link" ? "bg-[#0D47A1] text-white" : "text-[#072B66]"
+                        pdfMode === "link"
+                          ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                          : "text-[#072B66] dark:text-slate-300"
                       }`}
                     >
-                      বাহ্যিক লিংক
+                      {t("adminEbooks.pdfLinkTab")}
                     </button>
                   </div>
                 </div>
@@ -647,24 +692,26 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                       type="button"
                       disabled={uploadingPdf}
                       onClick={() => pdfInputRef.current?.click()}
-                      className="w-full rounded-2xl border-2 border-dashed border-[#90CAF9] hover:border-[#2196F3] bg-white p-4 flex flex-col items-center justify-center gap-1.5 text-[#0D47A1] transition cursor-pointer disabled:opacity-60"
+                      className="w-full rounded-2xl border-2 border-dashed border-[#90CAF9] dark:border-[#244785] hover:border-[#2196F3] bg-white dark:bg-[#0B1730] p-4 flex flex-col items-center justify-center gap-1.5 text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer disabled:opacity-60"
                     >
                       {uploadingPdf ? (
                         <>
                           <Loader2 className="w-5 h-5 animate-spin text-[#2196F3]" />
-                          <span className="font-bold">PDF আপলোড হচ্ছে...</span>
+                          <span className="font-bold">{t("adminEbooks.uploadingPdf")}</span>
                         </>
                       ) : (
                         <>
-                          <UploadCloud className="w-5 h-5 text-[#2196F3]" />
-                          <span className="font-bold">পিডিএফ ফাইল নির্বাচন করুন (সর্বোচ্চ ১০ MB)</span>
+                          <UploadCloud className="w-5 h-5 text-[#2196F3] dark:text-[#64B5F6]" />
+                          <span className="font-bold">{t("adminEbooks.selectPdfBtn")}</span>
                         </>
                       )}
                     </button>
                     {formData.pdfUrl && (
-                      <p className="text-[11px] text-emerald-700 font-bold flex items-center gap-1.5 break-all">
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1.5 break-all">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>সংযুক্ত লিংক: {formData.pdfUrl}</span>
+                        <span>
+                          {t("adminEbooks.attachedLinkPrefix")} <span dir="ltr">{formData.pdfUrl}</span>
+                        </span>
                       </p>
                     )}
                   </div>
@@ -672,24 +719,25 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                   <div className="relative">
                     <input
                       type="url"
+                      dir="ltr"
                       value={formData.pdfUrl}
                       onChange={(e) =>
                         setFormData({ ...formData, pdfUrl: e.target.value, pdfPublicId: null })
                       }
-                      placeholder="https://drive.google.com/... অথবা সরাসরি .pdf লিংক"
-                      className="w-full rounded-2xl border border-[#90CAF9] bg-white pl-9 pr-4 py-2.5 text-xs font-ubuntu-sans text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                      placeholder={t("adminEbooks.pdfLinkPlaceholder")}
+                      className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-white dark:bg-[#0B1730] ps-9 pe-4 py-2.5 text-xs font-ubuntu-sans text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                     />
-                    <Link2 className="w-4 h-4 text-[#2196F3] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Link2 className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6] absolute start-3 top-1/2 -translate-y-1/2" />
                   </div>
                 )}
               </div>
 
               {/* Cover Image Upload or URL */}
-              <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/75 p-4 space-y-2.5">
+              <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold text-[#072B66] flex items-center gap-1.5">
-                    <ImageIcon className="w-4 h-4 text-[#2196F3]" />
-                    <span>কভার ছবি (ঐচ্ছিক)</span>
+                  <span className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+                    <span>{t("adminEbooks.coverSectionTitle")}</span>
                   </span>
                   <input
                     ref={coverInputRef}
@@ -702,53 +750,62 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                     type="button"
                     disabled={uploadingCover}
                     onClick={() => coverInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#90CAF9] hover:bg-[#E3F2FD] px-3 py-1.5 text-[11px] font-bold text-[#0D47A1] transition cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9] dark:border-[#244785] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] px-3 py-1.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer disabled:opacity-60"
                   >
                     {uploadingCover ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <UploadCloud className="w-3.5 h-3.5 text-[#2196F3]" />
+                      <UploadCloud className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
                     )}
-                    <span>ছবি আপলোড করুন</span>
+                    <span>{t("adminEbooks.uploadCoverBtn")}</span>
                   </button>
                 </div>
                 <input
                   type="url"
+                  dir="ltr"
                   value={formData.coverImage}
                   onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
-                  placeholder="অথবা কভার ছবির URL পেস্ট করুন (খালি রাখলে ডিফল্ট কভার ব্যবহৃত হবে)"
-                  className="w-full rounded-2xl border border-[#90CAF9] bg-white px-3.5 py-2 text-xs font-ubuntu-sans text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                  placeholder={t("adminEbooks.coverUrlPlaceholder")}
+                  className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-white dark:bg-[#0B1730] px-3.5 py-2 text-xs font-ubuntu-sans text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                 />
               </div>
 
               {/* Description */}
               <div className="space-y-1.5">
-                <label className="block font-bold text-[#072B66]">সংক্ষিপ্ত বিবরণ</label>
+                <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
+                  {t("adminEbooks.descLabel")}
+                </label>
                 <textarea
                   rows={3}
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="ই-বুকটির মূল আলোচ্য বিষয় ও উপকারিতা সম্পর্কে সংক্ষেপে লিখুন..."
-                  className="w-full rounded-2xl border border-[#90CAF9] bg-[#F4F9FF]/60 focus:bg-white px-3.5 py-2.5 text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                  placeholder={t("adminEbooks.descPlaceholder")}
+                  className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                 />
               </div>
 
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <div className="pt-2 border-t border-slate-100 dark:border-[#1E3A6D] flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl border border-[#90CAF9] text-[#0D47A1] hover:bg-[#E3F2FD] font-bold transition cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] font-bold transition cursor-pointer"
                 >
-                  বাতিল করুন
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={saving || uploadingPdf || uploadingCover}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0D47A1] to-[#2196F3] text-white font-extrabold shadow-md hover:opacity-95 transition cursor-pointer disabled:opacity-60"
                 >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  <span>{editingBook ? "হালনাগাদ সংরক্ষণ করুন" : "ই-বুক প্রকাশ করুন"}</span>
+                  {saving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
+                  <span>
+                    {editingBook ? t("adminEbooks.saveUpdateBtn") : t("adminEbooks.publishBtn")}
+                  </span>
                 </button>
               </div>
             </form>
@@ -759,20 +816,22 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       {/* DELETE CONFIRMATION MODAL */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 bg-[#072B66]/65 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#072B66]/65 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-sm w-full p-6 border border-[#90CAF9]/80 shadow-2xl space-y-4 text-center"
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-sm w-full p-6 border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-2xl space-y-4 text-center"
           >
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
               <Trash2 className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-base font-extrabold text-[#072B66]">ই-বুকটি মুছে ফেলবেন?</h3>
-              <p className="text-xs text-slate-600">
-                &ldquo;{deleteTarget.title}&rdquo; স্থায়ীভাবে লাইব্রেরি থেকে মুছে ফেলা হবে।
+              <h3 className="text-base font-extrabold text-[#072B66] dark:text-white">
+                {t("adminEbooks.deleteModalTitle")}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                {t("adminEbooks.deleteModalDesc", { title: deleteTarget.title })}
               </p>
             </div>
             <div className="flex items-center justify-center gap-2.5 pt-1">
@@ -780,9 +839,9 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                 type="button"
                 onClick={() => setDeleteTarget(null)}
                 disabled={deleting}
-                className="px-4 py-2 rounded-xl border border-[#90CAF9] text-[#0D47A1] font-bold text-xs cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-[#90CAF9] dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] font-bold text-xs cursor-pointer"
               >
-                বাতিল
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -791,7 +850,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs cursor-pointer disabled:opacity-60"
               >
                 {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>স্থায়ীভাবে মুছুন</span>
+                <span>{t("adminEbooks.deleteConfirmBtn")}</span>
               </button>
             </div>
           </div>

@@ -38,27 +38,9 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import { siteConfig } from "@/config/siteConfig";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
-
-const EMPTY_FALLBACK = "তথ্য দেওয়া হয়নি";
-
-const ID_TYPE_LABELS = {
-  nid: "জাতীয় পরিচয়পত্র (NID)",
-  passport: "পাসপোর্ট (Passport)",
-  birth_certificate: "জন্ম নিবন্ধন সনদ",
-};
-
-function formatDisplayPhone(record) {
-  const phone = String(record?.phone || record?.phoneNumber || "").trim();
-  const code = String(record?.countryCode || "").trim();
-  if (!phone) return EMPTY_FALLBACK;
-  if (code && !phone.startsWith(code) && !phone.startsWith("+")) {
-    return `${code} ${phone}`;
-  }
-  return phone;
-}
+import { useLanguage } from "@/context/LanguageContext";
 
 function formatFileSize(bytes) {
   const n = Number(bytes);
@@ -66,17 +48,6 @@ function formatFileSize(bytes) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function formatDateBn(dateVal) {
-  if (!dateVal) return EMPTY_FALLBACK;
-  const d = new Date(dateVal);
-  if (Number.isNaN(d.getTime())) return String(dateVal);
-  return d.toLocaleDateString("bn-BD", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
 }
 
 function isLikelyImageUrl(url) {
@@ -88,22 +59,26 @@ function isLikelyImageUrl(url) {
   );
 }
 
-function InfoCell({ icon: Icon, label, value }) {
+function InfoCell({ icon: Icon, label, value, emptyLabel, ltr = false }) {
   const display =
     value !== undefined && value !== null && String(value).trim() !== ""
       ? String(value).trim()
-      : EMPTY_FALLBACK;
-  const isEmpty = display === EMPTY_FALLBACK;
+      : emptyLabel;
+  const isEmpty = display === emptyLabel;
 
   return (
-    <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 px-3.5 py-2.5 space-y-0.5 print:border-slate-200 print:bg-white">
-      <p className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
+    <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3.5 py-2.5 space-y-0.5 print:border-slate-200 print:bg-white">
+      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 print:text-slate-500">
         {Icon && <Icon className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />}
         <span>{label}</span>
       </p>
       <p
-        className={`text-xs sm:text-[13px] font-bold leading-snug break-words ${isEmpty ? "text-slate-400 italic font-medium" : "text-[#072B66]"
-          }`}
+        dir={ltr ? "ltr" : undefined}
+        className={`text-xs sm:text-[13px] font-bold leading-snug break-words ${
+          isEmpty
+            ? "text-slate-400 dark:text-slate-500 italic font-medium"
+            : "text-[#072B66] dark:text-white print:text-[#072B66]"
+        }`}
       >
         {display}
       </p>
@@ -111,25 +86,20 @@ function InfoCell({ icon: Icon, label, value }) {
   );
 }
 
-function SectionHeading({ numberBn, icon: Icon, titleBn, titleEn }) {
+function SectionHeading({ numberLabel, icon: Icon, title }) {
   return (
-    <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#E3F2FD] print:border-slate-200">
+    <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#E3F2FD] dark:border-[#1E3A6D] print:border-slate-200">
       <div className="flex items-center gap-2.5">
         <span className="w-7 h-7 rounded-lg bg-[#0D47A1] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-          {numberBn}
+          {numberLabel}
         </span>
         <div className="flex items-center gap-1.5">
           {Icon && <Icon className="w-4 h-4 text-[#2196F3] shrink-0" />}
-          <h4 className="text-sm sm:text-base font-extrabold text-[#072B66]">
-            {titleBn}
+          <h4 className="text-sm sm:text-base font-extrabold text-[#072B66] dark:text-white print:text-[#072B66]">
+            {title}
           </h4>
         </div>
       </div>
-      {titleEn && (
-        <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-slate-400 font-ubuntu-sans">
-          {titleEn}
-        </span>
-      )}
     </div>
   );
 }
@@ -143,6 +113,36 @@ export default function TeacherCvModal({
   onReject,
   processingId = null,
 }) {
+  const { t, locale, formatNumber } = useLanguage();
+  const emptyFallback = t("common.notProvided");
+
+  const idTypeLabels = {
+    nid: t("teacherModal.idNid"),
+    passport: t("teacherModal.idPassport"),
+    birth_certificate: t("teacherModal.idBirthCert"),
+  };
+
+  const formatDisplayPhone = (rec) => {
+    const phone = String(rec?.phone || rec?.phoneNumber || "").trim();
+    const code = String(rec?.countryCode || "").trim();
+    if (!phone) return emptyFallback;
+    if (code && !phone.startsWith(code) && !phone.startsWith("+")) {
+      return `${code} ${phone}`;
+    }
+    return phone;
+  };
+
+  const formatDateValue = (dateVal) => {
+    if (!dateVal) return emptyFallback;
+    const d = new Date(dateVal);
+    if (Number.isNaN(d.getTime())) return String(dateVal);
+    return d.toLocaleDateString(locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  };
+
   const cvPrintRef = useRef(null);
   const [fetchedRecord, setFetchedRecord] = useState(null);
   const [loadingFresh, setLoadingFresh] = useState(false);
@@ -154,7 +154,6 @@ export default function TeacherCvModal({
   const financeLookupTid = (teacherUser?.teacherId || application?.teacherId || "").trim();
   const financeCacheKey = `${financeLookupId}|${financeLookupEmail}|${financeLookupTid}`;
 
-  // Fetch teacher salary/honorarium finance history when Admin opens modal
   useEffect(() => {
     if (!isOpen || (!financeLookupEmail && !financeLookupTid && financeLookupId === "lookup")) {
       return;
@@ -182,7 +181,7 @@ export default function TeacherCvModal({
           });
         }
       })
-      .catch(() => { });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -203,7 +202,6 @@ export default function TeacherCvModal({
     setTimeout(() => setCopiedPaymentField(null), 1800);
   };
 
-  // Fetch complete MongoDB document by _id whenever modal opens for an application
   useEffect(() => {
     if (!isOpen || !appId) return;
 
@@ -232,7 +230,6 @@ export default function TeacherCvModal({
     };
   }, [isOpen, appId]);
 
-  // Escape key close & scroll lock
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e) => {
@@ -247,7 +244,6 @@ export default function TeacherCvModal({
     };
   }, [isOpen, onClose]);
 
-  // Merge fresh DB document (if matching current appId) + passed application + teacherUser
   const activeFetched =
     fetchedRecord && appId && String(fetchedRecord._id || fetchedRecord.id) === String(appId)
       ? fetchedRecord
@@ -262,7 +258,7 @@ export default function TeacherCvModal({
   const resolvedPaymentDetails =
     record?.paymentDetails || activeFinance?.user?.paymentDetails || null;
 
-  const fullName = record.name || "শিক্ষক প্রোফাইল";
+  const fullName = record.name || t("teacherModal.defaultTeacher");
   const handlePrint = useReactToPrint({
     contentRef: cvPrintRef,
     documentTitle: `Teacher_CV_${String(fullName).replace(/\s+/g, "_")}`,
@@ -279,12 +275,11 @@ export default function TeacherCvModal({
 
   const photoSrc = record.photoUrl || record.image || "";
   const countryDisplay =
-    record.countryOfResidence || record.countryOther || record.country || EMPTY_FALLBACK;
+    record.countryOfResidence || record.countryOther || record.country || emptyFallback;
   const phoneDisplay = formatDisplayPhone(record);
   const whatsappDisplay = record.whatsapp || phoneDisplay;
-  const idTypeLabel = ID_TYPE_LABELS[record.idType] || record.idType || EMPTY_FALLBACK;
+  const idTypeLabel = idTypeLabels[record.idType] || record.idType || emptyFallback;
 
-  // Questionnaire fields (nested in questionnaire OR legacy top-level)
   const q = record.questionnaire || {};
   const hoursAvailable = q.hoursAvailable || record.hoursAvailable || "";
   const internetQuality = q.internetQuality || record.internetQuality || "";
@@ -320,10 +315,10 @@ export default function TeacherCvModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="teacher-cv-modal-title"
-        className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-[#90CAF9]/80 overflow-hidden my-4 flex flex-col max-h-[92vh] font-bornomala"
+        className="relative w-full max-w-4xl bg-white dark:bg-[#0F1F3D] rounded-3xl shadow-2xl border border-[#90CAF9]/80 dark:border-[#1E3A6D] overflow-hidden my-4 flex flex-col max-h-[92vh]"
       >
         {/* Top Sticky Modal Toolbar (Non-Printable) */}
-        <div className="px-5 sm:px-6 py-3.5 bg-[#F4F9FF] border-b border-[#90CAF9]/60 flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
+        <div className="px-5 sm:px-6 py-3.5 bg-[#F4F9FF] dark:bg-[#13264A] border-b border-[#90CAF9]/60 dark:border-[#1E3A6D] flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shadow-2xs">
               <FileText className="w-4 h-4 text-[#90CAF9]" />
@@ -331,20 +326,20 @@ export default function TeacherCvModal({
             <div>
               <h3
                 id="teacher-cv-modal-title"
-                className="text-sm font-extrabold text-[#072B66]"
+                className="text-sm font-extrabold text-[#072B66] dark:text-white"
               >
-                শিক্ষক একাডেমিক সিভি ও পূর্ণাঙ্গ প্রোফাইল
+                {t("teacherModal.title")}
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isApplicationRecord
-                  ? "আবেদনকারীর জমাকৃত সকল তথ্যের পূর্ণাঙ্গ রিড-অনলি পর্যালোচনা"
-                  : "নিবন্ধিত শিক্ষকের পূর্ণাঙ্গ প্রাতিষ্ঠানিক প্রোফাইল"}
+                  ? t("teacherModal.appSubtitle")
+                  : t("teacherModal.teacherSubtitle")}
               </p>
             </div>
             {loadingFresh && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] bg-white px-2.5 py-0.5 rounded-full border border-[#90CAF9]/60">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] dark:text-[#64B5F6] bg-white dark:bg-[#0F1F3D] px-2.5 py-0.5 rounded-full border border-[#90CAF9]/60 dark:border-[#244785]">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                <span>সিঙ্ক হচ্ছে...</span>
+                <span>{t("teacherModal.syncing")}</span>
               </span>
             )}
           </div>
@@ -353,16 +348,16 @@ export default function TeacherCvModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] bg-white hover:bg-[#E3F2FD] px-3.5 py-2 text-xs font-extrabold text-[#0D47A1] transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0F1F3D] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] px-3.5 py-2 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer shadow-2xs"
             >
               <Printer className="w-3.5 h-3.5 text-[#2196F3]" />
-              <span>প্রোফাইল প্রিন্ট করুন</span>
+              <span>{t("teacherModal.printProfile")}</span>
             </button>
             <button
               type="button"
               onClick={() => onClose?.()}
-              aria-label="বন্ধ করুন"
-              className="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 transition cursor-pointer"
+              aria-label={t("common.close")}
+              className="p-2 rounded-xl bg-white dark:bg-[#0F1F3D] hover:bg-slate-100 dark:hover:bg-[#162C54] border border-slate-200 dark:border-[#244785] text-slate-600 dark:text-slate-300 transition cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -370,10 +365,10 @@ export default function TeacherCvModal({
         </div>
 
         {/* Scrollable Printable CV Document Body */}
-        <div className="flex-1 overflow-y-auto bg-[#F8FBFF]/60 p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto bg-[#F8FBFF]/60 dark:bg-[#081226] p-4 sm:p-6">
           <div
             ref={cvPrintRef}
-            className="bg-white rounded-2xl border border-[#90CAF9]/70 shadow-sm overflow-hidden print:border-0 print:shadow-none print:rounded-none"
+            className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] shadow-sm overflow-hidden print:bg-white print:border-0 print:shadow-none print:rounded-none"
           >
             {/* CV INSTITUTIONAL HEADER BANNER */}
             <div className="relative bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] text-white p-6 sm:p-8 overflow-hidden print:bg-[#0D47A1] print:text-white">
@@ -382,7 +377,6 @@ export default function TeacherCvModal({
                 className="pointer-events-none absolute inset-0 opacity-15 bg-lattice print:hidden"
               />
               <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
-                {/* Profile Photo */}
                 <div className="shrink-0">
                   {photoSrc ? (
                     <img
@@ -397,29 +391,28 @@ export default function TeacherCvModal({
                   )}
                 </div>
 
-                {/* Name, Role, Department, Status & Meta */}
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-[#E3F2FD]">
-                      {siteConfig.identity.name.shortBn} &bull; Academic CV
+                      {t("brand.short")} &bull; {t("teacherModal.academicCvBadge")}
                     </span>
 
                     {isPending && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400/20 border border-amber-300/60 text-amber-100">
                         <Clock className="w-3 h-3" />
-                        <span>অপেক্ষমাণ (Pending)</span>
+                        <span>{t("common.pending")}</span>
                       </span>
                     )}
                     {isApproved && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-400/20 border border-emerald-300/60 text-emerald-100">
                         <CheckCircle2 className="w-3 h-3" />
-                        <span>অনুমোদিত (Approved)</span>
+                        <span>{t("common.approved")}</span>
                       </span>
                     )}
                     {isRejected && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-400/25 border border-rose-300/60 text-rose-100">
                         <XCircle className="w-3 h-3" />
-                        <span>বাতিলকৃত (Rejected)</span>
+                        <span>{t("common.rejected")}</span>
                       </span>
                     )}
 
@@ -435,17 +428,16 @@ export default function TeacherCvModal({
                   </h2>
 
                   <p className="text-xs sm:text-sm font-bold text-[#90CAF9]">
-                    {record.department || "বিভাগ উল্লেখ করা হয়নি"}
+                    {record.department || t("teacherModal.deptNotProvided")}
                     {record.designation ? ` • ${record.designation}` : ""}
                   </p>
 
-                  {/* Contact Summary Strip */}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-[#E3F2FD]">
-                    <span className="inline-flex items-center gap-1.5 font-ubuntu-sans">
+                    <span className="inline-flex items-center gap-1.5 font-ubuntu-sans" dir="ltr">
                       <Mail className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
-                      <span>{record.email || EMPTY_FALLBACK}</span>
+                      <span>{record.email || emptyFallback}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 font-ubuntu-sans">
+                    <span className="inline-flex items-center gap-1.5 font-ubuntu-sans" dir="ltr">
                       <Phone className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
                       <span>{phoneDisplay}</span>
                     </span>
@@ -460,15 +452,14 @@ export default function TeacherCvModal({
 
             {/* CV CONTENT SECTIONS */}
             <div className="p-6 sm:p-8 space-y-7">
-              {/* Rejection Reason Alert if Rejected */}
               {isRejected && rejectionReason && (
-                <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 flex items-start gap-3">
-                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-4 flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="text-xs font-extrabold text-rose-800">
-                      আবেদন বাতিলের কারণ
+                    <p className="text-xs font-extrabold text-rose-800 dark:text-rose-300">
+                      {t("teacherModal.rejectionHeading")}
                     </p>
-                    <p className="text-xs text-rose-700 leading-relaxed">
+                    <p className="text-xs text-rose-700 dark:text-rose-200 leading-relaxed">
                       {rejectionReason}
                     </p>
                   </div>
@@ -478,74 +469,40 @@ export default function TeacherCvModal({
               {/* SECTION 01: Personal, Contact & Identity Details */}
               <section className="space-y-3.5">
                 <SectionHeading
-                  numberBn="০১"
+                  numberLabel={formatNumber(1)}
                   icon={User}
-                  titleBn="ব্যক্তিগত, যোগাযোগ ও পরিচয় সংক্রান্ত তথ্য"
-                  titleEn="Personal & Contact Information"
+                  title={t("teacherModal.sec1Title")}
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <InfoCell icon={User} label="পূর্ণ নাম" value={record.name} />
-                  <InfoCell icon={User} label="পিতার নাম" value={record.fatherName} />
-                  <InfoCell
-                    icon={Calendar}
-                    label="জন্ম তারিখ"
-                    value={record.dateOfBirth ? formatDateBn(record.dateOfBirth) : ""}
-                  />
-                  <InfoCell icon={Mail} label="ইমেইল ঠিকানা" value={record.email} />
-                  <InfoCell icon={Phone} label="ফোন নম্বর" value={phoneDisplay} />
-                  <InfoCell
-                    icon={MessageSquare}
-                    label="হোয়াটসঅ্যাপ নম্বর"
-                    value={whatsappDisplay}
-                  />
-                  <InfoCell icon={Globe2} label="জাতীয়তা" value={record.nationality} />
-                  <InfoCell icon={MapPin} label="বসবাসের দেশ" value={countryDisplay} />
-                  <InfoCell icon={MapPin} label="ঠিকানা" value={record.address} />
-                  <InfoCell
-                    icon={CreditCard}
-                    label="পরিচয়পত্রের ধরন"
-                    value={record.idNumber || record.idType ? idTypeLabel : ""}
-                  />
-                  <InfoCell
-                    icon={ShieldCheck}
-                    label="পরিচয়পত্র নম্বর (NID / Passport)"
-                    value={record.idNumber}
-                  />
-                  <InfoCell
-                    icon={Languages}
-                    label="ভাষাগত দক্ষতা"
-                    value={record.languages}
-                  />
+                  <InfoCell icon={User} label={t("teacherModal.fullName")} value={record.name} emptyLabel={emptyFallback} />
+                  <InfoCell icon={User} label={t("teacherModal.fatherName")} value={record.fatherName} emptyLabel={emptyFallback} />
+                  <InfoCell icon={Calendar} label={t("teacherModal.dob")} value={record.dateOfBirth ? formatDateValue(record.dateOfBirth) : ""} emptyLabel={emptyFallback} />
+                  <InfoCell icon={Mail} label={t("teacherModal.email")} value={record.email} emptyLabel={emptyFallback} ltr />
+                  <InfoCell icon={Phone} label={t("teacherModal.phone")} value={phoneDisplay} emptyLabel={emptyFallback} ltr />
+                  <InfoCell icon={MessageSquare} label={t("teacherModal.whatsapp")} value={whatsappDisplay} emptyLabel={emptyFallback} ltr />
+                  <InfoCell icon={Globe2} label={t("teacherModal.nationality")} value={record.nationality} emptyLabel={emptyFallback} />
+                  <InfoCell icon={MapPin} label={t("teacherModal.country")} value={countryDisplay} emptyLabel={emptyFallback} />
+                  <InfoCell icon={MapPin} label={t("teacherModal.address")} value={record.address} emptyLabel={emptyFallback} />
+                  <InfoCell icon={CreditCard} label={t("teacherModal.idType")} value={record.idNumber || record.idType ? idTypeLabel : ""} emptyLabel={emptyFallback} />
+                  <InfoCell icon={ShieldCheck} label={t("teacherModal.idNumber")} value={record.idNumber} emptyLabel={emptyFallback} ltr />
+                  <InfoCell icon={Languages} label={t("teacherModal.languages")} value={record.languages} emptyLabel={emptyFallback} />
                 </div>
               </section>
 
               {/* SECTION 02: Academic Qualifications & Teaching Experience */}
               <section className="space-y-3.5">
                 <SectionHeading
-                  numberBn="০২"
+                  numberLabel={formatNumber(2)}
                   icon={GraduationCap}
-                  titleBn="শিক্ষাগত যোগ্যতা ও শিক্ষকতার অভিজ্ঞতা"
-                  titleEn="Academic Qualifications & Experience"
+                  title={t("teacherModal.sec2Title")}
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <InfoCell
-                    icon={GraduationCap}
-                    label="সর্বোচ্চ শিক্ষাগত যোগ্যতা / ইসলামিক ডিগ্রি"
-                    value={record.qualification}
-                  />
-                  <InfoCell
-                    icon={BookOpen}
-                    label="পড়াশোনার বিষয় / বিশেষায়িত ক্ষেত্র"
-                    value={record.fieldOfStudy}
-                  />
-                  <InfoCell
-                    icon={Building2}
-                    label="শিক্ষা প্রতিষ্ঠান / মাদরাসা / বিশ্ববিদ্যালয়"
-                    value={record.institutionAttended}
-                  />
+                  <InfoCell icon={GraduationCap} label={t("teacherModal.qualification")} value={record.qualification} emptyLabel={emptyFallback} />
+                  <InfoCell icon={BookOpen} label={t("teacherModal.fieldOfStudy")} value={record.fieldOfStudy} emptyLabel={emptyFallback} />
+                  <InfoCell icon={Building2} label={t("teacherModal.institution")} value={record.institutionAttended} emptyLabel={emptyFallback} />
                   <InfoCell
                     icon={Briefcase}
-                    label="আবেদিত বিভাগ / পদবি"
+                    label={t("teacherModal.appliedDept")}
                     value={
                       record.department
                         ? record.designation
@@ -553,31 +510,25 @@ export default function TeacherCvModal({
                           : record.department
                         : record.designation
                     }
+                    emptyLabel={emptyFallback}
                   />
-                  <InfoCell
-                    icon={Award}
-                    label="শিক্ষকতার অভিজ্ঞতা"
-                    value={record.experience}
-                  />
-                  <InfoCell
-                    icon={Clock}
-                    label="দৈনিক পাঠদানের জন্য প্রাপ্য সময়"
-                    value={hoursAvailable}
-                  />
+                  <InfoCell icon={Award} label={t("teacherModal.experience")} value={record.experience} emptyLabel={emptyFallback} />
+                  <InfoCell icon={Clock} label={t("teacherModal.dailyHours")} value={hoursAvailable} emptyLabel={emptyFallback} />
                 </div>
 
                 {/* Bio / Statement */}
-                <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 px-4 py-3 space-y-1 print:border-slate-200 print:bg-white">
-                  <p className="text-[11px] font-bold text-slate-500">
-                    সংক্ষিপ্ত পরিচিতি / শিক্ষকতার উদ্দেশ্য (Bio / Statement)
+                <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-4 py-3 space-y-1 print:border-slate-200 print:bg-white">
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {t("teacherModal.bioStatement")}
                   </p>
                   <p
-                    className={`text-xs sm:text-[13px] leading-relaxed whitespace-pre-line ${bioStatement
-                      ? "text-slate-700 font-medium"
-                      : "text-slate-400 italic"
-                      }`}
+                    className={`text-xs sm:text-[13px] leading-relaxed whitespace-pre-line ${
+                      bioStatement
+                        ? "text-slate-700 dark:text-slate-200 font-medium print:text-slate-700"
+                        : "text-slate-400 dark:text-slate-500 italic"
+                    }`}
                   >
-                    {bioStatement || "প্রযোজ্য নয় / তথ্য দেওয়া হয়নি"}
+                    {bioStatement || emptyFallback}
                   </p>
                 </div>
               </section>
@@ -585,91 +536,77 @@ export default function TeacherCvModal({
               {/* SECTION 03: Online Class & Technical Readiness */}
               <section className="space-y-3.5">
                 <SectionHeading
-                  numberBn="০৩"
+                  numberLabel={formatNumber(3)}
                   icon={Laptop}
-                  titleBn="অনলাইন ক্লাস ও কারিগরি প্রস্তুতি"
-                  titleEn="Online Teaching & Technical Setup"
+                  title={t("teacherModal.sec3Title")}
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <InfoCell
-                    icon={Wifi}
-                    label="ইন্টারনেট সংযোগের মান"
-                    value={internetQuality}
-                  />
-                  <InfoCell
-                    icon={Home}
-                    label="নিরিবিলি পাঠদান পরিবেশ"
-                    value={environment}
-                  />
-                  <InfoCell
-                    icon={Globe2}
-                    label="আন্তর্জাতিক / বহু-সাংস্কৃতিক শিক্ষার্থীদের পাঠদান"
-                    value={multiculturalComfort}
-                  />
+                  <InfoCell icon={Wifi} label={t("teacherModal.internetQuality")} value={internetQuality} emptyLabel={emptyFallback} />
+                  <InfoCell icon={Home} label={t("teacherModal.environment")} value={environment} emptyLabel={emptyFallback} />
+                  <InfoCell icon={Globe2} label={t("teacherModal.multiculturalComfort")} value={multiculturalComfort} emptyLabel={emptyFallback} />
                 </div>
 
-                {/* Skill & Device Tag Groups */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 p-3.5 space-y-2 print:border-slate-200 print:bg-white">
-                    <p className="text-[11px] font-bold text-[#0D47A1] flex items-center gap-1.5">
+                  <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] p-3.5 space-y-2 print:border-slate-200 print:bg-white">
+                    <p className="text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
                       <Laptop className="w-3.5 h-3.5 text-[#2196F3]" />
-                      <span>ব্যবহৃত ডিভাইসসমূহ</span>
+                      <span>{t("teacherModal.devicesLabel")}</span>
                     </p>
                     {devices.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {devices.map((item, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#E3F2FD] border border-[#90CAF9]/70 text-[11px] font-bold text-[#072B66]"
+                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#E3F2FD] dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] text-[11px] font-bold text-[#072B66] dark:text-white"
                           >
                             {item}
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-slate-400 italic">{EMPTY_FALLBACK}</p>
+                      <p className="text-xs text-slate-400 italic">{emptyFallback}</p>
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 p-3.5 space-y-2 print:border-slate-200 print:bg-white">
-                    <p className="text-[11px] font-bold text-[#0D47A1] flex items-center gap-1.5">
+                  <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] p-3.5 space-y-2 print:border-slate-200 print:bg-white">
+                    <p className="text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
                       <Cpu className="w-3.5 h-3.5 text-[#2196F3]" />
-                      <span>প্রযুক্তিগত দক্ষতা (Zoom / Meet)</span>
+                      <span>{t("teacherModal.techSkillsLabel")}</span>
                     </p>
                     {techSkills.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {techSkills.map((item, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#E3F2FD] border border-[#90CAF9]/70 text-[11px] font-bold text-[#072B66]"
+                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#E3F2FD] dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] text-[11px] font-bold text-[#072B66] dark:text-white"
                           >
                             {item}
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-slate-400 italic">{EMPTY_FALLBACK}</p>
+                      <p className="text-xs text-slate-400 italic">{emptyFallback}</p>
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/45 p-3.5 space-y-2 print:border-slate-200 print:bg-white">
-                    <p className="text-[11px] font-bold text-[#0D47A1] flex items-center gap-1.5">
+                  <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] p-3.5 space-y-2 print:border-slate-200 print:bg-white">
+                    <p className="text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#2196F3]" />
-                      <span>বিশেষ শিক্ষণ দক্ষতা</span>
+                      <span>{t("teacherModal.specialSkillsLabel")}</span>
                     </p>
                     {specialSkills.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {specialSkills.map((item, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#E3F2FD] border border-[#90CAF9]/70 text-[11px] font-bold text-[#072B66]"
+                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#E3F2FD] dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] text-[11px] font-bold text-[#072B66] dark:text-white"
                           >
                             {item}
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-slate-400 italic">{EMPTY_FALLBACK}</p>
+                      <p className="text-xs text-slate-400 italic">{emptyFallback}</p>
                     )}
                   </div>
                 </div>
@@ -678,33 +615,32 @@ export default function TeacherCvModal({
               {/* SECTION 04: Attached Documents (CV & Certificates) */}
               <section className="space-y-3.5">
                 <SectionHeading
-                  numberBn="০৪"
+                  numberLabel={formatNumber(4)}
                   icon={FileText}
-                  titleBn="সংযুক্ত ডকুমেন্টস — সিভি ও সনদপত্র"
-                  titleEn="Resume / CV & Certificates"
+                  title={t("teacherModal.sec4Title")}
                 />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* CV Card */}
-                  <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/75 p-4 flex flex-col justify-between gap-3 print:border-slate-200 print:bg-white">
+                  <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-4 flex flex-col justify-between gap-3 print:border-slate-200 print:bg-white">
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shrink-0">
                         <FileText className="w-5 h-5 text-[#90CAF9]" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-extrabold text-[#072B66]">
-                          জীবনবৃত্তান্ত / সিভি (CV / Resume)
+                        <p className="text-xs font-extrabold text-[#072B66] dark:text-white print:text-[#072B66]">
+                          {t("teacherModal.cvCardTitle")}
                         </p>
                         {record.cvUrl ? (
-                          <p className="text-[11px] text-slate-600 mt-0.5 truncate">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
                             {record.cvFileName ||
                               (record.cvType === "drive"
-                                ? "Google Drive / বাহ্যিক লিংক"
-                                : "আপলোডকৃত সিভি ডকুমেন্ট")}
+                                ? t("teacherModal.cvDriveLink")
+                                : t("teacherModal.cvUploadedDoc"))}
                             {record.cvFileSize ? ` • ${formatFileSize(record.cvFileSize)}` : ""}
                           </p>
                         ) : (
                           <p className="text-xs text-slate-400 italic mt-0.5">
-                            কোনো সিভি সংযুক্ত করা হয়নি
+                            {t("teacherModal.noCvAttached")}
                           </p>
                         )}
                       </div>
@@ -719,47 +655,47 @@ export default function TeacherCvModal({
                           className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D47A1] hover:bg-[#2196F3] text-white px-3.5 py-2 text-xs font-bold transition shadow-2xs"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>সিভি খুলুন</span>
+                          <span>{t("teacherModal.openCvBtn")}</span>
                         </a>
                         <a
                           href={record.cvUrl}
                           download={record.cvFileName || true}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] bg-white hover:bg-[#E3F2FD] text-[#0D47A1] px-3.5 py-2 text-xs font-bold transition"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0F1F3D] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] px-3.5 py-2 text-xs font-bold transition"
                         >
                           <Download className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>ডাউনলোড</span>
+                          <span>{t("common.download")}</span>
                         </a>
                       </div>
                     )}
                     {record.cvUrl && (
                       <p className="hidden print:block text-[10px] text-slate-500 break-all">
-                        লিংক: {record.cvUrl}
+                        {t("teacherModal.linkPrefix")} {record.cvUrl}
                       </p>
                     )}
                   </div>
 
                   {/* Certificates Card */}
-                  <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/75 p-4 flex flex-col justify-between gap-3 print:border-slate-200 print:bg-white">
+                  <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-4 flex flex-col justify-between gap-3 print:border-slate-200 print:bg-white">
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shrink-0">
                         <Award className="w-5 h-5 text-[#90CAF9]" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-extrabold text-[#072B66]">
-                          শিক্ষাগত ও তাজবীদ সনদপত্র (Certificates)
+                        <p className="text-xs font-extrabold text-[#072B66] dark:text-white print:text-[#072B66]">
+                          {t("teacherModal.certsCardTitle")}
                         </p>
                         {record.certificatesUrl ? (
-                          <p className="text-[11px] text-slate-600 mt-0.5 truncate">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
                             {record.certificatesFileName ||
                               (record.certificatesType === "upload"
-                                ? "আপলোডকৃত সনদপত্র"
-                                : "সনদপত্রের লিংক")}
+                                ? t("teacherModal.certsUploaded")
+                                : t("teacherModal.certsLink"))}
                           </p>
                         ) : (
                           <p className="text-xs text-slate-400 italic mt-0.5">
-                            প্রযোজ্য নয় / কোনো সনদপত্র সংযুক্ত নেই
+                            {t("teacherModal.noCertsAttached")}
                           </p>
                         )}
                       </div>
@@ -770,11 +706,11 @@ export default function TeacherCvModal({
                         href={record.certificatesUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block rounded-xl overflow-hidden border border-[#90CAF9]/60 bg-white max-h-36"
+                        className="block rounded-xl overflow-hidden border border-[#90CAF9]/60 dark:border-[#244785] bg-white max-h-36"
                       >
                         <img
                           src={record.certificatesUrl}
-                          alt="সনদপত্র প্রিভিউ"
+                          alt={t("teacherModal.certPreviewAlt")}
                           className="w-full h-36 object-cover hover:scale-105 transition-transform duration-300"
                         />
                       </a>
@@ -789,23 +725,23 @@ export default function TeacherCvModal({
                           className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D47A1] hover:bg-[#2196F3] text-white px-3.5 py-2 text-xs font-bold transition shadow-2xs"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>সনদপত্র দেখুন</span>
+                          <span>{t("teacherModal.viewCertBtn")}</span>
                         </a>
                         <a
                           href={record.certificatesUrl}
                           download={record.certificatesFileName || true}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] bg-white hover:bg-[#E3F2FD] text-[#0D47A1] px-3.5 py-2 text-xs font-bold transition"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0F1F3D] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] px-3.5 py-2 text-xs font-bold transition"
                         >
                           <Download className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>ডাউনলোড</span>
+                          <span>{t("common.download")}</span>
                         </a>
                       </div>
                     )}
                     {record.certificatesUrl && (
                       <p className="hidden print:block text-[10px] text-slate-500 break-all">
-                        লিংক: {record.certificatesUrl}
+                        {t("teacherModal.linkPrefix")} {record.certificatesUrl}
                       </p>
                     )}
                   </div>
@@ -815,32 +751,30 @@ export default function TeacherCvModal({
               {/* SECTION 05: Application Metadata & Audit Info */}
               <section className="space-y-3.5">
                 <SectionHeading
-                  numberBn="০৫"
+                  numberLabel={formatNumber(5)}
                   icon={ShieldCheck}
-                  titleBn="আবেদন ও প্রশাসনিক সারসংক্ষেপ"
-                  titleEn="Application Metadata"
+                  title={t("teacherModal.sec5Title")}
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <InfoCell
-                    icon={Calendar}
-                    label="আবেদনের তারিখ"
-                    value={formatDateBn(record.createdAt)}
-                  />
+                  <InfoCell icon={Calendar} label={t("teacherModal.appliedDate")} value={formatDateValue(record.createdAt)} emptyLabel={emptyFallback} />
                   <InfoCell
                     icon={ShieldCheck}
-                    label="বর্তমান স্ট্যাটাস"
+                    label={t("teacherModal.currentStatus")}
                     value={
                       isApproved
-                        ? "অনুমোদিত / সক্রিয়"
+                        ? t("teacherModal.statusApprovedActive")
                         : isRejected
-                          ? "বাতিলকৃত"
-                          : "অপেক্ষমাণ (পর্যালোচনাধীন)"
+                          ? t("teacherModal.statusRejected")
+                          : t("teacherModal.statusPendingReview")
                     }
+                    emptyLabel={emptyFallback}
                   />
                   <InfoCell
                     icon={CreditCard}
-                    label="ডাটাবেস রেফারেন্স আইডি"
-                    value={String(record._id || record.id || EMPTY_FALLBACK)}
+                    label={t("teacherModal.dbRefId")}
+                    value={String(record._id || record.id || emptyFallback)}
+                    emptyLabel={emptyFallback}
+                    ltr
                   />
                 </div>
               </section>
@@ -849,10 +783,9 @@ export default function TeacherCvModal({
               {isViewerSuperAdmin && !isApplicationRecord && (
                 <section className="space-y-3.5 print:hidden">
                   <SectionHeading
-                    numberBn="০৬"
+                    numberLabel={formatNumber(6)}
                     icon={Wallet}
-                    titleBn="পেমেন্ট অ্যাকাউন্ট তথ্য (বেতন প্রদানের জন্য)"
-                    titleEn="Payment Receiving Details — Super Admin View"
+                    title={t("teacherModal.secPaymentTitle")}
                   />
                   {resolvedPaymentDetails &&
                   (resolvedPaymentDetails.bank?.bankName ||
@@ -861,37 +794,37 @@ export default function TeacherCvModal({
                     resolvedPaymentDetails.mfs?.nagad ||
                     resolvedPaymentDetails.mfs?.rocket ||
                     resolvedPaymentDetails.otherGateway) ? (
-                    <div className="rounded-2xl bg-gradient-to-br from-[#F4F9FF] via-white to-[#E3F2FD]/50 border border-[#90CAF9]/80 p-4 space-y-3 text-xs">
+                    <div className="rounded-2xl bg-gradient-to-br from-[#F4F9FF] via-white to-[#E3F2FD]/50 dark:from-[#13264A] dark:via-[#0F1F3D] dark:to-[#13264A] border border-[#90CAF9]/80 dark:border-[#1E3A6D] p-4 space-y-3 text-xs">
                       {(resolvedPaymentDetails.bank?.bankName ||
                         resolvedPaymentDetails.bank?.accountNumber) && (
-                        <div className="rounded-xl bg-white border border-[#90CAF9]/60 p-3.5 space-y-2">
-                          <div className="font-extrabold text-[#072B66] flex items-center gap-1.5">
+                        <div className="rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-3.5 space-y-2">
+                          <div className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-1.5">
                             <Landmark className="w-4 h-4 text-[#2196F3]" />
-                            <span>ব্যাংক অ্যাকাউন্ট</span>
+                            <span>{t("teacherModal.bankAccountHeading")}</span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                             <div>
-                              <span className="text-slate-400 block">ব্যাংকের নাম</span>
-                              <span className="font-bold text-[#072B66]">
+                              <span className="text-slate-400 block">{t("teacherModal.bankName")}</span>
+                              <span className="font-bold text-[#072B66] dark:text-white">
                                 {resolvedPaymentDetails.bank?.bankName || "—"}
                               </span>
                             </div>
                             <div>
-                              <span className="text-slate-400 block">শাখা</span>
-                              <span className="font-bold text-[#072B66]">
+                              <span className="text-slate-400 block">{t("teacherModal.branchName")}</span>
+                              <span className="font-bold text-[#072B66] dark:text-white">
                                 {resolvedPaymentDetails.bank?.branchName || "—"}
                               </span>
                             </div>
                             <div>
-                              <span className="text-slate-400 block">হিসাবধারী</span>
-                              <span className="font-bold text-[#072B66]">
+                              <span className="text-slate-400 block">{t("teacherModal.accountHolder")}</span>
+                              <span className="font-bold text-[#072B66] dark:text-white">
                                 {resolvedPaymentDetails.bank?.accountHolderName || "—"}
                               </span>
                             </div>
                             <div className="flex items-center justify-between gap-2">
                               <div>
-                                <span className="text-slate-400 block">হিসাব নম্বর</span>
-                                <span className="font-mono font-extrabold text-[#0D47A1]">
+                                <span className="text-slate-400 block">{t("teacherModal.accountNumber")}</span>
+                                <span className="font-mono font-extrabold text-[#0D47A1] dark:text-[#64B5F6]" dir="ltr">
                                   {resolvedPaymentDetails.bank?.accountNumber || "—"}
                                 </span>
                               </div>
@@ -904,11 +837,11 @@ export default function TeacherCvModal({
                                       "t-bank"
                                     )
                                   }
-                                  className="p-1.5 rounded-lg bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white transition cursor-pointer"
-                                  title="কপি করুন"
+                                  className="p-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#0D47A1] hover:text-white transition cursor-pointer"
+                                  title={t("common.copy")}
                                 >
                                   {copiedPaymentField === "t-bank" ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                   ) : (
                                     <Copy className="w-3.5 h-3.5" />
                                   )}
@@ -917,8 +850,8 @@ export default function TeacherCvModal({
                             </div>
                             {resolvedPaymentDetails.bank?.routingNumber && (
                               <div className="sm:col-span-2">
-                                <span className="text-slate-400 block">রাউটিং নম্বর</span>
-                                <span className="font-mono font-bold text-[#072B66]">
+                                <span className="text-slate-400 block">{t("teacherModal.routingNumber")}</span>
+                                <span className="font-mono font-bold text-[#072B66] dark:text-white" dir="ltr">
                                   {resolvedPaymentDetails.bank.routingNumber}
                                 </span>
                               </div>
@@ -932,27 +865,25 @@ export default function TeacherCvModal({
                         resolvedPaymentDetails.mfs?.rocket) && (
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           {resolvedPaymentDetails.mfs?.bkash && (
-                            <div className="rounded-xl bg-white border border-[#90CAF9]/60 p-3 flex items-center justify-between gap-2">
+                            <div className="rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-3 flex items-center justify-between gap-2">
                               <div>
-                                <span className="text-[10px] font-bold text-pink-700 block">
+                                <span className="text-[10px] font-bold text-pink-700 dark:text-pink-400 block">
                                   bKash ({resolvedPaymentDetails.mfs?.bkashType || "Personal"})
                                 </span>
-                                <span className="font-mono font-extrabold text-[#072B66]">
+                                <span className="font-mono font-extrabold text-[#072B66] dark:text-white" dir="ltr">
                                   {resolvedPaymentDetails.mfs.bkash}
                                 </span>
                               </div>
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleCopyPaymentField(
-                                    resolvedPaymentDetails.mfs.bkash,
-                                    "t-bkash"
-                                  )
+                                  handleCopyPaymentField(resolvedPaymentDetails.mfs.bkash, "t-bkash")
                                 }
-                                className="p-1.5 rounded-lg bg-[#E3F2FD] text-[#0D47A1] cursor-pointer"
+                                title={t("common.copy")}
+                                className="p-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] cursor-pointer"
                               >
                                 {copiedPaymentField === "t-bkash" ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 ) : (
                                   <Copy className="w-3.5 h-3.5" />
                                 )}
@@ -960,27 +891,25 @@ export default function TeacherCvModal({
                             </div>
                           )}
                           {resolvedPaymentDetails.mfs?.nagad && (
-                            <div className="rounded-xl bg-white border border-[#90CAF9]/60 p-3 flex items-center justify-between gap-2">
+                            <div className="rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-3 flex items-center justify-between gap-2">
                               <div>
-                                <span className="text-[10px] font-bold text-orange-700 block">
+                                <span className="text-[10px] font-bold text-orange-700 dark:text-orange-400 block">
                                   Nagad
                                 </span>
-                                <span className="font-mono font-extrabold text-[#072B66]">
+                                <span className="font-mono font-extrabold text-[#072B66] dark:text-white" dir="ltr">
                                   {resolvedPaymentDetails.mfs.nagad}
                                 </span>
                               </div>
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleCopyPaymentField(
-                                    resolvedPaymentDetails.mfs.nagad,
-                                    "t-nagad"
-                                  )
+                                  handleCopyPaymentField(resolvedPaymentDetails.mfs.nagad, "t-nagad")
                                 }
-                                className="p-1.5 rounded-lg bg-[#E3F2FD] text-[#0D47A1] cursor-pointer"
+                                title={t("common.copy")}
+                                className="p-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] cursor-pointer"
                               >
                                 {copiedPaymentField === "t-nagad" ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 ) : (
                                   <Copy className="w-3.5 h-3.5" />
                                 )}
@@ -988,27 +917,25 @@ export default function TeacherCvModal({
                             </div>
                           )}
                           {resolvedPaymentDetails.mfs?.rocket && (
-                            <div className="rounded-xl bg-white border border-[#90CAF9]/60 p-3 flex items-center justify-between gap-2">
+                            <div className="rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-3 flex items-center justify-between gap-2">
                               <div>
-                                <span className="text-[10px] font-bold text-purple-700 block">
+                                <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 block">
                                   Rocket
                                 </span>
-                                <span className="font-mono font-extrabold text-[#072B66]">
+                                <span className="font-mono font-extrabold text-[#072B66] dark:text-white" dir="ltr">
                                   {resolvedPaymentDetails.mfs.rocket}
                                 </span>
                               </div>
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleCopyPaymentField(
-                                    resolvedPaymentDetails.mfs.rocket,
-                                    "t-rocket"
-                                  )
+                                  handleCopyPaymentField(resolvedPaymentDetails.mfs.rocket, "t-rocket")
                                 }
-                                className="p-1.5 rounded-lg bg-[#E3F2FD] text-[#0D47A1] cursor-pointer"
+                                title={t("common.copy")}
+                                className="p-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] cursor-pointer"
                               >
                                 {copiedPaymentField === "t-rocket" ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 ) : (
                                   <Copy className="w-3.5 h-3.5" />
                                 )}
@@ -1019,19 +946,19 @@ export default function TeacherCvModal({
                       )}
 
                       {resolvedPaymentDetails.otherGateway && (
-                        <div className="rounded-xl bg-white border border-[#90CAF9]/60 p-3">
-                          <span className="text-[10px] font-bold text-[#0D47A1] block mb-0.5">
-                            অন্যান্য গেটওয়ে / আন্তর্জাতিক তথ্য
+                        <div className="rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-3">
+                          <span className="text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] block mb-0.5">
+                            {t("teacherModal.otherGatewayLabel")}
                           </span>
-                          <p className="text-slate-700 font-medium whitespace-pre-line">
+                          <p className="text-slate-700 dark:text-slate-200 font-medium whitespace-pre-line">
                             {resolvedPaymentDetails.otherGateway}
                           </p>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400 italic bg-[#F8FBFF] border border-[#90CAF9]/40 rounded-xl px-4 py-3">
-                      এই শিক্ষক এখনও প্রোফাইলে পেমেন্ট রিসিভিং তথ্য যুক্ত করেননি।
+                    <p className="text-xs text-slate-400 italic bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl px-4 py-3">
+                      {t("teacherModal.noPaymentDetails")}
                     </p>
                   )}
                 </section>
@@ -1041,57 +968,60 @@ export default function TeacherCvModal({
               {activeFinance && (
                 <section className="space-y-3.5">
                   <SectionHeading
-                    numberBn="০৬"
+                    numberLabel={formatNumber(isViewerSuperAdmin && !isApplicationRecord ? 7 : 6)}
                     icon={CreditCard}
-                    titleBn="বেতন ও আর্থিক লেনদেনের ইতিহাস"
-                    titleEn="Salary & Finance History"
+                    title={t("teacherModal.secFinanceTitle")}
                   />
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="rounded-xl bg-[#F4F9FF] border border-[#90CAF9]/70 px-4 py-3 flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-600">মোট প্রদত্ত বেতন / হাদিয়া</span>
-                      <span className="text-base font-black text-[#0D47A1]">
-                        ৳{Number(activeFinance.summary?.totalExpense || 0).toLocaleString("bn-BD")}
+                    <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#1E3A6D] px-4 py-3 flex items-center justify-between print:bg-white">
+                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                        {t("teacherModal.totalPaidSalary")}
+                      </span>
+                      <span className="text-base font-black text-[#0D47A1] dark:text-[#90CAF9]">
+                        ৳{formatNumber(Number(activeFinance.summary?.totalExpense || 0))}
                       </span>
                     </div>
-                    <div className="rounded-xl bg-[#F8FBFF] border border-[#90CAF9]/60 px-4 py-3 flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-600">মোট ভাউচার সংখ্যা</span>
-                      <span className="text-base font-black text-[#072B66]">
-                        {Number(activeFinance.summary?.count || 0).toLocaleString("bn-BD")}টি
+                    <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#1E3A6D] px-4 py-3 flex items-center justify-between print:bg-white">
+                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                        {t("teacherModal.totalVoucherCount")}
+                      </span>
+                      <span className="text-base font-black text-[#072B66] dark:text-white print:text-[#072B66]">
+                        {formatNumber(Number(activeFinance.summary?.count || 0))}
                       </span>
                     </div>
                   </div>
 
                   {activeFinance.transactions.length > 0 ? (
-                    <div className="overflow-x-auto rounded-xl border border-[#90CAF9]/50">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-[#E3F2FD] text-[#072B66] font-bold">
+                    <div className="overflow-x-auto rounded-xl border border-[#90CAF9]/50 dark:border-[#1E3A6D]">
+                      <table className="w-full text-start text-xs">
+                        <thead className="bg-[#E3F2FD] dark:bg-[#162C54] text-[#072B66] dark:text-[#90CAF9] font-bold">
                           <tr>
-                            <th className="p-2.5">ভাউচার নং</th>
-                            <th className="p-2.5">তারিখ / মাস</th>
-                            <th className="p-2.5">খাত ও মাধ্যম</th>
-                            <th className="p-2.5 text-right">পরিমাণ</th>
+                            <th className="p-2.5 text-start">{t("studentModal.colVoucherNo")}</th>
+                            <th className="p-2.5 text-start">{t("teacherModal.colDateMonth")}</th>
+                            <th className="p-2.5 text-start">{t("teacherModal.colHeadMedium")}</th>
+                            <th className="p-2.5 text-end">{t("studentModal.colAmount")}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white">
+                        <tbody className="divide-y divide-slate-100 dark:divide-[#1E3A6D] bg-white dark:bg-[#0F1F3D] print:bg-white">
                           {activeFinance.transactions.map((tx) => (
                             <tr key={tx._id}>
-                              <td className="p-2.5 font-mono font-bold text-[#0D47A1]">
+                              <td className="p-2.5 font-mono font-bold text-[#0D47A1] dark:text-[#64B5F6]">
                                 {tx.voucherNo || "—"}
                               </td>
-                              <td className="p-2.5 text-slate-600">
+                              <td className="p-2.5 text-slate-600 dark:text-slate-300">
                                 {tx.date || "—"}
                                 {tx.salaryMonth ? ` (${tx.salaryMonth})` : ""}
                               </td>
-                              <td className="p-2.5 text-slate-700">
+                              <td className="p-2.5 text-slate-700 dark:text-slate-200">
                                 <span className="font-bold block">{tx.categoryName}</span>
                                 <span className="text-[10px] text-slate-400">
                                   {tx.paymentMethod}
                                   {tx.reference ? ` • Ref: ${tx.reference}` : ""}
                                 </span>
                               </td>
-                              <td className="p-2.5 text-right font-extrabold text-rose-700">
-                                ৳{Number(tx.amount || 0).toLocaleString("bn-BD")}
+                              <td className="p-2.5 text-end font-extrabold text-rose-700 dark:text-rose-400">
+                                ৳{formatNumber(Number(tx.amount || 0))}
                               </td>
                             </tr>
                           ))}
@@ -1099,8 +1029,8 @@ export default function TeacherCvModal({
                       </table>
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400 italic bg-[#F8FBFF] border border-[#90CAF9]/40 rounded-xl px-4 py-3">
-                      এই শিক্ষকের নামে এখনও কোনো বেতন বা খরচ ভাউচার লিপিবদ্ধ হয়নি।
+                    <p className="text-xs text-slate-400 italic bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl px-4 py-3">
+                      {t("teacherModal.noSalaryVouchers")}
                     </p>
                   )}
                 </section>
@@ -1110,24 +1040,24 @@ export default function TeacherCvModal({
         </div>
 
         {/* Sticky Bottom Admin Action Bar (Non-Printable) */}
-        <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-[#90CAF9]/60 flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
+        <div className="px-5 sm:px-6 py-3.5 bg-white dark:bg-[#0F1F3D] border-t border-[#90CAF9]/60 dark:border-[#1E3A6D] flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
           <button
             type="button"
             onClick={() => onClose?.()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] bg-white hover:bg-[#E3F2FD] px-4 py-2 text-xs font-bold text-[#0D47A1] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#13264A] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] px-4 py-2 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
-            <span>বন্ধ করুন</span>
+            <span>{t("common.close")}</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] bg-[#F4F9FF] hover:bg-[#E3F2FD] px-4 py-2 text-xs font-extrabold text-[#0D47A1] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF] dark:bg-[#13264A] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] px-4 py-2 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5 text-[#2196F3]" />
-              <span>Print profile</span>
+              <span>{t("teacherModal.printProfile")}</span>
             </button>
 
             {isApplicationRecord && isPending && typeof onReject === "function" && (
@@ -1138,7 +1068,7 @@ export default function TeacherCvModal({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition cursor-pointer disabled:opacity-50"
               >
                 <XCircle className="w-3.5 h-3.5" />
-                <span>বাতিল করুন</span>
+                <span>{t("teacherModal.rejectBtn")}</span>
               </button>
             )}
 
@@ -1154,12 +1084,12 @@ export default function TeacherCvModal({
                   {isProcessing ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>প্রক্রিয়াকরণ চলছে...</span>
+                      <span>{t("teacherModal.processing")}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>অনুমোদন করুন</span>
+                      <span>{t("teacherModal.approveBtn")}</span>
                     </>
                   )}
                 </button>

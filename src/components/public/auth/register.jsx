@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
@@ -25,12 +25,14 @@ import {
 } from "lucide-react";
 import { registerUser, initStore } from "@/lib/store";
 import { authClient } from "@/lib/auth-client";
-import { siteConfig } from "@/config/siteConfig";
-import { validateEmailSyntax, toBengaliDigits } from "@/lib/email-validation";
+import { validateEmailSyntax } from "@/lib/email-validation";
 import { buildApiUrl } from "@/lib/api-client";
+import { useLanguage } from "@/context/LanguageContext";
+import ThemeLangControls from "@/components/shared/ThemeLangControls";
 
 export default function RegisterComponent() {
   const router = useRouter();
+  const { t, formatNumber } = useLanguage();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -49,14 +51,56 @@ export default function RegisterComponent() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState("");
 
-  // Live Gmail / Email validation
-  const [emailStatus, setEmailStatus] = useState({
-    state: "idle",
-    message: "",
-    suggestion: null,
-    normalized: "",
-  });
+  // Async MX verification result keyed by normalized email (avoids sync setState in useEffect)
+  const [mxResult, setMxResult] = useState(null);
   const verifyAbortRef = useRef(null);
+
+  const emailSyntax = useMemo(
+    () => validateEmailSyntax(formData.email),
+    [formData.email]
+  );
+
+  const emailStatus = useMemo(() => {
+    if (emailSyntax.isEmpty) {
+      return { state: "idle", message: "", suggestion: null, normalized: "" };
+    }
+
+    if (!emailSyntax.isValid) {
+      let localizedMsg = t("auth.emailErrFormat");
+      if (emailSyntax.reason === "typo" && emailSyntax.suggestion) {
+        localizedMsg = t("auth.emailErrTypo", { suggestion: emailSyntax.suggestion });
+      } else if (emailSyntax.reason === "disposable") {
+        localizedMsg = t("auth.emailErrDisposable");
+      }
+      return {
+        state: "invalid",
+        message: localizedMsg,
+        suggestion: emailSyntax.suggestion || null,
+        normalized: emailSyntax.normalized,
+      };
+    }
+
+    if (mxResult && mxResult.email === emailSyntax.normalized) {
+      return {
+        ...mxResult,
+        message:
+          mxResult.state === "valid"
+            ? t("auth.emailValid")
+            : mxResult.reason === "network"
+              ? t("auth.emailErrNetwork")
+              : mxResult.suggestion
+                ? t("auth.emailErrTypo", { suggestion: mxResult.suggestion })
+                : t("auth.emailErrFormat"),
+      };
+    }
+
+    return {
+      state: "checking",
+      message: t("auth.emailChecking"),
+      suggestion: null,
+      normalized: emailSyntax.normalized,
+    };
+  }, [emailSyntax, mxResult, t]);
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -67,35 +111,16 @@ export default function RegisterComponent() {
   }, [resendSeconds]);
 
   useEffect(() => {
-    const trimmed = (formData.email || "").trim();
     if (verifyAbortRef.current) {
       verifyAbortRef.current.abort();
       verifyAbortRef.current = null;
     }
 
-    if (!trimmed) {
-      setEmailStatus({ state: "idle", message: "", suggestion: null, normalized: "" });
+    if (emailSyntax.isEmpty || !emailSyntax.isValid) {
       return;
     }
 
-    const syntax = validateEmailSyntax(trimmed);
-    if (!syntax.isValid) {
-      setEmailStatus({
-        state: "invalid",
-        message: syntax.message,
-        suggestion: syntax.suggestion || null,
-        normalized: syntax.normalized,
-      });
-      return;
-    }
-
-    setEmailStatus({
-      state: "checking",
-      message: "ইমেইল ডোমেইন যাচাই করা হচ্ছে...",
-      suggestion: null,
-      normalized: syntax.normalized,
-    });
-
+    const targetEmail = emailSyntax.normalized;
     const controller = new AbortController();
     verifyAbortRef.current = controller;
 
@@ -104,36 +129,37 @@ export default function RegisterComponent() {
         const res = await fetch(buildApiUrl("/api/verify-email"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: syntax.normalized }),
+          body: JSON.stringify({ email: targetEmail }),
           signal: controller.signal,
         });
         const data = await res.json().catch(() => ({}));
         if (controller.signal.aborted) return;
 
         if (res.ok && data.isValid) {
-          setEmailStatus({
+          setMxResult({
+            email: targetEmail,
             state: "valid",
-            message: data.message || syntax.message,
+            reason: "valid",
             suggestion: null,
-            normalized: data.normalized || syntax.normalized,
+            normalized: data.normalized || targetEmail,
           });
         } else {
-          setEmailStatus({
+          setMxResult({
+            email: targetEmail,
             state: "invalid",
-            message:
-              data.message ||
-              "অনুগ্রহ করে একটি সঠিক ও বৈধ জিমেইল/ইমেইল ঠিকানা দিন।",
+            reason: "domain",
             suggestion: data.suggestion || null,
-            normalized: syntax.normalized,
+            normalized: targetEmail,
           });
         }
       } catch (err) {
         if (err?.name === "AbortError") return;
-        setEmailStatus({
+        setMxResult({
+          email: targetEmail,
           state: "invalid",
-          message: "ইমেইল যাচাই করতে সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+          reason: "network",
           suggestion: null,
-          normalized: syntax.normalized,
+          normalized: targetEmail,
         });
       }
     }, 380);
@@ -142,7 +168,7 @@ export default function RegisterComponent() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [formData.email]);
+  }, [emailSyntax]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -160,15 +186,12 @@ export default function RegisterComponent() {
         callbackURL: `/auth/callback?role=${encodeURIComponent(formData.role || "student")}`,
       });
       if (result?.error) {
-        toast.error(
-          result.error.message ||
-            "Google দিয়ে সাইন-আপ শুরু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
-        );
+        toast.error(result.error.message || t("auth.errGoogleRegister"));
         setIsGoogleLoading(false);
       }
     } catch (err) {
       console.error("Google register error:", err);
-      toast.error("Google সাইন-ইনে সংযোগ সমস্যা হয়েছে। অনুগ্রহ করে ইমেইল ওটিপি ব্যবহার করুন।");
+      toast.error(t("auth.errGoogleRegister"));
       setIsGoogleLoading(false);
     }
   };
@@ -179,12 +202,12 @@ export default function RegisterComponent() {
 
     const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/jpg"];
     if (!allowedTypes.includes(file.type)) {
-      toast.error("শুধুমাত্র JPG, PNG বা WebP ফরম্যাটের ছবি আপলোড করতে পারবেন।");
+      toast.error(t("auth.errAvatarType"));
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("ছবির আকার সর্বোচ্চ ৫ মেগাবাইট হতে পারবে।");
+      toast.error(t("auth.errAvatarSize"));
       return;
     }
 
@@ -196,7 +219,7 @@ export default function RegisterComponent() {
       const fileData = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-        reader.onerror = () => reject(new Error("ছবি পড়তে সমস্যা হয়েছে।"));
+        reader.onerror = () => reject(new Error(t("auth.errAvatarRead")));
         reader.readAsDataURL(file);
       });
 
@@ -212,14 +235,14 @@ export default function RegisterComponent() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.message || "ছবি আপলোড ব্যর্থ হয়েছে");
+        throw new Error(data.message || t("auth.errAvatarUpload"));
       }
 
       setAvatarUrl(data.url);
-      toast.success("প্রোফাইল ছবি সফলভাবে আপলোড হয়েছে!");
+      toast.success(t("auth.avatarUploadSuccess"));
     } catch (err) {
       console.error("Avatar upload error:", err);
-      toast.error(err.message || "ছবি আপলোড করতে সমস্যা হয়েছে।");
+      toast.error(err.message || t("auth.errAvatarUpload"));
       setAvatarPreview(null);
       setAvatarUrl("");
     } finally {
@@ -238,30 +261,27 @@ export default function RegisterComponent() {
     if (e) e.preventDefault();
 
     if (!formData.name.trim() || !formData.email.trim() || !formData.password) {
-      toast.error("অনুগ্রহ করে সকল আবশ্যক তথ্য পূরণ করুন।");
+      toast.error(t("toasts.requiredFields"));
       return;
     }
 
     if (emailStatus.state !== "valid") {
-      toast.error(
-        emailStatus.message ||
-          "অনুগ্রহ করে একটি সঠিক ও বৈধ জিমেইল/ইমেইল ঠিকানা দিন।"
-      );
+      toast.error(emailStatus.message || t("auth.errValidEmailRequired"));
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      toast.error("পাসওয়ার্ড দুটি মেলেনি! দয়া করে সঠিক পাসওয়ার্ড দিন।");
+      toast.error(t("auth.errPassMismatch"));
       return;
     }
 
     if (formData.password.length < 6) {
-      toast.error("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");
+      toast.error(t("auth.errPassMinLen"));
       return;
     }
 
     if (uploadingAvatar) {
-      toast.warning("অনুগ্রহ করে প্রোফাইল ছবি আপলোড সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।");
+      toast.warning(t("auth.errWaitAvatar"));
       return;
     }
 
@@ -278,19 +298,16 @@ export default function RegisterComponent() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         if (data.retryAfterSeconds) setResendSeconds(data.retryAfterSeconds);
-        toast.error(data.message || "যাচাইকরণ কোড পাঠাতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("auth.errRegisterOtpSend"));
         return;
       }
 
       setStep(2);
       setOtpCode("");
       setResendSeconds(60);
-      toast.success(
-        data.message ||
-          "আপনার ইমেইলে ৬-ডিজিটের যাচাইকরণ কোড পাঠানো হয়েছে।"
-      );
+      toast.success(t("auth.registerOtpSentToast"));
     } catch {
-      toast.error("সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSendingOtp(false);
     }
@@ -300,7 +317,7 @@ export default function RegisterComponent() {
     e.preventDefault();
     const cleanOtp = otpCode.replace(/\D/g, "").slice(0, 6);
     if (cleanOtp.length !== 6) {
-      toast.error("অনুগ্রহ করে ৬-ডিজিটের সঠিক যাচাইকরণ কোডটি লিখুন।");
+      toast.error(t("auth.errRegisterOtpLen"));
       return;
     }
 
@@ -319,47 +336,57 @@ export default function RegisterComponent() {
     setLoading(false);
 
     if (res.success) {
-      toast.success(
-        res.message || "নিবন্ধন সফলভাবে সম্পন্ন হয়েছে! অনুগ্রহ করে লগইন করুন।"
-      );
+      toast.success(t("auth.registerSuccessToast"));
       router.push("/login");
     } else {
-      toast.error(res.message || "নিবন্ধন ব্যর্থ হয়েছে।");
+      toast.error(res.message || t("auth.registerFailedToast"));
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#E3F2FD] px-4 py-12 font-bornomala">
-      <div className="max-w-md w-full space-y-5 bg-white p-7 sm:p-8 rounded-3xl shadow-soft border border-[#90CAF9]/70">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[#E3F2FD] dark:bg-[#081226] px-4 py-10">
+      {/* Top Bar: Return Home + Theme/Lang Controls */}
+      <div className="w-full max-w-md mb-4 flex items-center justify-between gap-2">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] bg-white/90 dark:bg-[#0F1F3D] px-3 py-1.5 rounded-full border border-[#90CAF9]/70 dark:border-[#1E3A6D] shadow-2xs transition"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+          <span>{t("common.returnHome")}</span>
+        </Link>
+        <ThemeLangControls compact />
+      </div>
+
+      <div className="max-w-md w-full space-y-5 bg-white dark:bg-[#0F1F3D] p-7 sm:p-8 rounded-3xl shadow-soft border border-[#90CAF9]/70 dark:border-[#1E3A6D]">
         {/* Header */}
         <div className="text-center space-y-2">
           <Link href="/" className="inline-block">
-            <div className="mx-auto w-12 h-12 rounded-full bg-[#E3F2FD] text-[#2196F3] border border-[#90CAF9] flex items-center justify-center shadow-xs hover:bg-[#0D47A1] hover:text-white transition">
+            <div className="mx-auto w-12 h-12 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#2196F3] dark:text-[#64B5F6] border border-[#90CAF9] dark:border-[#244785] flex items-center justify-center shadow-xs hover:bg-[#0D47A1] hover:text-white transition">
               <BookOpen className="w-6 h-6" />
             </div>
           </Link>
-          <h2 className="text-2xl font-black text-[#072B66]">
-            নতুন অ্যাকাউন্ট তৈরি করুন
+          <h2 className="text-2xl font-black text-[#072B66] dark:text-white">
+            {t("auth.registerTitle")}
           </h2>
-          <p className="text-xs text-slate-600">
-            {siteConfig.identity.name.bn}-এ যোগ দিন এবং আপনার দ্বীনি শিক্ষা সফর শুরু করুন
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            {t("auth.registerSubtitle")}
           </p>
         </div>
 
         {/* Role Toggle Switcher */}
-        <div className="grid grid-cols-2 gap-3 p-1 bg-[#E3F2FD]/60 border border-[#90CAF9]/60 rounded-xl">
+        <div className="grid grid-cols-2 gap-3 p-1 bg-[#E3F2FD]/60 dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl">
           <button
             type="button"
             disabled={step === 2}
             onClick={() => handleRoleSelect("student")}
             className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition duration-150 cursor-pointer disabled:opacity-60 ${
               formData.role === "student"
-                ? "bg-white text-[#0D47A1] shadow-xs border border-[#90CAF9]"
-                : "text-slate-600 hover:text-[#0D47A1]"
+                ? "bg-white dark:bg-[#0D47A1] text-[#0D47A1] dark:text-white shadow-xs border border-[#90CAF9] dark:border-[#2196F3]"
+                : "text-slate-600 dark:text-slate-300 hover:text-[#0D47A1] dark:hover:text-white"
             }`}
           >
             <GraduationCap className="w-4 h-4" />
-            <span>আমি শিক্ষার্থী</span>
+            <span>{t("auth.iamStudent")}</span>
           </button>
           <button
             type="button"
@@ -367,12 +394,12 @@ export default function RegisterComponent() {
             onClick={() => handleRoleSelect("teacher")}
             className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition duration-150 cursor-pointer disabled:opacity-60 ${
               formData.role === "teacher"
-                ? "bg-white text-[#0D47A1] shadow-xs border border-[#90CAF9]"
-                : "text-slate-600 hover:text-[#0D47A1]"
+                ? "bg-white dark:bg-[#0D47A1] text-[#0D47A1] dark:text-white shadow-xs border border-[#90CAF9] dark:border-[#2196F3]"
+                : "text-slate-600 dark:text-slate-300 hover:text-[#0D47A1] dark:hover:text-white"
             }`}
           >
             <User className="w-4 h-4" />
-            <span>আমি শিক্ষক</span>
+            <span>{t("auth.iamTeacher")}</span>
           </button>
         </div>
 
@@ -383,27 +410,27 @@ export default function RegisterComponent() {
               type="button"
               onClick={handleGoogleContinue}
               disabled={isGoogleLoading || sendingOtp}
-              className="w-full inline-flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border-2 border-[#90CAF9]/80 bg-white hover:bg-[#E3F2FD]/50 hover:border-[#2196F3] text-[#072B66] text-xs sm:text-sm font-extrabold shadow-2xs transition-all cursor-pointer disabled:opacity-60"
+              className="w-full inline-flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border-2 border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#13264A] hover:bg-[#E3F2FD]/50 dark:hover:bg-[#162C54] hover:border-[#2196F3] text-[#072B66] dark:text-white text-xs sm:text-sm font-extrabold shadow-2xs transition-all cursor-pointer disabled:opacity-60"
             >
               {isGoogleLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-[#2196F3]" />
-                  <span>Google-এ সংযুক্ত হচ্ছে...</span>
+                  <span>{t("auth.connectingGoogle")}</span>
                 </>
               ) : (
                 <>
                   <FcGoogle className="w-5 h-5 shrink-0" />
-                  <span>Google দিয়ে চালিয়ে যান</span>
+                  <span>{t("auth.continueGoogle")}</span>
                 </>
               )}
             </button>
 
             <div className="relative flex items-center">
-              <div className="flex-grow border-t border-[#90CAF9]/50" />
-              <span className="shrink-0 mx-3 text-[11px] font-bold text-slate-500">
-                অথবা ইমেইল ও ওটিপি দিয়ে নিবন্ধন
+              <div className="flex-grow border-t border-[#90CAF9]/50 dark:border-[#1E3A6D]" />
+              <span className="shrink-0 mx-3 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                {t("auth.orEmailOtp")}
               </span>
-              <div className="flex-grow border-t border-[#90CAF9]/50" />
+              <div className="flex-grow border-t border-[#90CAF9]/50 dark:border-[#1E3A6D]" />
             </div>
           </>
         )}
@@ -412,13 +439,13 @@ export default function RegisterComponent() {
         {step === 1 ? (
           <form className="space-y-4" onSubmit={handleSendRegistrationOtp}>
             {/* Profile Photo Upload (Optional) */}
-            <div className="flex items-center gap-4 p-3 rounded-xl border border-dashed border-[#90CAF9] bg-[#F8FAFC]">
+            <div className="flex items-center gap-4 p-3 rounded-xl border border-dashed border-[#90CAF9] dark:border-[#244785] bg-[#F8FAFC] dark:bg-[#13264A]">
               <div className="relative shrink-0">
                 {avatarPreview ? (
                   <div className="relative">
                     <img
                       src={avatarPreview}
-                      alt="Profile Preview"
+                      alt={t("auth.profilePhotoTitle")}
                       className="w-16 h-16 rounded-full object-cover border-2 border-[#2196F3] shadow-xs"
                     />
                     {uploadingAvatar ? (
@@ -429,8 +456,8 @@ export default function RegisterComponent() {
                       <button
                         type="button"
                         onClick={handleRemoveAvatar}
-                        className="absolute -top-1 -right-1 bg-red-600 hover:bg-red-700 text-white rounded-full p-1 shadow-sm transition cursor-pointer"
-                        title="ছবি মুছুন"
+                        className="absolute -top-1 -end-1 bg-red-600 hover:bg-red-700 text-white rounded-full p-1 shadow-sm transition cursor-pointer"
+                        title={t("auth.removePhotoTitle")}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -439,8 +466,8 @@ export default function RegisterComponent() {
                 ) : (
                   <label
                     htmlFor="avatar-upload"
-                    className="w-16 h-16 rounded-full bg-[#E3F2FD] border-2 border-dashed border-[#90CAF9] flex flex-col items-center justify-center text-[#2196F3] hover:bg-[#90CAF9]/20 hover:border-[#2196F3] transition cursor-pointer"
-                    title="ছবি আপলোড করতে ক্লিক করুন"
+                    className="w-16 h-16 rounded-full bg-[#E3F2FD] dark:bg-[#0B1730] border-2 border-dashed border-[#90CAF9] dark:border-[#244785] flex flex-col items-center justify-center text-[#2196F3] hover:bg-[#90CAF9]/20 hover:border-[#2196F3] transition cursor-pointer"
+                    title={t("auth.uploadPhotoTitle")}
                   >
                     <Camera className="w-5 h-5 text-[#2196F3]" />
                   </label>
@@ -457,32 +484,34 @@ export default function RegisterComponent() {
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#0D47A1]">
-                    প্রোফাইল ছবি
+                  <span className="text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                    {t("auth.profilePhotoTitle")}
                   </span>
-                  <span className="text-[10px] text-slate-500 font-medium">ঐচ্ছিক</span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                    {t("common.optional")}
+                  </span>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                   {uploadingAvatar
-                    ? "ছবি ক্লাউডে আপলোড হচ্ছে..."
+                    ? t("auth.profilePhotoUploading")
                     : avatarUrl
-                    ? "ছবি সফলভাবে আপলোড সম্পন্ন হয়েছে"
-                    : "পাসপোর্ট/পরিষ্কার ছবি (JPG, PNG, WebP সর্বোচ্চ ৫MB)"}
+                      ? t("auth.profilePhotoUploaded")
+                      : t("auth.profilePhotoHint")}
                 </p>
                 {!avatarPreview && (
                   <label
                     htmlFor="avatar-upload"
-                    className="inline-block mt-1 text-[11px] font-bold text-[#2196F3] hover:underline cursor-pointer"
+                    className="inline-block mt-1 text-[11px] font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline cursor-pointer"
                   >
-                    ছবি নির্বাচন করুন
+                    {t("auth.choosePhotoBtn")}
                   </label>
                 )}
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0D47A1] mb-1">
-                আপনার পুরো নাম *
+              <label className="block text-xs font-semibold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                {t("auth.fullNameLabel")} *
               </label>
               <div className="relative">
                 <input
@@ -491,62 +520,63 @@ export default function RegisterComponent() {
                   required
                   value={formData.name}
                   onChange={handleChange}
-                  placeholder="যেমন: মুহাম্মদ আব্দুল্লাহ"
-                  className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/70 rounded-xl bg-[#E3F2FD]/25 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  placeholder={t("placeholders.fullName")}
+                  className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/25 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 />
-                <User className="w-4 h-4 text-[#2196F3] absolute left-3 top-2.5" />
+                <User className="w-4 h-4 text-[#2196F3] absolute start-3 top-2.5" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0D47A1] mb-1">
-                বৈধ জিমেইল / ইমেইল ঠিকানা *
+              <label className="block text-xs font-semibold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                {t("auth.emailLabel")} *
               </label>
               <div className="relative">
                 <input
                   name="email"
                   type="email"
+                  dir="ltr"
                   required
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="yourname@gmail.com"
-                  className={`w-full pl-9 pr-9 py-2.5 border rounded-xl bg-[#E3F2FD]/25 text-xs text-slate-800 focus:outline-hidden transition-colors ${
+                  placeholder={t("placeholders.email")}
+                  className={`w-full ps-9 pe-9 py-2.5 border rounded-xl bg-[#E3F2FD]/25 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden transition-colors ${
                     emailStatus.state === "valid"
                       ? "border-emerald-400 focus:border-emerald-500"
                       : emailStatus.state === "invalid"
                         ? "border-rose-400 focus:border-rose-500"
-                        : "border-[#90CAF9]/70 focus:border-[#2196F3]"
+                        : "border-[#90CAF9]/70 dark:border-[#244785] focus:border-[#2196F3]"
                   }`}
                 />
-                <Mail className="w-4 h-4 text-[#2196F3] absolute left-3 top-2.5" />
-                <div className="absolute right-3 top-2.5 pointer-events-none">
+                <Mail className="w-4 h-4 text-[#2196F3] absolute start-3 top-2.5" />
+                <div className="absolute end-3 top-2.5 pointer-events-none">
                   {emailStatus.state === "checking" && (
                     <Loader2 className="w-4 h-4 text-[#2196F3] animate-spin" />
                   )}
                   {emailStatus.state === "valid" && (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   )}
                   {emailStatus.state === "invalid" && (
-                    <AlertCircle className="w-4 h-4 text-rose-600" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                   )}
                 </div>
               </div>
 
               {emailStatus.state === "valid" && (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   <span>{emailStatus.message}</span>
                 </p>
               )}
               {emailStatus.state === "checking" && (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#0D47A1]">
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#0D47A1] dark:text-[#90CAF9]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#2196F3]" />
                   <span>{emailStatus.message}</span>
                 </p>
               )}
               {emailStatus.state === "invalid" && (
                 <div className="mt-1.5 space-y-1">
-                  <p className="flex items-start gap-1.5 text-[11px] font-bold text-rose-600 leading-snug">
+                  <p className="flex items-start gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400 leading-snug">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>{emailStatus.message}</span>
                   </p>
@@ -559,10 +589,12 @@ export default function RegisterComponent() {
                           email: emailStatus.suggestion,
                         }))
                       }
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D47A1] bg-[#E3F2FD] hover:bg-[#90CAF9]/40 px-2.5 py-0.5 rounded-full border border-[#90CAF9] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#13264A] hover:bg-[#90CAF9]/40 px-2.5 py-0.5 rounded-full border border-[#90CAF9] dark:border-[#244785] transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3 text-[#2196F3]" />
-                      <span>সংশোধন করুন: {emailStatus.suggestion}</span>
+                      <span>
+                        {t("auth.fixSuggestion", { suggestion: emailStatus.suggestion })}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -570,8 +602,8 @@ export default function RegisterComponent() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0D47A1] mb-1">
-                পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *
+              <label className="block text-xs font-semibold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                {t("auth.passwordMinLabel")} *
               </label>
               <div className="relative">
                 <input
@@ -581,15 +613,15 @@ export default function RegisterComponent() {
                   value={formData.password}
                   onChange={handleChange}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/70 rounded-xl bg-[#E3F2FD]/25 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/25 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 />
-                <Lock className="w-4 h-4 text-[#2196F3] absolute left-3 top-2.5" />
+                <Lock className="w-4 h-4 text-[#2196F3] absolute start-3 top-2.5" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0D47A1] mb-1">
-                পাসওয়ার্ড নিশ্চিত করুন *
+              <label className="block text-xs font-semibold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                {t("auth.confirmPasswordLabel")} *
               </label>
               <div className="relative">
                 <input
@@ -599,9 +631,9 @@ export default function RegisterComponent() {
                   value={formData.confirmPassword}
                   onChange={handleChange}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/70 rounded-xl bg-[#E3F2FD]/25 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/25 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 />
-                <CheckCircle className="w-4 h-4 text-[#2196F3] absolute left-3 top-2.5" />
+                <CheckCircle className="w-4 h-4 text-[#2196F3] absolute start-3 top-2.5" />
               </div>
             </div>
 
@@ -620,12 +652,12 @@ export default function RegisterComponent() {
               {sendingOtp ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>যাচাইকরণ কোড পাঠানো হচ্ছে...</span>
+                  <span>{t("auth.sendingVerifyOtp")}</span>
                 </>
               ) : (
                 <>
                   <KeyRound className="w-4 h-4" />
-                  <span>ইমেইল যাচাই কোড পাঠান</span>
+                  <span>{t("auth.sendVerifyOtpBtn")}</span>
                 </>
               )}
             </button>
@@ -633,20 +665,20 @@ export default function RegisterComponent() {
         ) : (
           /* Step 2: 6-Digit OTP Verification Before Final Account Creation */
           <form className="space-y-4" onSubmit={handleCompleteRegistration}>
-            <div className="p-4 rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/80 space-y-3 text-center">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E3F2FD] text-[#0D47A1] text-[11px] font-extrabold">
+            <div className="p-4 rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] space-y-3 text-center">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E3F2FD] dark:bg-[#0B1730] text-[#0D47A1] dark:text-[#90CAF9] text-[11px] font-extrabold">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#2196F3]" />
-                <span>ধাপ ০২: ইমেইল যাচাইকরণ</span>
+                <span>{t("auth.otpStep2Badge")}</span>
               </div>
-              <p className="text-xs text-slate-700 leading-relaxed">
-                <strong className="text-[#072B66] font-ubuntu-sans">
-                  {emailStatus.normalized || formData.email}
-                </strong>{" "}
-                ঠিকানায় ৬-ডিজিটের একটি যাচাইকরণ কোড পাঠানো হয়েছে।
+              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                {t("auth.otpStep2Desc", {
+                  email: emailStatus.normalized || formData.email,
+                })}
               </p>
 
               <input
                 type="text"
+                dir="ltr"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
@@ -655,30 +687,32 @@ export default function RegisterComponent() {
                 onChange={(e) =>
                   setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
                 }
-                placeholder="০০০০০০"
-                className="w-full text-center tracking-[0.6em] text-2xl font-black py-3 px-4 rounded-xl border-2 border-[#90CAF9] bg-white text-[#072B66] focus:outline-none focus:border-[#2196F3] font-ubuntu-sans"
+                placeholder="000000"
+                className="w-full text-center tracking-[0.6em] text-2xl font-black py-3 px-4 rounded-xl border-2 border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0B1730] text-[#072B66] dark:text-white focus:outline-none focus:border-[#2196F3] font-ubuntu-sans"
               />
 
               <div className="flex items-center justify-between pt-1 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="inline-flex items-center gap-1 font-bold text-slate-600 hover:text-[#0D47A1] cursor-pointer"
+                  className="inline-flex items-center gap-1 font-bold text-slate-600 dark:text-slate-300 hover:text-[#0D47A1] dark:hover:text-white cursor-pointer"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>তথ্য পরিবর্তন</span>
+                  <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                  <span>{t("auth.editInfoBtn")}</span>
                 </button>
                 <button
                   type="button"
                   disabled={resendSeconds > 0 || sendingOtp}
                   onClick={() => handleSendRegistrationOtp()}
-                  className="inline-flex items-center gap-1 font-bold text-[#0D47A1] hover:text-[#2196F3] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex items-center gap-1 font-bold text-[#0D47A1] dark:text-[#64B5F6] hover:text-[#2196F3] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>
                     {resendSeconds > 0
-                      ? `${toBengaliDigits(resendSeconds)} সে. পর পুনরায় পাঠান`
-                      : "পুনরায় কোড পাঠান"}
+                      ? t("auth.resendCountdown", {
+                          seconds: formatNumber(resendSeconds),
+                        })
+                      : t("auth.resendOtp")}
                   </span>
                 </button>
               </div>
@@ -692,12 +726,12 @@ export default function RegisterComponent() {
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>যাচাই ও নিবন্ধন সম্পন্ন হচ্ছে...</span>
+                  <span>{t("auth.verifyingRegister")}</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="w-4 h-4" />
-                  <span>কোড যাচাই করে অ্যাকাউন্ট তৈরি করুন</span>
+                  <span>{t("auth.verifyAndCreateBtn")}</span>
                 </>
               )}
             </button>
@@ -705,14 +739,14 @@ export default function RegisterComponent() {
         )}
 
         {/* Login CTA */}
-        <div className="text-center pt-2 border-t border-[#90CAF9]/40">
-          <p className="text-xs text-slate-600">
-            ইতোমধ্যে অ্যাকাউন্ট আছে?{" "}
+        <div className="text-center pt-2 border-t border-[#90CAF9]/40 dark:border-[#1E3A6D]">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            {t("auth.haveAccount")}{" "}
             <Link
               href="/login"
-              className="font-bold text-[#2196F3] hover:underline"
+              className="font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline"
             >
-              লগইন করুন
+              {t("auth.signIn")}
             </Link>
           </p>
         </div>

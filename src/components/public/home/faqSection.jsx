@@ -13,78 +13,105 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { siteConfig } from "@/config/siteConfig";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function FaqSection() {
-  const faqs = siteConfig.faqs || [];
+  const { lang, t, formatNumber } = useLanguage();
   const [openIdx, setOpenIdx] = useState(0);
-  const [activeCategory, setActiveCategory] = useState("সকল");
+  const [activeCategory, setActiveCategory] = useState("__all__");
 
-  // Extract unique categories dynamically from siteConfig.faqs
+  const faqs = useMemo(() => {
+    return (siteConfig.faqs || []).map((item) => ({
+      q:
+        lang === "ar"
+          ? item.qAr || item.qEn || item.q
+          : lang === "en"
+          ? item.qEn || item.q
+          : item.q,
+      a:
+        lang === "ar"
+          ? item.aAr || item.aEn || item.a
+          : lang === "en"
+          ? item.aEn || item.a
+          : item.a,
+      categoryKey: item.categoryEn || item.category || "",
+      categoryLabel:
+        lang === "ar"
+          ? item.categoryAr || item.categoryEn || item.category
+          : lang === "en"
+          ? item.categoryEn || item.category
+          : item.category,
+    }));
+  }, [lang]);
+
   const categories = useMemo(() => {
-    const unique = Array.from(
-      new Set(faqs.map((item) => item.category).filter(Boolean))
-    );
-    return ["সকল", ...unique];
-  }, [faqs]);
+    const map = new Map();
+    faqs.forEach((item) => {
+      if (item.categoryKey && !map.has(item.categoryKey)) {
+        map.set(item.categoryKey, item.categoryLabel);
+      }
+    });
+    return [
+      { key: "__all__", label: t("common.all") },
+      ...Array.from(map.entries()).map(([key, label]) => ({ key, label })),
+    ];
+  }, [faqs, t]);
 
-  // Filter FAQs based on selected category pill
   const filteredFaqs = useMemo(() => {
-    if (activeCategory === "সকল") return faqs;
-    return faqs.filter((item) => item.category === activeCategory);
+    if (activeCategory === "__all__") return faqs;
+    return faqs.filter((item) => item.categoryKey === activeCategory);
   }, [faqs, activeCategory]);
 
-  const handleCategoryChange = (cat) => {
-    setActiveCategory(cat);
+  const handleCategoryChange = (catKey) => {
+    setActiveCategory(catKey);
     setOpenIdx(0);
   };
 
   return (
     <section
       id="faq"
-      className="relative overflow-hidden py-16 sm:py-24 bg-gradient-to-b from-[#F4F9FF] via-[#E3F2FD]/45 to-white border-t border-[#90CAF9]/40 scroll-mt-20 font-bornomala"
+      className="relative overflow-hidden py-16 sm:py-24 bg-gradient-to-b from-[#F4F9FF] via-[#E3F2FD]/45 to-white dark:from-[#0B1730] dark:via-[#0F1F3D] dark:to-[#081226] border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] scroll-mt-20 font-bornomala transition-colors duration-200"
     >
-      {/* Subtle Ambient Background Glows */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-10 h-80 w-80 rounded-full bg-[#2196F3]/10 blur-3xl"
+        className="pointer-events-none absolute -top-24 start-10 h-80 w-80 rounded-full bg-[#2196F3]/10 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-10 right-10 h-72 w-72 rounded-full bg-[#0D47A1]/10 blur-3xl"
+        className="pointer-events-none absolute bottom-10 end-10 h-72 w-72 rounded-full bg-[#0D47A1]/10 blur-3xl"
       />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* LEFT COLUMN: Editorial Header & Sticky Support Desk Card (4 Cols) */}
+          {/* LEFT COLUMN: Editorial Header & Sticky Support Desk Card */}
           <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-6">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 bg-white text-[#0D47A1] border border-[#90CAF9]/80 px-3.5 py-1 rounded-full text-xs font-bold shadow-2xs">
-                <HelpCircle className="w-3.5 h-3.5 text-[#2196F3]" />
-                <span>সচরাচর জিজ্ঞাসা</span>
+              <div className="inline-flex items-center gap-2 bg-white dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 rounded-full text-xs font-bold shadow-2xs">
+                <HelpCircle className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+                <span>{t("home.faqBadge")}</span>
               </div>
 
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#0D47A1] tracking-tight leading-[1.2]">
-                প্রশ্নোত্তর ও{" "}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0D47A1] to-[#2196F3]">
-                  সাধারণ জিজ্ঞাসা
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#0D47A1] dark:text-white tracking-tight leading-[1.2]">
+                {t("home.faqHeadingStart")}{" "}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0D47A1] to-[#2196F3] dark:from-[#64B5F6] dark:to-[#90CAF9]">
+                  {t("home.faqHeadingHighlight")}
                 </span>
               </h2>
 
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                {siteConfig.identity.name.bn}-এর অনলাইন ক্লাস, পাঠদান পদ্ধতি ও
-                ভর্তি সম্পর্কিত সর্বাধিক জিজ্ঞাসিত প্রশ্নগুলোর সহজ উত্তর।
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {t("home.faqSubtitle", { brand: t("brand.name") })}
               </p>
             </div>
 
             {/* Dark Navy Support Card */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] p-6 sm:p-7 text-white shadow-[0_20px_45px_-15px_rgba(13,71,161,0.28)]">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] dark:from-[#0A1E46] dark:via-[#0F2F6B] dark:to-[#15418D] p-6 sm:p-7 text-white shadow-[0_20px_45px_-15px_rgba(13,71,161,0.28)] dark:border dark:border-[#244785]">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 opacity-15 bg-lattice"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-12 -right-12 h-40 w-40 rounded-full bg-[#2196F3]/35 blur-2xl"
+                className="pointer-events-none absolute -bottom-12 -end-12 h-40 w-40 rounded-full bg-[#2196F3]/35 blur-2xl"
               />
 
               <div className="relative space-y-4">
@@ -94,31 +121,30 @@ export default function FaqSection() {
 
                 <div>
                   <h3 className="text-lg font-extrabold text-white leading-snug">
-                    আপনার প্রয়োজনীয় উত্তরটি খুঁজে পাননি?
+                    {t("home.faqSupportTitle")}
                   </h3>
                   <p className="mt-1.5 text-xs text-[#E3F2FD]/90 leading-relaxed">
-                    আমাদের একাডেমিক সাপোর্ট টিম সরাসরি কথা বলে আপনার যেকোনো
-                    জিজ্ঞাসার সমাধান দিতে প্রস্তুত।
+                    {t("home.faqSupportDesc")}
                   </p>
                 </div>
 
                 <div className="pt-1 space-y-2 text-[11px] font-medium text-[#E3F2FD]">
                   <div className="flex items-center gap-2">
                     <Clock className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
-                    <span>প্রতিদিন সকাল ৯টা – রাত ১০টা পর্যন্ত সাপোর্ট</span>
+                    <span>{t("home.faqSupportHours")}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
-                    <span>ফ্রি ট্রায়াল ক্লাস ও সিলেবাস পরামর্শ</span>
+                    <span>{t("home.faqTrialInfo")}</span>
                   </div>
                 </div>
 
                 <div className="pt-3 flex flex-col sm:flex-row lg:flex-col gap-2.5">
                   <Link
                     href="/contact"
-                    className="group w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-extrabold text-[#0D47A1] shadow-md transition-all duration-200 hover:bg-[#E3F2FD]"
+                    className="group w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white dark:bg-[#2196F3] px-4 py-3 text-xs font-extrabold text-[#0D47A1] dark:text-white shadow-md transition-all duration-200 hover:bg-[#E3F2FD] dark:hover:bg-[#1976D2]"
                   >
-                    <span>যোগাযোগ পেজে যান</span>
+                    <span>{t("home.faqContactBtn")}</span>
                     <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </Link>
 
@@ -127,92 +153,103 @@ export default function FaqSection() {
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 backdrop-blur-xs px-4 py-3 text-xs font-bold text-white transition-all duration-200 hover:bg-white/20"
                   >
                     <Phone className="w-3.5 h-3.5 text-[#90CAF9]" />
-                    <span>সরাসরি কল করুন</span>
+                    <span>{t("home.faqCallBtn")}</span>
                   </a>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Category Filter Bar + Interactive Accordions (8 Cols) */}
+          {/* RIGHT COLUMN: Category Filter Bar + Interactive Accordions */}
           <div className="lg:col-span-8 space-y-5">
-            {/* Category Filter Pills (Only shown if multiple categories exist) */}
             {categories.length > 2 && (
               <div className="flex flex-wrap items-center gap-2 pb-2">
                 {categories.map((cat) => {
-                  const isActive = activeCategory === cat;
+                  const isActive = activeCategory === cat.key;
                   return (
                     <button
-                      key={cat}
-                      onClick={() => handleCategoryChange(cat)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all duration-200 cursor-pointer ${isActive
-                          ? "bg-[#0D47A1] text-white shadow-sm"
-                          : "bg-white text-[#0D47A1] border border-[#90CAF9]/70 hover:bg-[#E3F2FD]"
-                        }`}
+                      key={cat.key}
+                      type="button"
+                      onClick={() => handleCategoryChange(cat.key)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all duration-200 cursor-pointer ${
+                        isActive
+                          ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-sm"
+                          : "bg-white dark:bg-[#0F1F3D] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/70 dark:border-[#244785] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
+                      }`}
                     >
-                      {cat}
+                      {cat.label}
                     </button>
                   );
                 })}
               </div>
             )}
 
-            {/* Accordion Stack */}
             <div className="space-y-3.5">
               {filteredFaqs.map((faq, idx) => {
                 const isOpen = openIdx === idx;
-                const formattedNum = idx + 1 < 10 ? `০${idx + 1}` : `${idx + 1}`;
+                const formattedNum = formatNumber(
+                  idx + 1 < 10 ? `0${idx + 1}` : `${idx + 1}`
+                );
 
                 return (
                   <div
                     key={idx}
-                    className={`rounded-2xl bg-white transition-all duration-300 overflow-hidden ${isOpen
-                        ? "border-2 border-[#2196F3] shadow-[0_16px_35px_-15px_rgba(33,150,243,0.22)]"
-                        : "border border-[#90CAF9]/70 shadow-[0_8px_25px_-15px_rgba(13,71,161,0.08)] hover:border-[#2196F3]/80"
-                      }`}
+                    className={`rounded-2xl bg-white dark:bg-[#0F1F3D] transition-all duration-300 overflow-hidden ${
+                      isOpen
+                        ? "border-2 border-[#2196F3] dark:border-[#42A5F5] shadow-[0_16px_35px_-15px_rgba(33,150,243,0.22)]"
+                        : "border border-[#90CAF9]/70 dark:border-[#1E3A6D] shadow-[0_8px_25px_-15px_rgba(13,71,161,0.08)] hover:border-[#2196F3]/80"
+                    }`}
                   >
                     <button
                       type="button"
                       onClick={() => setOpenIdx(isOpen ? -1 : idx)}
                       aria-expanded={isOpen}
-                      className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-[#F8FBFF] transition-colors"
+                      className="w-full p-5 sm:p-6 text-start flex items-center justify-between gap-4 cursor-pointer hover:bg-[#F8FBFF] dark:hover:bg-[#13264A] transition-colors"
                     >
                       <div className="flex items-start sm:items-center gap-3.5">
                         <span
-                          className={`w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 transition-colors ${isOpen
-                              ? "bg-[#0D47A1] text-white shadow-xs"
-                              : "bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9]/60"
-                            }`}
+                          className={`w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 transition-colors ${
+                            isOpen
+                              ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-xs"
+                              : "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/60 dark:border-[#244785]"
+                          }`}
                         >
                           {formattedNum}
                         </span>
                         <span
-                          className={`font-bold text-sm sm:text-base leading-snug transition-colors ${isOpen ? "text-[#0D47A1]" : "text-slate-800"
-                            }`}
+                          className={`font-bold text-sm sm:text-base leading-snug transition-colors ${
+                            isOpen
+                              ? "text-[#0D47A1] dark:text-[#90CAF9]"
+                              : "text-slate-800 dark:text-slate-100"
+                          }`}
                         >
                           {faq.q}
                         </span>
                       </div>
 
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 ${isOpen
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 ${
+                          isOpen
                             ? "bg-[#2196F3] text-white rotate-180"
-                            : "bg-[#F4F9FF] text-[#2196F3] border border-[#90CAF9]/50"
-                          }`}
+                            : "bg-[#F4F9FF] dark:bg-[#162C54] text-[#2196F3] dark:text-[#64B5F6] border border-[#90CAF9]/50 dark:border-[#244785]"
+                        }`}
                       >
                         <ChevronDown className="w-4 h-4" />
                       </div>
                     </button>
 
                     {isOpen && (
-                      <div className="px-5 sm:px-6 pb-6 pt-3 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-[#90CAF9]/40 bg-gradient-to-b from-[#F4F9FF]/80 to-white">
-                        <p className="pl-0 sm:pl-11">{faq.a}</p>
+                      <div className="px-5 sm:px-6 pb-6 pt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] bg-gradient-to-b from-[#F4F9FF]/80 to-white dark:from-[#13264A]/70 dark:to-[#0F1F3D]">
+                        <p className="ps-0 sm:ps-11">{faq.a}</p>
 
-                        {faq.category && (
-                          <div className="mt-4 pl-0 sm:pl-11 flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D47A1] bg-[#E3F2FD] border border-[#90CAF9]/60 px-3 py-0.5 rounded-full">
-                              <Sparkles className="w-3 h-3 text-[#2196F3]" />
-                              <span>ক্যাটাগরি: {faq.category}</span>
+                        {faq.categoryLabel && (
+                          <div className="mt-4 ps-0 sm:ps-11 flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/60 dark:border-[#244785] px-3 py-0.5 rounded-full">
+                              <Sparkles className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                              <span>
+                                {t("home.faqCategoryLabel")}:{" "}
+                                {faq.categoryLabel}
+                              </span>
                             </span>
                           </div>
                         )}

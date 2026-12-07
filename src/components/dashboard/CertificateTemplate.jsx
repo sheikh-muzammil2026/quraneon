@@ -5,21 +5,7 @@ import { useState } from "react";
 import QRCode from "react-qr-code";
 import { BookOpen, Award } from "lucide-react";
 import { siteConfig } from "@/config/siteConfig";
-
-function formatDateDisplay(dateStr) {
-  if (!dateStr) return "—";
-  try {
-    const parsed = new Date(`${dateStr}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) return dateStr;
-    return parsed.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
+import { useLanguage } from "@/context/LanguageContext";
 
 function CornerFlourish({ className = "" }) {
   return (
@@ -51,11 +37,27 @@ export default function CertificateTemplate({
   orientation = "landscape",
   certificateRef,
 }) {
+  const { t, locale } = useLanguage();
   const [logoError, setLogoError] = useState(false);
   const [sigError, setSigError] = useState(false);
 
   const isPortrait = orientation === "portrait";
   const chairman = siteConfig.identity.leadership.chairman;
+
+  const formatDateDisplay = (dateStr) => {
+    if (!dateStr) return "—";
+    try {
+      const parsed = new Date(`${dateStr}T00:00:00`);
+      if (Number.isNaN(parsed.getTime())) return dateStr;
+      return parsed.toLocaleDateString(locale, {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      });
+    } catch {
+      return dateStr;
+    }
+  };
 
   const qrPayload = JSON.stringify({
     institute: siteConfig.identity.name.shortEn,
@@ -68,8 +70,8 @@ export default function CertificateTemplate({
   });
 
   const parentLine = [
-    data.fatherName ? `S/O / D/O: ${data.fatherName}` : "",
-    data.motherName ? `Mother: ${data.motherName}` : "",
+    data.fatherName ? `${t("certificates.tplParentPrefix")}: ${data.fatherName}` : "",
+    data.motherName ? `${t("certificates.tplMotherPrefix")}: ${data.motherName}` : "",
   ]
     .filter(Boolean)
     .join("  •  ");
@@ -126,14 +128,14 @@ export default function CertificateTemplate({
           {/* 1. TOP INSTITUTIONAL HEADER */}
           <header className="relative z-10 text-center space-y-1.5">
             <div className="flex items-center justify-between text-[10px] font-bold text-[#0D47A1] px-2">
-              <span className="font-mono tracking-wider bg-[#E3F2FD] border border-[#90CAF9] px-2.5 py-0.5 rounded">
-                CERT ID: {data.certificateId || siteConfig.certificates.sampleCertificateId}
+              <span className="font-mono tracking-wider bg-[#E3F2FD] border border-[#90CAF9] px-2.5 py-0.5 rounded" dir="ltr">
+                {t("certificates.tplCertId")}: {data.certificateId || siteConfig.certificates.sampleCertificateId}
               </span>
               <span className="font-arabic text-base text-[#B8860B] font-bold">
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
               </span>
-              <span className="font-mono tracking-wider bg-[#E3F2FD] border border-[#90CAF9] px-2.5 py-0.5 rounded">
-                ROLL / ID: {data.studentId || "0401"}
+              <span className="font-mono tracking-wider bg-[#E3F2FD] border border-[#90CAF9] px-2.5 py-0.5 rounded" dir="ltr">
+                {t("certificates.tplRollId")}: {data.studentId || "0401"}
               </span>
             </div>
 
@@ -142,7 +144,7 @@ export default function CertificateTemplate({
                 {!logoError ? (
                   <img
                     src="/aimlogo1.png"
-                    alt={siteConfig.identity.name.shortEn}
+                    alt={t("brand.name")}
                     onError={() => setLogoError(true)}
                     className="w-12 h-12 object-contain"
                   />
@@ -152,13 +154,13 @@ export default function CertificateTemplate({
               </div>
 
               <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] tracking-tight leading-tight">
-                {siteConfig.identity.name.en}
+                {t("brand.name")}
               </h1>
-              <p className="text-sm font-extrabold text-[#1565C0] font-bornomala leading-snug">
-                {siteConfig.identity.name.bn}
+              <p className="text-sm font-extrabold text-[#1565C0] leading-snug font-ubuntu-sans">
+                {siteConfig.identity.name.en}
               </p>
               <p className="text-[10px] font-semibold text-slate-600 tracking-wide mt-0.5">
-                {siteConfig.presence.modeOfOperation} International Institute ({siteConfig.presence.serviceArea}) &bull; {siteConfig.contact.email} &bull; {siteConfig.contact.phone}
+                {t("brand.mode")} ({t("brand.serviceArea")}) &bull; {siteConfig.contact.email} &bull; {siteConfig.contact.phone}
               </p>
             </div>
 
@@ -166,7 +168,7 @@ export default function CertificateTemplate({
             <div className="flex items-center justify-center gap-3 pt-1">
               <span className="h-[1.5px] w-24 bg-gradient-to-r from-transparent to-[#B8860B]" />
               <span className="px-4 py-1 rounded-full bg-[#0D47A1] text-white text-[11px] font-extrabold tracking-[0.22em] uppercase shadow-2xs">
-                {data.certificateHeading || "CERTIFICATE OF COMPLETION"}
+                {data.certificateHeading || t("certificates.tplDefaultHeading")}
               </span>
               <span className="h-[1.5px] w-24 bg-gradient-to-l from-transparent to-[#B8860B]" />
             </div>
@@ -179,28 +181,21 @@ export default function CertificateTemplate({
             }`}
           >
             <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">
-              This is proudly presented to
+              {t("certificates.tplPresentedTo")}
             </p>
 
             <div className="space-y-1 max-w-2xl w-full">
-              <h2
-                className={`${
-                  isPortrait ? "text-3xl" : "text-3xl"
-                } font-black text-[#0D47A1] tracking-tight pb-1.5 border-b-2 border-[#B8860B]/70 inline-block px-8`}
-              >
-                {data.studentName || "Student Full Name"}
+              <h2 className="text-3xl font-black text-[#0D47A1] tracking-tight pb-1.5 border-b-2 border-[#B8860B]/70 inline-block px-8">
+                {data.studentName || t("certificates.tplDefaultStudentName")}
               </h2>
 
               {parentLine && (
-                <p className="text-xs font-bold text-slate-600 pt-1">
-                  {parentLine}
-                </p>
+                <p className="text-xs font-bold text-slate-600 pt-1">{parentLine}</p>
               )}
             </div>
 
             <p className="text-xs sm:text-sm text-slate-700 max-w-2xl leading-relaxed px-4">
-              {data.citationText ||
-                "for successfully completing all academic requirements, regular attendance, and final evaluation examinations in the program of"}
+              {data.citationText || t("certificates.tplDefaultCitation")}
             </p>
 
             {/* Course Highlight Box */}
@@ -214,16 +209,16 @@ export default function CertificateTemplate({
             <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-xs">
               <div className="bg-white border border-[#B8860B]/50 rounded-lg px-4 py-1.5 shadow-2xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                  Grade / Achievement
+                  {t("certificates.tplGradeHeading")}
                 </span>
                 <span className="font-extrabold text-[#B8860B] text-sm">
-                  {data.grade || "মুমতায (A+ / Distinction)"}
+                  {data.grade || t("certificates.gradePlaceholder")}
                 </span>
               </div>
 
               <div className="bg-white border border-[#90CAF9] rounded-lg px-4 py-1.5 shadow-2xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                  Completion Date
+                  {t("certificates.tplDateHeading")}
                 </span>
                 <span className="font-extrabold text-[#0D47A1] text-sm">
                   {formatDateDisplay(data.completionDate)}
@@ -234,11 +229,10 @@ export default function CertificateTemplate({
 
           {/* 3. BOTTOM SIGNATURES, SEAL & VERIFICATION QR */}
           <footer className="relative z-10 grid grid-cols-3 items-end gap-4 pt-3 border-t border-[#90CAF9]/45">
-            {/* Left Signature: Academic Coordinator / Exam Controller */}
             <div className="text-center flex flex-col items-center">
               <div className="h-12 flex items-end justify-center pb-1">
                 <span className="text-xs italic font-semibold text-slate-400">
-                  Verified Digitally
+                  {t("certificates.tplVerifiedDigitally")}
                 </span>
               </div>
               <div className="w-40 border-t border-[#0D47A1]/70 pt-1">
@@ -246,18 +240,17 @@ export default function CertificateTemplate({
                   {data.coordinatorName || "Academic Controller"}
                 </p>
                 <p className="text-[10px] font-semibold text-slate-500">
-                  Examination &amp; Academic Board
+                  {t("certificates.tplExamBoard")}
                 </p>
               </div>
             </div>
 
-            {/* Center: Institutional Gold Seal + QR Verification */}
             <div className="flex flex-col items-center justify-center gap-1">
               <div className="flex items-center gap-3">
                 <div className="w-16 h-16 rounded-full border-2 border-dashed border-[#B8860B] bg-gradient-to-br from-[#FEF9E7] to-[#E3F2FD] flex flex-col items-center justify-center text-center p-1 shadow-xs">
                   <Award className="w-5 h-5 text-[#B8860B]" />
                   <span className="text-[7px] font-black uppercase tracking-wider text-[#0D47A1] leading-tight mt-0.5">
-                    Official Seal
+                    {t("certificates.tplOfficialSeal")}
                   </span>
                 </div>
 
@@ -266,23 +259,22 @@ export default function CertificateTemplate({
                 </div>
               </div>
               <span className="text-[9px] font-semibold text-slate-500">
-                Scan QR to verify authenticity
+                {t("certificates.tplScanQr")}
               </span>
             </div>
 
-            {/* Right Signature: Principal / Chairman */}
             <div className="text-center flex flex-col items-center">
               <div className="h-12 flex items-end justify-center pb-1">
                 {!sigError ? (
                   <img
                     src="/principle's_signature.jpg"
-                    alt="Chairman / Principal Signature"
+                    alt={t("brand.chairmanRole")}
                     onError={() => setSigError(true)}
                     className="h-11 max-w-[140px] object-contain mix-blend-multiply"
                   />
                 ) : (
                   <span className="text-xs italic font-serif text-[#0D47A1]">
-                    {chairman.nameEn}
+                    {t("brand.chairmanName")}
                   </span>
                 )}
               </div>

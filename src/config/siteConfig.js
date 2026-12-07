@@ -6,6 +6,7 @@
 
 const BRAND_BN = "কুরআনিয়ন";
 const BRAND_EN = "Quraneon";
+const BRAND_AR = "قرآنيون";
 const BRAND_EMAIL = "quraneonedu@gmail.com";
 const BRAND_WHATSAPP = "+201556908399";
 const BRAND_WHATSAPP_DIGITS = "201556908399";
@@ -19,26 +20,32 @@ export const siteConfig = {
     name: {
       bn: BRAND_BN,
       en: BRAND_EN,
+      ar: BRAND_AR,
       shortBn: BRAND_BN,
       shortEn: BRAND_EN,
+      shortAr: BRAND_AR,
     },
     domain: BRAND_DOMAIN,
     siteUrl: BRAND_URL,
     tagline: {
       bn: "জ্ঞান, ঈমান ও উত্তম চরিত্র গঠনের এক আন্তর্জাতিক শিক্ষাঙ্গন",
       en: "Knowledge. Faith. Character.",
+      ar: "صرح تعليمي دولي للعلم والإيمان وحسن الخلق",
     },
     secondaryTagline: {
       bn: "ইসলামিক জ্ঞানের এক আলোকিত প্রাঙ্গণ",
       en: "A Beacon of Islamic Knowledge",
+      ar: "منارة للعلوم الإسلامية الأصيلة",
     },
     pledge: {
       bn: "আমাদের অঙ্গীকার: জ্ঞান, ঈমান ও উত্তম চরিত্রের সমন্বয়ে একটি আলোকিত মুসলিম সমাজ গঠনে অবদান রাখা।",
       en: "Our Commitment: Contributing to an enlightened Muslim society through the synthesis of knowledge, faith, and noble character.",
+      ar: "التزامنا: المساهمة في بناء مجتمع مسلم مستنير يجمع بين العلم والإيمان والأخلاق النبيلة.",
     },
     description: {
       bn: `${BRAND_BN} (${BRAND_EN}) একটি আন্তর্জাতিক অনলাইনভিত্তিক ইসলামিক শিক্ষাপ্রতিষ্ঠান। পবিত্র কুরআন ও সুন্নাহর আলোকে বিশুদ্ধ ইসলামিক জ্ঞান প্রচার, নৈতিক ও চারিত্রিক উৎকর্ষ সাধন এবং বিশ্বব্যাপী মুসলিম জনগোষ্ঠীর জন্য মানসম্মত দ্বীনি শিক্ষার সুযোগ সৃষ্টি করাই এ প্রতিষ্ঠানের মূল উদ্দেশ্য। শিশু-কিশোর, তরুণ-তরুণী, প্রাপ্তবয়স্ক এবং উচ্চশিক্ষায় অধ্যয়নরত শিক্ষার্থীদের জন্য বয়স, যোগ্যতা ও প্রয়োজন অনুযায়ী বিভিন্ন স্তরের শিক্ষাকার্যক্রম পরিচালনা করা হয়। ইংরেজি, আরবি ও বাংলা—এই তিনটি ভাষায় শিক্ষার সুযোগ প্রদানের মাধ্যমে বিশ্বের বিভিন্ন দেশের শিক্ষার্থীদের কাছে ইসলামিক জ্ঞান সহজলভ্য করে তোলার উদ্যোগ গ্রহণ করা হয়েছে।`,
       en: `${BRAND_EN} is an international online Islamic institution dedicated to providing authentic Islamic education based on the Noble Quran and Sunnah to learners worldwide in English, Arabic, and Bengali.`,
+      ar: `${BRAND_AR} (${BRAND_EN}) مؤسسة تعليمية إسلامية دولية عبر الإنترنت، تهدف إلى تقديم التعليم الإسلامي الأصيل القائم على القرآن الكريم والسنة النبوية للطلاب في جميع أنحاء العالم باللغات الإنجليزية والعربية والبنغالية.`,
     },
     logo: "/images/logo.png",
     favicon: "/favicon.ico",
@@ -46,19 +53,25 @@ export const siteConfig = {
     founder: {
       name: "শায়েখ তারেক জামিল (হাফি)",
       nameEn: "Shaykh Tariq Jamil",
+      nameAr: "الشيخ طارق جميل (حفظه الله)",
       roleBn: "চেয়ারম্যান",
       roleEn: "Chairman",
+      roleAr: "رئيس مجلس الإدارة",
       bioBn: "প্রতিষ্ঠানের দিকনির্দেশনা, নীতি ও সার্বিক তত্ত্বাবধান।",
       bioEn: "Institutional guidance, policy formulation, and overall patron.",
+      bioAr: "التوجيه المؤسسي وصياغة السياسات والإشراف العام.",
     },
     leadership: {
       chairman: {
         name: "শায়েখ তারেক জামিল (হাফি)",
         nameEn: "Shaykh Tariq Jamil",
+        nameAr: "الشيخ طارق جميل (حفظه الله)",
         roleBn: "চেয়ারম্যান",
         roleEn: "Chairman",
+        roleAr: "رئيس مجلس الإدارة",
         bioBn: "প্রতিষ্ঠানের দিকনির্দেশনা, নীতি ও সার্বিক তত্ত্বাবধান।",
         bioEn: "Institutional guidance, policy formulation, and overall patron.",
+        bioAr: "التوجيه المؤسسي وصياغة السياسات والإشراف العام.",
       },
       facultyOverview: {
         bn: "দেশ-বিদেশের অভিজ্ঞ ও আন্তর্জাতিক সনদপ্রাপ্ত উস্তাদ এবং নারী শিক্ষার্থীদের জন্য নিবেদিত নারী শিক্ষিকাবৃন্দ।",
@@ -143,6 +156,7 @@ export const siteConfig = {
     supportHours: {
       bn: "২৪/৭ অনলাইন ও হোয়াটসঅ্যাপ সাপোর্ট",
       en: "24/7 Online & WhatsApp Support",
+      ar: "دعم عبر الإنترنت وواتساب على مدار الساعة 24/7",
     },
     socialLinks: {
       facebook: "https://facebook.com",
@@ -195,7 +209,10 @@ export const siteConfig = {
   documents: {
     voucherHeaderEn: BRAND_EN,
     voucherHeaderBn: BRAND_BN,
+    voucherHeaderAr: BRAND_AR,
     voucherSubtitleBn: "১০০% অনলাইনভিত্তিক আন্তর্জাতিক ইসলামিক শিক্ষা প্ল্যাটফর্ম",
+    voucherSubtitleEn: "100% Online International Islamic Education Platform",
+    voucherSubtitleAr: "منصة تعليمية إسلامية دولية عبر الإنترنت 100%",
     reportSealInstituteBn: BRAND_BN,
     teacherLeavePolicyHeadingBn: `${BRAND_BN} — শিক্ষক ছুটির প্রাতিষ্ঠানিক নীতিমালা`,
     enrollmentPolicyPrefixBn: `আমি ${BRAND_BN}-এর`,
@@ -807,33 +824,69 @@ export const siteConfig = {
   faqs: [
     {
       q: `${BRAND_BN}-এর অনলাইন ক্লাসে কীভাবে অংশ নিতে হয়?`,
+      qEn: `How do I join ${BRAND_EN}'s live online classes?`,
+      qAr: `كيف يمكنني الانضمام إلى الدروس المباشرة في ${BRAND_AR}؟`,
       a: "আমাদের সকল অনলাইন ক্লাস গুগল মিট (Google Meet) ও জুম (Zoom) প্ল্যাটফর্মের মাধ্যমে সরাসরি লাইভ পরিচালিত হয়। কোর্সে ভর্তি অনুমোদনের পর শিক্ষার্থী ড্যাশবোর্ডে স্বয়ংক্রিয়ভাবে ক্লাসের লিংক ও সময়সূচি প্রদর্শিত হবে।",
+      aEn: "All our classes are conducted live via Google Meet and Zoom. Once your admission is approved, your class link and schedule automatically appear in your Student Dashboard.",
+      aAr: "تُقدَّم جميع فصولنا بشكل مباشر عبر منصتي Google Meet وZoom. وبمجرد اعتماد تسجيلك، يظهر رابط الحصة وجدولك تلقائياً في لوحة تحكم الطالب.",
       category: "ক্লাস পদ্ধতি",
+      categoryEn: "Class Format",
+      categoryAr: "نظام الدراسة",
     },
     {
       q: "আমি কোনো ক্লাস মিস করলে পরবর্তীতে দেখার সুযোগ আছে?",
+      qEn: "What happens if I miss a scheduled live class?",
+      qAr: "ماذا يحدث إذا فاتتني حصة مباشرة مجدولة؟",
       a: "হ্যাঁ, প্রতিটি লাইভ ক্লাসের প্রয়োজনীয় লেকচার সামারি ও অগ্রগতি নোট ড্যাশবোর্ডে সংরক্ষিত থাকে এবং শিক্ষক পরবর্তী ক্লাসে পূর্বের পড়া রিভিশন করিয়ে দেন।",
+      aEn: "Yes — lesson summaries and daily progress notes are saved in your dashboard, and your instructor reviews missed material with you in the next session.",
+      aAr: "نعم، تُحفظ ملخصات الدروس وملاحظات التقدم اليومي في لوحة التحكم، ويقوم المعلم بمراجعة الدرس السابق معك في الحصة التالية.",
       category: "ক্লাস পদ্ধতি",
+      categoryEn: "Class Format",
+      categoryAr: "نظام الدراسة",
     },
     {
       q: "আন্তর্জাতিক ও দেশি শিক্ষার্থীদের জন্য কোর্স ফি কীভাবে পরিশোধ করতে হবে?",
+      qEn: "How can international and local students pay tuition fees?",
+      qAr: "كيف يدفع الطلاب الدوليون والمحليون رسوم الدورات؟",
       a: "দেশি শিক্ষার্থীদের জন্য সরাসরি ব্যাংক ট্রান্সফারের পাশাপাশি আন্তর্জাতিক শিক্ষার্থীদের জন্য ভিসা, মাস্টারকার্ড ও আন্তর্জাতিক পেমেন্ট চ্যানেলে ঘরে বসেই কোর্স ফি পরিশোধের সুবিধা রয়েছে।",
+      aEn: "Students worldwide can pay conveniently via direct bank transfer, Visa/Mastercard, and supported international online payment channels.",
+      aAr: "يمكن للطلاب من جميع أنحاء العالم سداد الرسوم بسهولة عبر التحويل البنكي المباشر وبطاقات Visa وMastercard وقنوات الدفع الدولية المعتمدة.",
       category: "পেমেন্ট ও ভর্তি",
+      categoryEn: "Payments & Admission",
+      categoryAr: "الرسوم والقبول",
     },
     {
       q: "নারী শিক্ষার্থীদের জন্য কি পৃথক নারী শিক্ষিকা পরিচালিত ব্যবস্থা রয়েছে?",
+      qEn: "Are dedicated female instructors available for sisters?",
+      qAr: "هل تتوفر معلمات متفرغات للطالبات والأخوات؟",
       a: "হ্যাঁ, আমাদের নারী শিক্ষার্থীদের সম্পূর্ণ পর্দা ও শারঈ পরিবেশ নিশ্চিত করার সুবিধার্থে আন্তর্জাতিক সনদপ্রাপ্ত নারী শিক্ষিকা পরিচালিত সম্পূর্ণ স্বতন্ত্র ১-টু-১ ও গ্রুপ ব্যাচ রয়েছে।",
+      aEn: "Yes, we offer completely separate 1-to-1 and group classes led by internationally certified female instructors ensuring full Islamic privacy and comfort.",
+      aAr: "نعم، نوفر فصولاً فردية وجماعية مستقلة تماماً بإشراف معلمات مجازات دولياً لضمان الخصوصية الكاملة والبيئة الشرعية المريحة للأخوات.",
       category: "শিক্ষক ও পাঠদান",
+      categoryEn: "Faculty & Teaching",
+      categoryAr: "المعلمون والتدريس",
     },
     {
       q: "কোর্স সম্পন্ন করার পর কি সনদপত্র প্রদান করা হয়?",
+      qEn: "Will I receive a certificate after completing a course?",
+      qAr: "هل أحصل على شهادة معتمدة بعد إتمام الدورة؟",
       a: `হ্যাঁ, কোর্সের নির্ধারিত উপস্থিতি ও সমাপনী মাশক পরীক্ষার ভিত্তিতে ${BRAND_BN} (${BRAND_EN}) কর্তৃক আন্তর্জাতিক মানের ভেরিফাইড ডিজিটাল সার্টিফিকেট ও গ্রেডশিট প্রদান করা হয়।`,
+      aEn: `Yes, upon meeting attendance requirements and passing the final evaluation, ${BRAND_EN} awards an online-verifiable digital certificate and grade report.`,
+      aAr: `نعم، بعد استيفاء نسبة الحضور واجتياز التقييم النهائي، تمنح مؤسسة ${BRAND_AR} شهادة رقمية دولية قابلة للتحقق عبر الإنترنت مع كشف تقييم.`,
       category: "সার্টিফিকেট",
+      categoryEn: "Certification",
+      categoryAr: "الشهادات",
     },
     {
       q: "অসন্তুষ্ট হলে রিফান্ড পাওয়ার নিয়ম কী?",
+      qEn: "What is your tuition refund policy?",
+      qAr: "ما هي سياسة استرداد الرسوم في حال عدم الرضا؟",
       a: "ক্লাস শুরুর প্রথম ৩ দিনের মধ্যে আপনি যদি পাঠদানে সন্তুষ্ট না হন, কোনো প্রশ্ন ছাড়াই আপনার সম্পূর্ণ কোর্স ফি ফেরত দেওয়া হবে।",
+      aEn: "If you are not satisfied within the first 3 days of starting classes, you may request a full tuition refund with no questions asked.",
+      aAr: "إذا لم تكن راضياً خلال الأيام الثلاثة الأولى من بدء الدراسة، يمكنك طلب استرداد كامل رسوم الدورة دون أي تعقيد.",
       category: "পেমেন্ট ও ভর্তি",
+      categoryEn: "Payments & Admission",
+      categoryAr: "الرسوم والقبول",
     },
   ],
 
@@ -846,10 +899,11 @@ export const siteConfig = {
   },
 
   roleLabels: {
-    super_admin: { bn: "সুপার অ্যাডমিন", en: "Super Admin", badgeClass: "badge-superadmin" },
-    admin: { bn: "অ্যাডমিন", en: "Admin", badgeClass: "badge-admin" },
-    teacher: { bn: "শিক্ষক", en: "Teacher", badgeClass: "badge-teacher" },
-    student: { bn: "শিক্ষার্থী", en: "Student", badgeClass: "badge-success" },
+    super_admin: { bn: "সুপার অ্যাডমিন", en: "Super Admin", ar: "المدير العام", badgeClass: "badge-superadmin" },
+    admin: { bn: "অ্যাডমিন", en: "Admin", ar: "المسؤول", badgeClass: "badge-admin" },
+    teacher: { bn: "শিক্ষক", en: "Teacher", ar: "المعلم", badgeClass: "badge-teacher" },
+    student: { bn: "শিক্ষার্থী", en: "Student", ar: "الطالب", badgeClass: "badge-success" },
+    accountant: { bn: "হিসাবরক্ষক", en: "Accountant", ar: "المحاسب", badgeClass: "badge-teacher" },
   },
 
   // Route-level permission mappings for edge guards (proxy.js)

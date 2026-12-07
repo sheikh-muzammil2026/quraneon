@@ -24,19 +24,21 @@ import { toast } from "react-toastify";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl } from "@/lib/api-client";
 import { normalizeVideoUrl } from "@/lib/media-utils";
+import { useLanguage } from "@/context/LanguageContext";
 
-const CATEGORIES = [
-  "ক্লাসরুম ও পাঠদান",
-  "তিলাওয়াত ও ক্বিরাত",
-  "হিফজুল কুরআন",
-  "অনুষ্ঠান ও সেমিনার",
-  "শিক্ষার্থী সাফল্য",
-  "সাধারণ",
+const CATEGORY_OPTIONS = [
+  { value: "ক্লাসরুম ও পাঠদান", key: "adminGallery.catClassroom" },
+  { value: "তিলাওয়াত ও ক্বিরাত", key: "adminGallery.catRecitation" },
+  { value: "হিফজুল কুরআন", key: "adminGallery.catHifz" },
+  { value: "অনুষ্ঠান ও সেমিনার", key: "adminGallery.catEvents" },
+  { value: "শিক্ষার্থী সাফল্য", key: "adminGallery.catSuccess" },
+  { value: "সাধারণ", key: "adminGallery.catGeneral" },
 ];
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB
 
 export default function AdminGalleryClient({ initialGallery = [] }) {
+  const { t, formatNumber, formatDate } = useLanguage();
   const [items, setItems] = useState(initialGallery);
   const [loading, setLoading] = useState(false);
   const [activeMode, setActiveMode] = useState("image"); // "image" | "video"
@@ -46,7 +48,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
   // Image form state
   const [imageTitle, setImageTitle] = useState("");
-  const [imageCategory, setImageCategory] = useState(CATEGORIES[0]);
+  const [imageCategory, setImageCategory] = useState(CATEGORY_OPTIONS[0].value);
   const [imageDesc, setImageDesc] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
   const [localPreview, setLocalPreview] = useState("");
@@ -55,10 +57,16 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
   // Video form state
   const [videoTitle, setVideoTitle] = useState("");
-  const [videoCategory, setVideoCategory] = useState(CATEGORIES[1]);
+  const [videoCategory, setVideoCategory] = useState(CATEGORY_OPTIONS[1].value);
   const [videoDesc, setVideoDesc] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [savingVideo, setSavingVideo] = useState(false);
+
+  const translateCategory = (cat) => {
+    if (!cat) return t("adminGallery.catGeneral");
+    const match = CATEGORY_OPTIONS.find((c) => c.value === cat);
+    return match ? t(match.key) : cat;
+  };
 
   const parsedVideoPreview = useMemo(() => {
     if (!videoUrl.trim()) return null;
@@ -82,10 +90,10 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       if (res.ok && data.success && Array.isArray(data.items)) {
         setItems(data.items);
       } else {
-        toast.error(data.message || "গ্যালারি তালিকা লোড করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("adminGallery.errLoad"));
       }
     } catch {
-      toast.error("সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setLoading(false);
     }
@@ -96,11 +104,11 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      toast.error("অনুগ্রহ করে শুধুমাত্র ছবির ফাইল (JPG, PNG, WEBP) নির্বাচন করুন।");
+      toast.error(t("adminGallery.errImageType"));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      toast.error("ছবির সাইজ সর্বোচ্চ ৮ মেগাবাইট হতে পারবে।");
+      toast.error(t("adminGallery.errImageSize"));
       return;
     }
 
@@ -123,7 +131,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
   const handleImageSubmit = async (e) => {
     e.preventDefault();
     if (!localPreview) {
-      toast.error("অনুগ্রহ করে আপলোডের জন্য একটি ছবি নির্বাচন করুন।");
+      toast.error(t("adminGallery.errSelectPhoto"));
       return;
     }
 
@@ -146,7 +154,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       const uploadData = await uploadRes.json().catch(() => ({}));
 
       if (!uploadRes.ok || !uploadData.success || !uploadData.url) {
-        toast.error(uploadData.message || "Cloudinary-তে ছবি আপলোড ব্যর্থ হয়েছে।");
+        toast.error(uploadData.message || t("adminGallery.errCloudinary"));
         setUploadingImage(false);
         return;
       }
@@ -160,7 +168,10 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
         },
         body: JSON.stringify({
           type: "image",
-          title: imageTitle.trim() || selectedFile?.name?.replace(/\.[^.]+$/, "") || "প্রতিষ্ঠানের ছবি",
+          title:
+            imageTitle.trim() ||
+            selectedFile?.name?.replace(/\.[^.]+$/, "") ||
+            t("adminGallery.defaultPhotoTitle"),
           category: imageCategory,
           description: imageDesc.trim(),
           url: uploadData.url,
@@ -170,16 +181,16 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       const createData = await createRes.json().catch(() => ({}));
 
       if (createRes.ok && createData.success && createData.item) {
-        toast.success(createData.message || "ছবি সফলভাবে গ্যালারিতে যুক্ত হয়েছে!");
+        toast.success(createData.message || t("adminGallery.photoAddedToast"));
         setItems((prev) => [createData.item, ...prev]);
         setImageTitle("");
         setImageDesc("");
         clearSelectedFile();
       } else {
-        toast.error(createData.message || "গ্যালারিতে ছবি সংরক্ষণ করতে সমস্যা হয়েছে।");
+        toast.error(createData.message || t("adminGallery.errSavePhoto"));
       }
     } catch {
-      toast.error("ছবি আপলোডের সময় নেটওয়ার্ক ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setUploadingImage(false);
     }
@@ -188,7 +199,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
   const handleVideoSubmit = async (e) => {
     e.preventDefault();
     if (!videoUrl.trim()) {
-      toast.error("অনুগ্রহ করে YouTube অথবা Facebook ভিডিওর লিংক দিন।");
+      toast.error(t("adminGallery.errVideoUrlReq"));
       return;
     }
 
@@ -217,16 +228,16 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success && data.item) {
-        toast.success(data.message || "ভিডিও সফলভাবে গ্যালারিতে যুক্ত হয়েছে!");
+        toast.success(data.message || t("adminGallery.videoAddedToast"));
         setItems((prev) => [data.item, ...prev]);
         setVideoTitle("");
         setVideoDesc("");
         setVideoUrl("");
       } else {
-        toast.error(data.message || "ভিডিও সংরক্ষণ করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("adminGallery.errSaveVideo"));
       }
     } catch {
-      toast.error("ভিডিও যুক্ত করতে নেটওয়ার্ক ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSavingVideo(false);
     }
@@ -234,7 +245,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
   const handleDelete = async (item) => {
     const id = item._id || item.id;
-    if (!confirm(`আপনি কি "${item.title || "এই আইটেম"}" গ্যালারি থেকে মুছে ফেলতে চান?`)) {
+    if (!confirm(t("adminGallery.confirmDelete", { title: item.title || t("adminGallery.defaultPhotoTitle") }))) {
       return;
     }
 
@@ -247,16 +258,16 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || "গ্যালারি আইটেম মুছে ফেলা হয়েছে।");
+        toast.success(data.message || t("adminGallery.deletedToast"));
         setItems((prev) => prev.filter((x) => (x._id || x.id) !== id));
         if (previewItem && (previewItem._id || previewItem.id) === id) {
           setPreviewItem(null);
         }
       } else {
-        toast.error(data.message || "আইটেম মুছতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("adminGallery.errDelete"));
       }
     } catch {
-      toast.error("আইটেম মুছতে নেটওয়ার্ক ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setDeletingId(null);
     }
@@ -278,19 +289,21 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
           <div className="flex items-center gap-2">
             <Link
               href="/dashboard/admin"
-              className="text-xs font-bold text-[#2196F3] hover:underline"
+              className="text-xs font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline"
             >
-              অ্যাডমিন ড্যাশবোর্ড
+              {t("sidebar.adminDashboard")}
             </Link>
-            <span className="text-slate-400">/</span>
-            <span className="text-xs font-bold text-[#0D47A1]">গ্যালারি ব্যবস্থাপনা</span>
+            <span className="text-slate-400 dark:text-slate-500">/</span>
+            <span className="text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+              {t("adminGallery.breadcrumb")}
+            </span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#0D47A1] mt-1 flex items-center gap-2">
-            <Images className="w-6 h-6 text-[#2196F3]" />
-            <span>হোম গ্যালারি ও মিডিয়া ব্যবস্থাপনা</span>
+          <h1 className="text-2xl font-extrabold text-[#0D47A1] dark:text-white mt-1 flex items-center gap-2">
+            <Images className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("adminGallery.title")}</span>
           </h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Cloudinary-তে ছবি আপলোড করুন অথবা YouTube ও Facebook ভিডিও যুক্ত করুন — হোম পেজে সরাসরি প্রদর্শিত হবে।
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            {t("adminGallery.subtitle")}
           </p>
         </div>
 
@@ -300,7 +313,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
           className="self-start sm:self-auto btn-outline py-2 px-3.5 text-xs"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>রিফ্রেশ</span>
+          <span>{t("common.refresh")}</span>
         </button>
       </div>
 
@@ -308,8 +321,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="card-white-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">মোট মিডিয়া</p>
-            <h3 className="text-2xl font-black text-[#0D47A1] mt-0.5">{items.length} টি</h3>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {t("adminGallery.kpiTotal")}
+            </p>
+            <h3 className="text-2xl font-black text-[#0D47A1] dark:text-white mt-0.5">
+              {formatNumber(items.length)}
+            </h3>
           </div>
           <div className="icon-box-primary">
             <Sparkles className="w-5 h-5" />
@@ -317,8 +334,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
         </div>
         <div className="card-white-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">আপলোডকৃত ছবি</p>
-            <h3 className="text-2xl font-black text-[#2196F3] mt-0.5">{imageCount} টি</h3>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {t("adminGallery.kpiPhotos")}
+            </p>
+            <h3 className="text-2xl font-black text-[#2196F3] dark:text-[#64B5F6] mt-0.5">
+              {formatNumber(imageCount)}
+            </h3>
           </div>
           <div className="icon-box-primary">
             <ImagePlus className="w-5 h-5" />
@@ -326,8 +347,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
         </div>
         <div className="card-white-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">YouTube / Facebook ভিডিও</p>
-            <h3 className="text-2xl font-black text-[#0D47A1] mt-0.5">{videoCount} টি</h3>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {t("adminGallery.kpiVideos")}
+            </p>
+            <h3 className="text-2xl font-black text-[#0D47A1] dark:text-white mt-0.5">
+              {formatNumber(videoCount)}
+            </h3>
           </div>
           <div className="icon-box-primary">
             <Video className="w-5 h-5" />
@@ -337,40 +362,40 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
       {/* Add Media Card */}
       <div className="card-white space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#90CAF9]/40 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-4">
           <div>
-            <h2 className="text-base font-extrabold text-[#0D47A1]">
-              নতুন ছবি বা ভিডিও যুক্ত করুন
+            <h2 className="text-base font-extrabold text-[#0D47A1] dark:text-white">
+              {t("adminGallery.addHeading")}
             </h2>
-            <p className="text-xs text-slate-500">
-              মিডিয়ার ধরন নির্বাচন করে প্রয়োজনীয় তথ্য পূরণ করুন
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("adminGallery.addSub")}
             </p>
           </div>
 
-          <div className="inline-flex bg-[#E3F2FD] p-1 rounded-xl border border-[#90CAF9]/70">
+          <div className="inline-flex bg-[#E3F2FD] dark:bg-[#13264A] p-1 rounded-xl border border-[#90CAF9]/70 dark:border-[#1E3A6D]">
             <button
               type="button"
               onClick={() => setActiveMode("image")}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 activeMode === "image"
-                  ? "bg-[#0D47A1] text-white shadow-xs"
-                  : "text-[#0D47A1] hover:bg-white/60"
+                  ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-xs"
+                  : "text-[#0D47A1] dark:text-[#90CAF9] hover:bg-white/60 dark:hover:bg-[#162C54]"
               }`}
             >
               <ImagePlus className="w-3.5 h-3.5" />
-              <span>ছবি আপলোড (Cloudinary)</span>
+              <span>{t("adminGallery.tabUploadPhoto")}</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveMode("video")}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 activeMode === "video"
-                  ? "bg-[#0D47A1] text-white shadow-xs"
-                  : "text-[#0D47A1] hover:bg-white/60"
+                  ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-xs"
+                  : "text-[#0D47A1] dark:text-[#90CAF9] hover:bg-white/60 dark:hover:bg-[#162C54]"
               }`}
             >
               <Video className="w-3.5 h-3.5" />
-              <span>YouTube / Facebook ভিডিও</span>
+              <span>{t("adminGallery.tabVideoLink")}</span>
             </button>
           </div>
         </div>
@@ -379,11 +404,11 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
         {activeMode === "image" ? (
           <form onSubmit={handleImageSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5">
-              <label className="form-label">ছবি নির্বাচন করুন (JPG, PNG, WEBP — সর্বোচ্চ ৮ MB) *</label>
-              <div className="border-2 border-dashed border-[#90CAF9] rounded-2xl bg-[#E3F2FD]/30 p-4 text-center relative min-h-[210px] flex flex-col items-center justify-center">
+              <label className="form-label">{t("adminGallery.selectPhotoLabel")}</label>
+              <div className="border-2 border-dashed border-[#90CAF9] dark:border-[#244785] rounded-2xl bg-[#E3F2FD]/30 dark:bg-[#0B1730] p-4 text-center relative min-h-[210px] flex flex-col items-center justify-center">
                 {localPreview ? (
                   <div className="w-full space-y-2.5">
-                    <div className="relative rounded-xl overflow-hidden border border-[#90CAF9] bg-white aspect-video">
+                    <div className="relative rounded-xl overflow-hidden border border-[#90CAF9] dark:border-[#1E3A6D] bg-white dark:bg-[#0F1F3D] aspect-video">
                       <img
                         src={localPreview}
                         alt="Preview"
@@ -392,26 +417,26 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                       <button
                         type="button"
                         onClick={clearSelectedFile}
-                        className="absolute top-2 right-2 bg-rose-600 text-white p-1 rounded-full shadow-sm hover:bg-rose-700 cursor-pointer"
-                        title="ছবি বাতিল করুন"
+                        className="absolute top-2 end-2 bg-rose-600 text-white p-1 rounded-full shadow-sm hover:bg-rose-700 cursor-pointer"
+                        title={t("adminGallery.removePhotoTitle")}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <p className="text-[11px] text-slate-600 truncate">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate" dir="ltr">
                       {selectedFile?.name} ({((selectedFile?.size || 0) / 1024 / 1024).toFixed(2)} MB)
                     </p>
                   </div>
                 ) : (
                   <label className="cursor-pointer flex flex-col items-center gap-2 py-6 w-full">
-                    <div className="w-12 h-12 rounded-2xl bg-white border border-[#90CAF9] text-[#2196F3] flex items-center justify-center shadow-2xs">
+                    <div className="w-12 h-12 rounded-2xl bg-white dark:bg-[#13264A] border border-[#90CAF9] dark:border-[#1E3A6D] text-[#2196F3] dark:text-[#64B5F6] flex items-center justify-center shadow-2xs">
                       <Upload className="w-6 h-6" />
                     </div>
-                    <span className="text-xs font-bold text-[#0D47A1]">
-                      ছবি বেছে নিতে ক্লিক করুন
+                    <span className="text-xs font-bold text-[#0D47A1] dark:text-white">
+                      {t("adminGallery.clickToChoosePhoto")}
                     </span>
-                    <span className="text-[11px] text-slate-500">
-                      স্বয়ংক্রিয়ভাবে Cloudinary-তে সুরক্ষিতভাবে সংরক্ষিত হবে
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {t("adminGallery.cloudinaryAutoHint")}
                     </span>
                     <input
                       ref={fileInputRef}
@@ -428,25 +453,25 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
             <div className="lg:col-span-7 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="form-label">শিরোনাম (ঐচ্ছিক)</label>
+                  <label className="form-label">{t("adminGallery.titleOptLabel")}</label>
                   <input
                     type="text"
                     value={imageTitle}
                     onChange={(e) => setImageTitle(e.target.value)}
-                    placeholder="যেমন: হিফজ সমাপনী অনুষ্ঠান ২০২৬"
+                    placeholder={t("adminGallery.photoTitlePlaceholder")}
                     className="form-input"
                   />
                 </div>
                 <div>
-                  <label className="form-label">ক্যাটাগরি</label>
+                  <label className="form-label">{t("adminGallery.categoryLabel")}</label>
                   <select
                     value={imageCategory}
                     onChange={(e) => setImageCategory(e.target.value)}
                     className="form-select"
                   >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                    {CATEGORY_OPTIONS.map((cat) => (
+                      <option key={cat.value} value={cat.value}>
+                        {t(cat.key)}
                       </option>
                     ))}
                   </select>
@@ -454,12 +479,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
               </div>
 
               <div>
-                <label className="form-label">সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)</label>
+                <label className="form-label">{t("adminGallery.descOptLabel")}</label>
                 <textarea
                   rows={3}
                   value={imageDesc}
                   onChange={(e) => setImageDesc(e.target.value)}
-                  placeholder="ছবি সম্পর্কে ছোট বিবরণ লিখুন..."
+                  placeholder={t("adminGallery.photoDescPlaceholder")}
                   className="form-textarea"
                 />
               </div>
@@ -473,12 +498,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                   {uploadingImage ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Cloudinary-তে আপলোড হচ্ছে...</span>
+                      <span>{t("adminGallery.uploadingCloudinary")}</span>
                     </>
                   ) : (
                     <>
                       <Upload className="w-4 h-4" />
-                      <span>গ্যালারিতে ছবি যুক্ত করুন</span>
+                      <span>{t("adminGallery.addPhotoBtn")}</span>
                     </>
                   )}
                 </button>
@@ -490,28 +515,29 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
           <form onSubmit={handleVideoSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 space-y-4">
               <div>
-                <label className="form-label">
-                  YouTube অথবা Facebook ভিডিওর লিংক *
-                </label>
+                <label className="form-label">{t("adminGallery.videoUrlLabel")}</label>
                 <input
                   type="url"
+                  dir="ltr"
                   required
                   value={videoUrl}
                   onChange={(e) => setVideoUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=... অথবা https://www.facebook.com/.../videos/..."
+                  placeholder={t("adminGallery.videoUrlPlaceholder")}
                   className="form-input"
                 />
                 {parsedVideoPreview && (
                   <div className="mt-2">
                     {parsedVideoPreview.valid ? (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 rounded-full">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>
-                          বৈধ {parsedVideoPreview.provider === "youtube" ? "YouTube" : "Facebook"} ভিডিও শনাক্ত হয়েছে
+                          {t("adminGallery.validVideoDetected", {
+                            provider: parsedVideoPreview.provider === "youtube" ? "YouTube" : "Facebook",
+                          })}
                         </span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 px-2.5 py-1 rounded-full">
                         <AlertCircle className="w-3.5 h-3.5" />
                         <span>{parsedVideoPreview.message}</span>
                       </span>
@@ -522,25 +548,25 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="form-label">ভিডিওর শিরোনাম (ঐচ্ছিক)</label>
+                  <label className="form-label">{t("adminGallery.videoTitleLabel")}</label>
                   <input
                     type="text"
                     value={videoTitle}
                     onChange={(e) => setVideoTitle(e.target.value)}
-                    placeholder="যেমন: তাজবিদ ও মাখরাজ নমুনা ক্লাস"
+                    placeholder={t("adminGallery.videoTitlePlaceholder")}
                     className="form-input"
                   />
                 </div>
                 <div>
-                  <label className="form-label">ক্যাটাগরি</label>
+                  <label className="form-label">{t("adminGallery.categoryLabel")}</label>
                   <select
                     value={videoCategory}
                     onChange={(e) => setVideoCategory(e.target.value)}
                     className="form-select"
                   >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                    {CATEGORY_OPTIONS.map((cat) => (
+                      <option key={cat.value} value={cat.value}>
+                        {t(cat.key)}
                       </option>
                     ))}
                   </select>
@@ -548,12 +574,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
               </div>
 
               <div>
-                <label className="form-label">সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)</label>
+                <label className="form-label">{t("adminGallery.descOptLabel")}</label>
                 <textarea
                   rows={2}
                   value={videoDesc}
                   onChange={(e) => setVideoDesc(e.target.value)}
-                  placeholder="ভিডিওর বিষয়বস্তু সম্পর্কে সংক্ষিপ্ত নোট..."
+                  placeholder={t("adminGallery.videoDescPlaceholder")}
                   className="form-textarea"
                 />
               </div>
@@ -567,12 +593,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                   {savingVideo ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>সংরক্ষণ হচ্ছে...</span>
+                      <span>{t("common.saving")}</span>
                     </>
                   ) : (
                     <>
                       <Video className="w-4 h-4" />
-                      <span>গ্যালারিতে ভিডিও যুক্ত করুন</span>
+                      <span>{t("adminGallery.addVideoBtn")}</span>
                     </>
                   )}
                 </button>
@@ -581,22 +607,20 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
             {/* Live Video Embed Preview */}
             <div className="lg:col-span-5">
-              <label className="form-label">লাইভ ভিডিও প্রিভিউ</label>
-              <div className="rounded-2xl border border-[#90CAF9]/70 bg-[#E3F2FD]/35 overflow-hidden aspect-video flex items-center justify-center">
+              <label className="form-label">{t("adminGallery.liveVideoPreview")}</label>
+              <div className="rounded-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] bg-[#E3F2FD]/35 dark:bg-[#0B1730] overflow-hidden aspect-video flex items-center justify-center">
                 {parsedVideoPreview?.valid ? (
                   <iframe
                     src={parsedVideoPreview.embedUrl}
-                    title="Video Embed Preview"
+                    title={t("adminGallery.liveVideoPreview")}
                     className="w-full h-full border-0"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
                   />
                 ) : (
-                  <div className="text-center p-6 space-y-2 text-slate-500">
-                    <Film className="w-9 h-9 text-[#90CAF9] mx-auto" />
-                    <p className="text-xs font-semibold">
-                      সঠিক YouTube বা Facebook লিংক পেস্ট করলে এখানে প্রিভিউ দেখাবে
-                    </p>
+                  <div className="text-center p-6 space-y-2 text-slate-500 dark:text-slate-400">
+                    <Film className="w-9 h-9 text-[#90CAF9] dark:text-[#64B5F6] mx-auto" />
+                    <p className="text-xs font-semibold">{t("adminGallery.pasteVideoHint")}</p>
                   </div>
                 )}
               </div>
@@ -607,16 +631,16 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
       {/* Managed Gallery Items List */}
       <div className="card-white space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#90CAF9]/40 pb-3">
-          <h2 className="text-base font-extrabold text-[#0D47A1]">
-            সংরক্ষিত গ্যালারি আইটেমসমূহ ({filteredItems.length})
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-3">
+          <h2 className="text-base font-extrabold text-[#0D47A1] dark:text-white">
+            {t("adminGallery.savedItemsHeading", { count: formatNumber(filteredItems.length) })}
           </h2>
 
           <div className="flex items-center gap-1.5">
             {[
-              { id: "all", label: `সকল (${items.length})` },
-              { id: "image", label: `ছবি (${imageCount})` },
-              { id: "video", label: `ভিডিও (${videoCount})` },
+              { id: "all", label: t("adminGallery.filterAll", { count: formatNumber(items.length) }) },
+              { id: "image", label: t("adminGallery.filterPhotos", { count: formatNumber(imageCount) }) },
+              { id: "video", label: t("adminGallery.filterVideos", { count: formatNumber(videoCount) }) },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -624,8 +648,8 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                 onClick={() => setFilterType(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   filterType === tab.id
-                    ? "bg-[#0D47A1] text-white"
-                    : "bg-[#E3F2FD]/60 text-[#0D47A1] hover:bg-[#E3F2FD]"
+                    ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                    : "bg-[#E3F2FD]/60 dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
                 }`}
               >
                 {tab.label}
@@ -635,16 +659,18 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-slate-500 flex items-center justify-center gap-2 text-xs">
+          <div className="py-12 text-center text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2 text-xs">
             <Loader2 className="w-4 h-4 animate-spin text-[#2196F3]" />
-            <span>গ্যালারি আইটেম লোড হচ্ছে...</span>
+            <span>{t("adminGallery.loadingItems")}</span>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="py-12 text-center space-y-2 border border-dashed border-[#90CAF9] rounded-2xl bg-[#E3F2FD]/20">
-            <Images className="w-10 h-10 text-[#90CAF9] mx-auto" />
-            <p className="text-sm font-bold text-[#0D47A1]">এখনো কোনো গ্যালারি আইটেম যুক্ত করা হয়নি</p>
-            <p className="text-xs text-slate-500">
-              উপরের ফরম থেকে ছবি আপলোড করুন অথবা YouTube/Facebook ভিডিও লিংক যুক্ত করুন।
+          <div className="py-12 text-center space-y-2 border border-dashed border-[#90CAF9] dark:border-[#244785] rounded-2xl bg-[#E3F2FD]/20 dark:bg-[#0B1730]">
+            <Images className="w-10 h-10 text-[#90CAF9] dark:text-[#64B5F6] mx-auto" />
+            <p className="text-sm font-bold text-[#0D47A1] dark:text-white">
+              {t("adminGallery.emptyTitle")}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("adminGallery.emptyDesc")}
             </p>
           </div>
         ) : (
@@ -656,25 +682,25 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
               return (
                 <div
                   key={id}
-                  className="bg-white rounded-2xl border border-[#90CAF9]/70 overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between"
+                  className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between"
                 >
                   <div>
                     {/* Media Thumbnail */}
                     <div
                       onClick={() => setPreviewItem(item)}
-                      className="relative aspect-video bg-[#0D47A1]/5 cursor-pointer group overflow-hidden"
+                      className="relative aspect-video bg-[#0D47A1]/5 dark:bg-[#0B1730] cursor-pointer group overflow-hidden"
                     >
                       {item.type === "image" ? (
                         <img
                           src={item.url}
-                          alt={item.title || "Gallery image"}
+                          alt={item.title || t("adminGallery.defaultPhotoTitle")}
                           loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         />
                       ) : item.thumbnailUrl ? (
                         <img
                           src={item.thumbnailUrl}
-                          alt={item.title || "Video thumbnail"}
+                          alt={item.title || t("adminGallery.badgeYtVideo")}
                           loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         />
@@ -682,25 +708,27 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                         <div className="w-full h-full bg-gradient-to-br from-[#0D47A1] to-[#1976D2] flex flex-col items-center justify-center text-white p-4 text-center">
                           <Video className="w-9 h-9 text-[#90CAF9] mb-1.5" />
                           <span className="text-xs font-bold uppercase tracking-wider">
-                            {item.provider === "facebook" ? "Facebook Video" : "Video"}
+                            {item.provider === "facebook"
+                              ? t("adminGallery.badgeFbVideo")
+                              : t("adminGallery.badgeYtVideo")}
                           </span>
                         </div>
                       )}
 
                       {/* Type Badge */}
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0D47A1]/85 text-white backdrop-blur-xs">
+                      <span className="absolute top-2.5 start-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0D47A1]/85 text-white backdrop-blur-xs">
                         {item.type === "image"
-                          ? "ছবি"
+                          ? t("adminGallery.badgePhoto")
                           : item.provider === "facebook"
-                          ? "Facebook ভিডিও"
-                          : "YouTube ভিডিও"}
+                          ? t("adminGallery.badgeFbVideo")
+                          : t("adminGallery.badgeYtVideo")}
                       </span>
 
                       {/* Hover Overlay */}
                       <div className="absolute inset-0 bg-[#0D47A1]/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
                         <span className="w-11 h-11 rounded-full bg-white text-[#0D47A1] flex items-center justify-center shadow-md">
                           {item.type === "video" ? (
-                            <Play className="w-5 h-5 fill-[#0D47A1] ml-0.5" />
+                            <Play className="w-5 h-5 fill-[#0D47A1] ms-0.5" />
                           ) : (
                             <Eye className="w-5 h-5" />
                           )}
@@ -711,20 +739,20 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                     {/* Metadata */}
                     <div className="p-4 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold text-[#2196F3] bg-[#E3F2FD] px-2 py-0.5 rounded-full border border-[#90CAF9]/50">
-                          {item.category || "সাধারণ"}
+                        <span className="text-[10px] font-bold text-[#2196F3] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] px-2 py-0.5 rounded-full border border-[#90CAF9]/50 dark:border-[#244785]">
+                          {translateCategory(item.category)}
                         </span>
                         {item.createdAt && (
-                          <span className="text-[10px] text-slate-400">
-                            {new Date(item.createdAt).toLocaleDateString("bn-BD")}
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                            {formatDate(item.createdAt)}
                           </span>
                         )}
                       </div>
-                      <h3 className="text-sm font-bold text-[#0D47A1] line-clamp-1">
+                      <h3 className="text-sm font-bold text-[#0D47A1] dark:text-white line-clamp-1">
                         {item.title}
                       </h3>
                       {item.description && (
-                        <p className="text-xs text-slate-500 line-clamp-2">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
                           {item.description}
                         </p>
                       )}
@@ -732,7 +760,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                   </div>
 
                   {/* Card Actions */}
-                  <div className="px-4 py-3 bg-[#F8FBFF] border-t border-[#90CAF9]/35 flex items-center justify-between gap-2">
+                  <div className="px-4 py-3 bg-[#F8FBFF] dark:bg-[#13264A] border-t border-[#90CAF9]/35 dark:border-[#1E3A6D] flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setPreviewItem(item)}
@@ -741,12 +769,12 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                       {item.type === "video" ? (
                         <>
                           <Play className="w-3.5 h-3.5" />
-                          <span>প্লে করুন</span>
+                          <span>{t("adminGallery.playBtn")}</span>
                         </>
                       ) : (
                         <>
                           <Eye className="w-3.5 h-3.5" />
-                          <span>প্রিভিউ</span>
+                          <span>{t("adminGallery.previewBtn")}</span>
                         </>
                       )}
                     </button>
@@ -762,7 +790,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                       ) : (
                         <Trash2 className="w-3.5 h-3.5" />
                       )}
-                      <span>মুছে ফেলুন</span>
+                      <span>{t("common.delete")}</span>
                     </button>
                   </div>
                 </div>
@@ -779,23 +807,23 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="bg-white rounded-2xl border border-[#90CAF9] max-w-3xl w-full overflow-hidden shadow-2xl"
+            className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] max-w-3xl w-full overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 border-b border-[#90CAF9]/40 flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="text-[10px] font-bold text-[#2196F3] bg-[#E3F2FD] px-2 py-0.5 rounded-full">
-                  {previewItem.category || "সাধারণ"}
+                <span className="text-[10px] font-bold text-[#2196F3] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] px-2 py-0.5 rounded-full">
+                  {translateCategory(previewItem.category)}
                 </span>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0D47A1] truncate mt-1">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0D47A1] dark:text-white truncate mt-1">
                   {previewItem.title}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewItem(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                aria-label="বন্ধ করুন"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162C54] cursor-pointer"
+                aria-label={t("common.close")}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -821,9 +849,9 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
               )}
             </div>
 
-            <div className="px-5 py-3.5 bg-white flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-600">
-                {previewItem.description || "প্রতিষ্ঠানের অফিশিয়াল গ্যালারি আইটেম"}
+            <div className="px-5 py-3.5 bg-white dark:bg-[#0F1F3D] flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                {previewItem.description || t("adminGallery.defaultDesc")}
               </p>
               <a
                 href={previewItem.url}
@@ -831,7 +859,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                 rel="noopener noreferrer"
                 className="btn-outline py-1.5 px-3 text-[11px]"
               >
-                <span>মূল লিংক খুলুন</span>
+                <span>{t("adminGallery.openOriginalBtn")}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

@@ -19,6 +19,30 @@ export const metadata = {
   },
 };
 
+const PRE_HYDRATION_INIT_SCRIPT = `
+(function () {
+  try {
+    var html = document.documentElement;
+    var theme = window.localStorage.getItem("qn_theme");
+    if (theme === "dark") {
+      html.classList.add("dark");
+      html.classList.remove("light");
+      html.style.colorScheme = "dark";
+    } else {
+      html.classList.remove("dark");
+      html.classList.add("light");
+      html.style.colorScheme = "light";
+    }
+    var lang = window.localStorage.getItem("qn_lang");
+    if (lang === "en" || lang === "bn" || lang === "ar") {
+      html.lang = lang;
+      html.dir = lang === "ar" ? "rtl" : "ltr";
+      html.setAttribute("data-lang", lang);
+    }
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({ children }) {
   const { colors } = siteConfig.theme;
   const themeCssVars = `
@@ -32,13 +56,17 @@ export default function RootLayout({ children }) {
 
   return (
     <html
-      lang="bn"
+      lang="en"
+      dir="ltr"
+      data-lang="bn"
       className="h-full antialiased light"
+      suppressHydrationWarning
     >
       <head>
         <style dangerouslySetInnerHTML={{ __html: themeCssVars }} />
+        <script dangerouslySetInnerHTML={{ __html: PRE_HYDRATION_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col bg-[#E3F2FD] text-slate-800">
+      <body className="min-h-full flex flex-col bg-[#E3F2FD] text-slate-800 dark:bg-[#081226] dark:text-slate-100 transition-colors duration-200">
         <Providers>{children}</Providers>
       </body>
     </html>

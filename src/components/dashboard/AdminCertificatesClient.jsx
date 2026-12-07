@@ -18,14 +18,14 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
-import { getCurrentUser } from "@/lib/store";
+import { useLanguage } from "@/context/LanguageContext";
 import CertificateTemplate from "@/components/dashboard/CertificateTemplate";
 
 const GRADE_PRESETS = [
-  "মুমতায (A+ / Distinction)",
-  "জাইয়্যিদ জিদ্দান (A / Very Good)",
-  "জাইয়্যিদ (B+ / Good)",
-  "মাকবুল (Pass)",
+  "Mumtaz (A+ / Distinction)",
+  "Jayyid Jiddan (A / Very Good)",
+  "Jayyid (B+ / Good)",
+  "Maqbul (Pass)",
   "Completed with Excellence",
 ];
 
@@ -41,6 +41,7 @@ export default function AdminCertificatesClient({
   initialEnrollments = [],
   initialStudents = [],
 }) {
+  const { lang, t, formatNumber } = useLanguage();
   const certificateRef = useRef(null);
   const seqRef = useRef(101);
 
@@ -96,22 +97,29 @@ export default function AdminCertificatesClient({
 
     return merged;
   }, [initialEnrollments, initialStudents]);
+
   const loadingStudents = false;
   const [studentSearch, setStudentSearch] = useState("");
   const [selectedStudentKey, setSelectedStudentKey] = useState("");
+
+  const defaultCourseTitle = useMemo(() => {
+    const first = siteConfig.courses[0];
+    if (!first) return "";
+    if (lang === "bn") return `${first.titleEn} (${first.titleBn})`;
+    return first.titleEn;
+  }, [lang]);
 
   const [formData, setFormData] = useState(() => ({
     studentName: "",
     fatherName: "",
     motherName: "",
     studentId: "0401",
-    courseName: `${siteConfig.courses[0]?.titleEn} (${siteConfig.courses[0]?.titleBn})`,
+    courseName: siteConfig.courses[0]?.titleEn || "",
     completionDate: defaultToday,
     grade: GRADE_PRESETS[0],
     certificateId: `${siteConfig.certificates.idPrefix}-${new Date().getFullYear()}-0401`,
-    certificateHeading: "CERTIFICATE OF COMPLETION",
-    citationText:
-      "for successfully completing all academic requirements, regular attendance, and final evaluation examinations in the program of",
+    certificateHeading: "",
+    citationText: "",
     signatoryName: siteConfig.identity.leadership.chairman.nameEn,
     signatoryRole: `${siteConfig.identity.leadership.chairman.roleEn} / Principal`,
     coordinatorName: "Academic Controller",
@@ -147,7 +155,7 @@ export default function AdminCertificatesClient({
       certificateId: `${siteConfig.certificates.idPrefix}-${year}-${idToken || "CERT"}`,
     }));
 
-    toast.success(`${found.name}-এর তথ্য স্বয়ংক্রিয়ভাবে পূরণ করা হয়েছে!`);
+    toast.success(t("certificates.autoFilledToast", { name: found.name }));
   };
 
   const handleChange = (e) => {
@@ -172,13 +180,12 @@ export default function AdminCertificatesClient({
       fatherName: "",
       motherName: "",
       studentId: "0401",
-      courseName: `${siteConfig.courses[0]?.titleEn} (${siteConfig.courses[0]?.titleBn})`,
+      courseName: defaultCourseTitle,
       completionDate: defaultToday,
       grade: GRADE_PRESETS[0],
       certificateId: `${siteConfig.certificates.idPrefix}-${new Date().getFullYear()}-0401`,
-      certificateHeading: "CERTIFICATE OF COMPLETION",
-      citationText:
-        "for successfully completing all academic requirements, regular attendance, and final evaluation examinations in the program of",
+      certificateHeading: "",
+      citationText: "",
       signatoryName: siteConfig.identity.leadership.chairman.nameEn,
       signatoryRole: `${siteConfig.identity.leadership.chairman.roleEn} / Principal`,
       coordinatorName: "Academic Controller",
@@ -217,23 +224,32 @@ export default function AdminCertificatesClient({
     documentTitle: `Certificate-${formData.certificateId || siteConfig.certificates.documentTitleFallback}`,
     pageStyle,
     onAfterPrint: () => {
-      toast.success("সার্টিফিকেট প্রিন্ট / পিডিএফ ডায়ালগ সম্পন্ন হয়েছে।");
+      toast.success(t("certificates.printDoneToast"));
     },
   });
 
   const onTriggerPrint = () => {
     if (!formData.studentName.trim()) {
-      toast.error("অনুগ্রহ করে শিক্ষার্থীর পূর্ণ নাম লিখুন।");
+      toast.error(t("certificates.errStudentNameReq"));
       return;
     }
     handlePrint();
   };
 
   const courseOptions = useMemo(() => {
-    const list = siteConfig.courses.map((c) => `${c.titleEn} (${c.titleBn})`);
-    siteConfig.programs.forEach((p) => list.push(p.titleBn));
+    const list = siteConfig.courses.map((c) =>
+      lang === "bn" ? `${c.titleEn} (${c.titleBn})` : c.titleEn
+    );
+    siteConfig.programs.forEach((p) => {
+      list.push(lang === "bn" ? p.titleBn : p.titleEn || p.titleBn);
+    });
     return list;
-  }, []);
+  }, [lang]);
+
+  const previewFormatLabel =
+    orientation === "landscape"
+      ? `${t("certificates.landscapeBtn")} — 297×210 mm`
+      : `${t("certificates.portraitBtn")} — 210×297 mm`;
 
   return (
     <div className="space-y-6">
@@ -243,47 +259,49 @@ export default function AdminCertificatesClient({
           <div className="flex items-center gap-2">
             <Link
               href="/dashboard/admin"
-              className="text-xs font-bold text-[#2196F3] hover:underline"
+              className="text-xs font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline"
             >
-              অ্যাডমিন ড্যাশবোর্ড
+              {t("sidebar.adminDashboard")}
             </Link>
-            <span className="text-slate-400">/</span>
-            <span className="text-xs font-bold text-[#0D47A1]">সার্টিফিকেট জেনারেটর</span>
+            <span className="text-slate-400 dark:text-slate-500">/</span>
+            <span className="text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+              {t("certificates.breadcrumb")}
+            </span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#0D47A1] mt-1 flex items-center gap-2">
-            <Award className="w-6 h-6 text-[#2196F3]" />
-            <span>প্রাতিষ্ঠানিক সার্টিফিকেট জেনারেটর</span>
+          <h1 className="text-2xl font-extrabold text-[#0D47A1] dark:text-white mt-1 flex items-center gap-2">
+            <Award className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("certificates.title")}</span>
           </h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            শিক্ষার্থীর তথ্য অটো-ফিল বা ম্যানুয়ালি যুক্ত করে A4 Landscape / Portrait ফরম্যাটে প্রিন্ট বা PDF সংরক্ষণ করুন।
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            {t("certificates.subtitle")}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex bg-white p-1 rounded-xl border border-[#90CAF9]/70 shadow-2xs">
+          <div className="inline-flex bg-white dark:bg-[#0F1F3D] p-1 rounded-xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] shadow-2xs">
             <button
               type="button"
               onClick={() => setOrientation("landscape")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 orientation === "landscape"
-                  ? "bg-[#0D47A1] text-white"
-                  : "text-[#0D47A1] hover:bg-[#E3F2FD]"
+                  ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                  : "text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
               }`}
             >
               <RectangleHorizontal className="w-3.5 h-3.5" />
-              <span>A4 Landscape</span>
+              <span>{t("certificates.landscapeBtn")}</span>
             </button>
             <button
               type="button"
               onClick={() => setOrientation("portrait")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 orientation === "portrait"
-                  ? "bg-[#0D47A1] text-white"
-                  : "text-[#0D47A1] hover:bg-[#E3F2FD]"
+                  ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                  : "text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
               }`}
             >
               <RectangleVertical className="w-3.5 h-3.5" />
-              <span>A4 Portrait</span>
+              <span>{t("certificates.portraitBtn")}</span>
             </button>
           </div>
 
@@ -293,7 +311,7 @@ export default function AdminCertificatesClient({
             className="btn-primary py-2.5 px-5 text-xs shadow-sm"
           >
             <Printer className="w-4 h-4" />
-            <span>প্রিন্ট / PDF সংরক্ষণ</span>
+            <span>{t("certificates.printSaveBtn")}</span>
           </button>
         </div>
       </div>
@@ -305,33 +323,35 @@ export default function AdminCertificatesClient({
           {/* Auto-Fill from Existing Student Records */}
           <div className="card-white space-y-3 p-5!">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-[#0D47A1] flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4 text-[#2196F3]" />
-                <span>শিক্ষার্থী রেকর্ড থেকে অটো-ফিল করুন</span>
+              <h2 className="text-sm font-extrabold text-[#0D47A1] dark:text-white flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+                <span>{t("certificates.autoFillHeading")}</span>
               </h2>
-              <span className="text-[11px] font-bold text-[#2196F3] bg-[#E3F2FD] px-2 py-0.5 rounded-full">
-                {loadingStudents ? "লোড হচ্ছে..." : `${students.length} জন`}
+              <span className="text-[11px] font-bold text-[#2196F3] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] px-2 py-0.5 rounded-full">
+                {loadingStudents
+                  ? t("common.loading")
+                  : t("certificates.studentsCount", { count: formatNumber(students.length) })}
               </span>
             </div>
 
             {students.length > 0 ? (
               <div className="space-y-2.5">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
-                    placeholder="নাম, আইডি বা ইমেইল দিয়ে খুঁজুন..."
-                    className="form-input pl-8 py-2"
+                    placeholder={t("certificates.searchStudentPlaceholder")}
+                    className="form-input ps-8 py-2"
                   />
                 </div>
                 <select
                   value={selectedStudentKey}
                   onChange={(e) => handleSelectStudent(e.target.value)}
-                  className="form-select font-semibold text-[#0D47A1]"
+                  className="form-select font-semibold text-[#0D47A1] dark:text-slate-100"
                 >
-                  <option value="">-- শিক্ষার্থী নির্বাচন করুন (ঐচ্ছিক) --</option>
+                  <option value="">{t("certificates.selectStudentOption")}</option>
                   {filteredStudents.map((s) => (
                     <option key={s.key} value={s.key}>
                       {s.name}
@@ -342,64 +362,64 @@ export default function AdminCertificatesClient({
                 </select>
               </div>
             ) : (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {loadingStudents
-                  ? "ডাটাবেস থেকে শিক্ষার্থীর তথ্য সংগ্রহ করা হচ্ছে..."
-                  : "কোনো নিবন্ধিত শিক্ষার্থী রেকর্ড পাওয়া যায়নি। নিচের ফরমে সরাসরি তথ্য লিখুন।"}
+                  ? t("certificates.loadingStudents")
+                  : t("certificates.noStudentsFound")}
               </p>
             )}
           </div>
 
           {/* Certificate Details Form */}
           <div className="card-white space-y-4 p-5!">
-            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 pb-3">
-              <h2 className="text-sm font-extrabold text-[#0D47A1] flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-[#2196F3]" />
-                <span>সার্টিফিকেটের তথ্য পূরণ করুন</span>
+            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-3">
+              <h2 className="text-sm font-extrabold text-[#0D47A1] dark:text-white flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+                <span>{t("certificates.formHeading")}</span>
               </h2>
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-[11px] font-bold text-slate-500 hover:text-[#0D47A1] inline-flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-[#0D47A1] dark:hover:text-[#90CAF9] inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>রিসেট</span>
+                <span>{t("common.reset")}</span>
               </button>
             </div>
 
             <div className="space-y-3.5">
               <div>
-                <label className="form-label">শিক্ষার্থীর পূর্ণ নাম *</label>
+                <label className="form-label">{t("certificates.studentFullNameLabel")}</label>
                 <input
                   name="studentName"
                   type="text"
                   value={formData.studentName}
                   onChange={handleChange}
-                  placeholder="যেমন: Muhammad Abdullah"
+                  placeholder={t("certificates.studentNamePlaceholder")}
                   className="form-input"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="form-label">পিতার নাম (Father&apos;s Name)</label>
+                  <label className="form-label">{t("certificates.fatherNameLabel")}</label>
                   <input
                     name="fatherName"
                     type="text"
                     value={formData.fatherName}
                     onChange={handleChange}
-                    placeholder="পিতার নাম লিখুন"
+                    placeholder={t("certificates.fatherNamePlaceholder")}
                     className="form-input"
                   />
                 </div>
                 <div>
-                  <label className="form-label">মাতার নাম (Mother&apos;s Name)</label>
+                  <label className="form-label">{t("certificates.motherNameLabel")}</label>
                   <input
                     name="motherName"
                     type="text"
                     value={formData.motherName}
                     onChange={handleChange}
-                    placeholder="মাতার নাম লিখুন"
+                    placeholder={t("certificates.motherNamePlaceholder")}
                     className="form-input"
                   />
                 </div>
@@ -407,22 +427,24 @@ export default function AdminCertificatesClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="form-label">রোল / শিক্ষার্থী আইডি (Roll / ID)</label>
+                  <label className="form-label">{t("certificates.rollIdLabel")}</label>
                   <input
                     name="studentId"
                     type="text"
+                    dir="ltr"
                     value={formData.studentId}
                     onChange={handleChange}
-                    placeholder="যেমন: 0401"
+                    placeholder={t("certificates.rollIdPlaceholder")}
                     className="form-input font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="form-label">সার্টিফিকেট আইডি (Certificate ID)</label>
+                  <label className="form-label">{t("certificates.certIdLabel")}</label>
                   <div className="flex gap-1.5">
                     <input
                       name="certificateId"
                       type="text"
+                      dir="ltr"
                       value={formData.certificateId}
                       onChange={handleChange}
                       placeholder={siteConfig.certificates.placeholderCertificateId}
@@ -431,8 +453,8 @@ export default function AdminCertificatesClient({
                     <button
                       type="button"
                       onClick={handleGenerateCertId}
-                      title="নতুন সার্টিফিকেট আইডি তৈরি করুন"
-                      className="px-2.5 rounded-lg border border-[#90CAF9] bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white transition cursor-pointer shrink-0"
+                      title={t("certificates.generateIdTitle")}
+                      className="px-2.5 rounded-lg border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#0D47A1] dark:hover:bg-[#2196F3] hover:text-white transition cursor-pointer shrink-0"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                     </button>
@@ -441,14 +463,14 @@ export default function AdminCertificatesClient({
               </div>
 
               <div>
-                <label className="form-label">কোর্স / শ্রেণি (Course / Class)</label>
+                <label className="form-label">{t("certificates.courseClassLabel")}</label>
                 <input
                   name="courseName"
                   list="qk-course-presets"
                   type="text"
                   value={formData.courseName}
                   onChange={handleChange}
-                  placeholder="কোর্স বা শ্রেণির নাম লিখুন বা তালিকা থেকে বেছে নিন"
+                  placeholder={t("certificates.courseClassPlaceholder")}
                   className="form-input"
                 />
                 <datalist id="qk-course-presets">
@@ -459,14 +481,14 @@ export default function AdminCertificatesClient({
               </div>
 
               <div>
-                <label className="form-label">গ্রেড / অর্জন (Grade / Achievement)</label>
+                <label className="form-label">{t("certificates.gradeLabel")}</label>
                 <input
                   name="grade"
                   list="qk-grade-presets"
                   type="text"
                   value={formData.grade}
                   onChange={handleChange}
-                  placeholder="যেমন: মুমতায (A+ / Distinction)"
+                  placeholder={t("certificates.gradePlaceholder")}
                   className="form-input"
                 />
                 <datalist id="qk-grade-presets">
@@ -477,7 +499,7 @@ export default function AdminCertificatesClient({
               </div>
 
               <div>
-                <label className="form-label">সমাপ্তির তারিখ (Completion Date)</label>
+                <label className="form-label">{t("certificates.completionDateLabel")}</label>
                 <input
                   name="completionDate"
                   type="date"
@@ -489,7 +511,7 @@ export default function AdminCertificatesClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="form-label">স্বাক্ষরকারী (Principal / Chairman)</label>
+                  <label className="form-label">{t("certificates.signatoryLabel")}</label>
                   <input
                     name="signatoryName"
                     type="text"
@@ -499,7 +521,7 @@ export default function AdminCertificatesClient({
                   />
                 </div>
                 <div>
-                  <label className="form-label">পদবি (Designation)</label>
+                  <label className="form-label">{t("certificates.designationLabel")}</label>
                   <input
                     name="signatoryRole"
                     type="text"
@@ -511,12 +533,13 @@ export default function AdminCertificatesClient({
               </div>
 
               <div>
-                <label className="form-label">প্রশংসাপত্রের বিবরণ (Citation Line)</label>
+                <label className="form-label">{t("certificates.citationLabel")}</label>
                 <textarea
                   name="citationText"
                   rows={2}
                   value={formData.citationText}
                   onChange={handleChange}
+                  placeholder={t("certificates.tplDefaultCitation")}
                   className="form-textarea"
                 />
               </div>
@@ -527,7 +550,7 @@ export default function AdminCertificatesClient({
                 className="btn-primary w-full py-3 text-xs sm:text-sm rounded-xl"
               >
                 <Printer className="w-4 h-4" />
-                <span>সার্টিফিকেট প্রিন্ট করুন / PDF সেভ করুন</span>
+                <span>{t("certificates.printFullBtn")}</span>
               </button>
             </div>
           </div>
@@ -536,23 +559,23 @@ export default function AdminCertificatesClient({
         {/* Right: Live Scaled A4 Preview */}
         <div className="xl:col-span-7 space-y-3">
           <div className="card-white p-4! space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#90CAF9]/40 pb-3 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-3 print:hidden">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#2196F3]" />
-                <span className="text-xs font-extrabold text-[#0D47A1]">
-                  লাইভ প্রিভিউ ({orientation === "landscape" ? "A4 Landscape — 297×210 mm" : "A4 Portrait — 210×297 mm"})
+                <Sparkles className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+                <span className="text-xs font-extrabold text-[#0D47A1] dark:text-white">
+                  {t("certificates.livePreviewLabel", { format: previewFormatLabel })}
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-0.5 rounded-full">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Print-Ready (Zero Headers/Footers)</span>
+                <span>{t("certificates.printReadyBadge")}</span>
               </span>
             </div>
 
-            {/* Responsive Scrollable & Crisp Preview Container */}
-            <div className="w-full overflow-x-auto bg-[#E3F2FD]/50 rounded-2xl p-4 border border-[#90CAF9]/50 flex justify-center">
+            {/* Responsive Scrollable & Crisp Preview Container (Paper stays white) */}
+            <div className="w-full overflow-x-auto bg-[#E3F2FD]/50 dark:bg-[#0B1730] rounded-2xl p-4 border border-[#90CAF9]/50 dark:border-[#1E3A6D] flex justify-center">
               <div
-                className="shadow-xl rounded-sm overflow-hidden shrink-0 origin-top"
+                className="shadow-xl rounded-sm overflow-hidden shrink-0 origin-top bg-white"
                 style={{
                   zoom: orientation === "landscape" ? 0.56 : 0.62,
                 }}
@@ -565,8 +588,8 @@ export default function AdminCertificatesClient({
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-500 text-center print:hidden">
-              টিপস: প্রিন্ট ডায়ালগে &ldquo;Save as PDF&rdquo; নির্বাচন করে এবং &ldquo;Background graphics&rdquo; চালু রাখলে সবচেয়ে সুন্দর ফলাফল পাওয়া যাবে।
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center print:hidden">
+              {t("certificates.printTip")}
             </p>
           </div>
         </div>

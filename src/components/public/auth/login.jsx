@@ -25,13 +25,16 @@ import {
 import { loginUser, initStore } from "@/lib/store";
 import { authClient } from "@/lib/auth-client";
 import { siteConfig } from "@/config/siteConfig";
-import { validateEmailSyntax, toBengaliDigits } from "@/lib/email-validation";
+import { validateEmailSyntax } from "@/lib/email-validation";
 import { buildApiUrl } from "@/lib/api-client";
+import { useLanguage } from "@/context/LanguageContext";
+import ThemeLangControls from "@/components/shared/ThemeLangControls";
 
 export default function LoginComponent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
+  const { t, formatNumber } = useLanguage();
 
   // "login" | "forgot"
   const [viewMode, setViewMode] = useState("login");
@@ -81,25 +84,41 @@ export default function LoginComponent() {
     }
 
     if (!emailSyntax.isValid) {
+      let localizedMsg = t("auth.emailErrFormat");
+      if (emailSyntax.reason === "typo" && emailSyntax.suggestion) {
+        localizedMsg = t("auth.emailErrTypo", { suggestion: emailSyntax.suggestion });
+      } else if (emailSyntax.reason === "disposable") {
+        localizedMsg = t("auth.emailErrDisposable");
+      }
       return {
         state: "invalid",
-        message: emailSyntax.message,
+        message: localizedMsg,
         suggestion: emailSyntax.suggestion || null,
         normalized: emailSyntax.normalized,
       };
     }
 
     if (mxResult && mxResult.email === emailSyntax.normalized) {
-      return mxResult;
+      return {
+        ...mxResult,
+        message:
+          mxResult.state === "valid"
+            ? t("auth.emailValid")
+            : mxResult.reason === "network"
+              ? t("auth.emailErrNetwork")
+              : mxResult.suggestion
+                ? t("auth.emailErrTypo", { suggestion: mxResult.suggestion })
+                : t("auth.emailErrFormat"),
+      };
     }
 
     return {
       state: "checking",
-      message: "ইমেইল ডোমেইন যাচাই করা হচ্ছে...",
+      message: t("auth.emailChecking"),
       suggestion: null,
       normalized: emailSyntax.normalized,
     };
-  }, [emailSyntax, mxResult]);
+  }, [emailSyntax, mxResult, t]);
 
   useEffect(() => {
     initStore();
@@ -126,7 +145,6 @@ export default function LoginComponent() {
     }
 
     const targetEmail = emailSyntax.normalized;
-    const fallbackValidMessage = emailSyntax.message;
     const controller = new AbortController();
     verifyAbortRef.current = controller;
 
@@ -145,7 +163,7 @@ export default function LoginComponent() {
           setMxResult({
             email: targetEmail,
             state: "valid",
-            message: data.message || fallbackValidMessage,
+            reason: "valid",
             suggestion: null,
             normalized: data.normalized || targetEmail,
           });
@@ -153,9 +171,7 @@ export default function LoginComponent() {
           setMxResult({
             email: targetEmail,
             state: "invalid",
-            message:
-              data.message ||
-              "অনুগ্রহ করে একটি সঠিক ও বৈধ জিমেইল/ইমেইল ঠিকানা দিন।",
+            reason: "domain",
             suggestion: data.suggestion || null,
             normalized: targetEmail,
           });
@@ -165,7 +181,7 @@ export default function LoginComponent() {
         setMxResult({
           email: targetEmail,
           state: "invalid",
-          message: "ইমেইল যাচাই করতে সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+          reason: "network",
           suggestion: null,
           normalized: targetEmail,
         });
@@ -220,17 +236,14 @@ export default function LoginComponent() {
       });
 
       if (result?.error) {
-        const msg =
-          result.error.message ||
-          "Google লগইন শুরু করা যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।";
+        const msg = result.error.message || t("auth.errGoogleStart");
         setErrorMessage(msg);
         toast.error(msg);
         setIsGoogleLoading(false);
       }
     } catch (err) {
       console.error("Google OAuth error:", err);
-      const msg =
-        "Google লগইন সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে ইমেইল ও পাসওয়ার্ড দিয়ে চেষ্টা করুন।";
+      const msg = t("auth.errGoogleNetwork");
       setErrorMessage(msg);
       toast.error(msg);
       setIsGoogleLoading(false);
@@ -240,15 +253,13 @@ export default function LoginComponent() {
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     if (!formData.email.trim() || !formData.password) {
-      const msg = "দয়া করে ইমেইল ও পাসওয়ার্ড প্রদান করুন।";
+      const msg = t("auth.errEmailPassRequired");
       setErrorMessage(msg);
       toast.error(msg);
       return;
     }
     if (emailStatus.state !== "valid") {
-      const msg =
-        emailStatus.message ||
-        "অনুগ্রহ করে একটি সঠিক ও বৈধ জিমেইল/ইমেইল ঠিকানা দিন।";
+      const msg = emailStatus.message || t("auth.errValidEmailRequired");
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -266,10 +277,12 @@ export default function LoginComponent() {
     setIsSubmitting(false);
 
     if (res.success) {
-      toast.success(res.message || `স্বাগতম, ${res.user.name}! লগইন সফল হয়েছে।`);
+      toast.success(
+        t("auth.welcomeLoginSuccess", { name: res.user?.name || "" })
+      );
       redirectAfterLogin(res.user);
     } else {
-      const msg = res.message || "ভুল ইমেইল বা পাসওয়ার্ড।";
+      const msg = res.message || t("auth.errInvalidCredentials");
       setErrorMessage(msg);
       toast.error(msg);
     }
@@ -298,9 +311,7 @@ export default function LoginComponent() {
   const handleRequestResetOtp = async (e) => {
     if (e) e.preventDefault();
     if (emailStatus.state !== "valid") {
-      const msg =
-        emailStatus.message ||
-        "অনুগ্রহ করে আপনার নিবন্ধিত ও বৈধ ইমেইল ঠিকানা দিন।";
+      const msg = emailStatus.message || t("auth.errRegisteredEmailRequired");
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -320,9 +331,7 @@ export default function LoginComponent() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
-        const msg =
-          data.message ||
-          "পাসওয়ার্ড রিসেট কোড পাঠানো সম্ভব হয়নি। অনুগ্রহ করে ইমেইল যাচাই করুন।";
+        const msg = data.message || t("auth.errResetCodeSend");
         setErrorMessage(msg);
         toast.error(msg);
         return;
@@ -332,13 +341,11 @@ export default function LoginComponent() {
       setForgotStep(2);
       setResetOtp("");
       setResendSeconds(60);
-      const okMsg =
-        data.message ||
-        `আপনার ইমেইলে (${targetEmail}) ৬-ডিজিটের পাসওয়ার্ড রিসেট কোড পাঠানো হয়েছে।`;
+      const okMsg = t("auth.resetCodeSentToast", { email: targetEmail });
       setSuccessMessage(okMsg);
       toast.success(okMsg);
     } catch {
-      const msg = "সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।";
+      const msg = t("toasts.networkError");
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -351,21 +358,21 @@ export default function LoginComponent() {
     const cleanOtp = resetOtp.replace(/\D/g, "").slice(0, 6);
 
     if (cleanOtp.length !== 6) {
-      const msg = "অনুগ্রহ করে ইমেইলে পাঠানো ৬-ডিজিটের রিসেট কোডটি লিখুন।";
+      const msg = t("auth.errResetOtpLen");
       setErrorMessage(msg);
       toast.error(msg);
       return;
     }
 
     if (newPassword.length < 6) {
-      const msg = "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।";
+      const msg = t("auth.errPassMinLen");
       setErrorMessage(msg);
       toast.error(msg);
       return;
     }
 
     if (newPassword !== confirmNewPassword) {
-      const msg = "নতুন পাসওয়ার্ড দুটি মেলেনি। অনুগ্রহ করে পুনরায় যাচাই করুন।";
+      const msg = t("auth.errPassMismatch");
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -389,22 +396,18 @@ export default function LoginComponent() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
-        const msg =
-          data.message ||
-          "ভুল রিসেট কোড অথবা কোডের মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে আবার চেষ্টা করুন।";
+        const msg = data.message || t("auth.errResetInvalidOtp");
         setErrorMessage(msg);
         toast.error(msg);
         return;
       }
 
-      const okMsg =
-        data.message ||
-        "পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে! এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।";
+      const okMsg = t("auth.resetSuccessToast");
       setSuccessMessage(okMsg);
       toast.success(okMsg);
       returnToLoginView(targetEmail);
     } catch {
-      const msg = "সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।";
+      const msg = t("toasts.networkError");
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -422,47 +425,49 @@ export default function LoginComponent() {
   };
 
   return (
-    <div className="min-h-screen bg-lattice flex flex-col justify-center items-center px-4 py-8 sm:py-12 relative overflow-hidden font-bornomala">
+    <div className="min-h-screen bg-lattice dark:bg-[#081226] flex flex-col justify-center items-center px-4 py-8 sm:py-12 relative overflow-hidden">
       {/* Subtle Ambient Background Accents */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[var(--color-accent)]/10 blur-3xl"
+        className="pointer-events-none absolute -top-24 -start-24 w-72 h-72 rounded-full bg-[var(--color-accent)]/10 dark:bg-[#2196F3]/15 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-[var(--color-primary)]/10 blur-3xl"
+        className="pointer-events-none absolute -bottom-24 -end-24 w-80 h-80 rounded-full bg-[var(--color-primary)]/10 dark:bg-[#0D47A1]/20 blur-3xl"
       />
 
-      {/* Top Return Navigation */}
-      <div className="w-full max-w-md lg:max-w-4xl mb-4 flex items-center justify-between relative z-10">
+      {/* Top Return Navigation + Theme/Lang Controls */}
+      <div className="w-full max-w-md lg:max-w-4xl mb-4 flex flex-wrap items-center justify-between gap-2 relative z-10">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary)] hover:text-[var(--color-accent)] bg-white/90 hover:bg-white px-3.5 py-2 rounded-full border border-[var(--color-secondary)]/70 shadow-2xs transition-all"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary)] dark:text-[#90CAF9] hover:text-[var(--color-accent)] bg-white/90 dark:bg-[#0F1F3D]/95 hover:bg-white dark:hover:bg-[#13264A] px-3.5 py-2 rounded-full border border-[var(--color-secondary)]/70 dark:border-[#1E3A6D] shadow-2xs transition-all"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>হোম পেজে ফিরে যান</span>
+          <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+          <span>{t("common.returnHome")}</span>
         </Link>
 
-        <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-primary)] bg-white/85 px-3 py-1.5 rounded-full border border-[var(--color-secondary)]/60">
-          <Globe2 className="w-3.5 h-3.5 text-[var(--color-accent)]" />
-          <span>
-            {siteConfig.presence.modeOfOperation} &bull;{" "}
-            {siteConfig.presence.serviceArea}
+        <div className="flex items-center gap-2">
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-primary)] dark:text-[#90CAF9] bg-white/85 dark:bg-[#0F1F3D]/90 px-3 py-1.5 rounded-full border border-[var(--color-secondary)]/60 dark:border-[#1E3A6D]">
+            <Globe2 className="w-3.5 h-3.5 text-[var(--color-accent)]" />
+            <span>
+              {t("brand.mode")} &bull; {t("brand.serviceArea")}
+            </span>
           </span>
-        </span>
+          <ThemeLangControls compact />
+        </div>
       </div>
 
-      {/* Main Split Institutional Card (Centered single-column on mobile/tablet, 12-col split on lg+) */}
-      <div className="w-full max-w-md lg:max-w-4xl bg-white rounded-3xl shadow-soft border border-[var(--color-secondary)]/70 overflow-hidden grid grid-cols-1 lg:grid-cols-12 relative z-10">
+      {/* Main Split Institutional Card */}
+      <div className="w-full max-w-md lg:max-w-4xl bg-white dark:bg-[#0F1F3D] rounded-3xl shadow-soft border border-[var(--color-secondary)]/70 dark:border-[#1E3A6D] overflow-hidden grid grid-cols-1 lg:grid-cols-12 relative z-10">
         {/* Left Institutional Branding Panel — Hidden on mobile & small tablets, visible on lg+ */}
         <aside className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] text-white p-8 sm:p-10 flex-col justify-between relative overflow-hidden">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full border border-white/10 bg-white/5"
+            className="pointer-events-none absolute -top-16 -end-16 w-48 h-48 rounded-full border border-white/10 bg-white/5"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-20 -left-16 w-56 h-56 rounded-full border border-[#90CAF9]/15 bg-[#2196F3]/10"
+            className="pointer-events-none absolute -bottom-20 -start-16 w-56 h-56 rounded-full border border-[#90CAF9]/15 bg-[#2196F3]/10"
           />
 
           <div className="space-y-6 relative z-10">
@@ -472,39 +477,39 @@ export default function LoginComponent() {
               </div>
               <div>
                 <p className="text-sm font-extrabold tracking-tight text-white leading-snug">
-                  {siteConfig.identity.name.shortBn}
+                  {t("brand.short")}
                 </p>
-                <p className="text-[11px] font-medium text-[#90CAF9] font-ubuntu-sans">
-                  {siteConfig.identity.name.shortEn}
+                <p className="text-[11px] font-medium text-[#90CAF9]">
+                  {t("brand.mode")}
                 </p>
               </div>
             </Link>
 
             <div className="space-y-3 pt-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/10 border border-white/20 text-[#E3F2FD] px-3 py-1 rounded-full font-ubuntu-sans">
-                <span>{siteConfig.identity.tagline.en}</span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/10 border border-white/20 text-[#E3F2FD] px-3 py-1 rounded-full">
+                <span>{t("brand.secondaryTagline")}</span>
               </span>
 
               <h1 className="text-2xl sm:text-3xl font-black leading-snug tracking-tight text-white">
-                {siteConfig.identity.name.bn}
+                {t("brand.name")}
               </h1>
 
               <p className="text-xs sm:text-sm text-[#E3F2FD]/90 leading-relaxed">
-                {siteConfig.identity.tagline.bn}
+                {t("brand.tagline")}
               </p>
             </div>
 
             <div className="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl p-4 space-y-2.5">
               <p className="text-xs text-[#E3F2FD] leading-relaxed">
-                {siteConfig.identity.pledge.bn}
+                {t("brand.pledge")}
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {siteConfig.identity.languages.map((lang) => (
+                {siteConfig.identity.languages.map((langLabel) => (
                   <span
-                    key={lang}
+                    key={langLabel}
                     className="text-[10px] font-bold bg-white/15 text-white px-2.5 py-0.5 rounded-full border border-white/15"
                   >
-                    {lang}
+                    {langLabel}
                   </span>
                 ))}
               </div>
@@ -513,12 +518,12 @@ export default function LoginComponent() {
 
           <div className="mt-8 pt-5 border-t border-white/15 flex items-center gap-2.5 text-[11px] text-[#E3F2FD]/85 relative z-10">
             <ShieldCheck className="w-4 h-4 text-[#90CAF9] shrink-0" />
-            <span>সুরক্ষিত শিক্ষার্থী, শিক্ষক ও প্রাতিষ্ঠানিক অ্যাডমিন পোর্টাল</span>
+            <span>{t("auth.portalSecurityFooter")}</span>
           </div>
         </aside>
 
         {/* Right Form Panel */}
-        <div className="lg:col-span-7 p-6 sm:p-10 lg:p-11 flex flex-col justify-center bg-white">
+        <div className="lg:col-span-7 p-6 sm:p-10 lg:p-11 flex flex-col justify-center bg-white dark:bg-[#0F1F3D]">
           <div className="max-w-md w-full mx-auto space-y-5">
             {viewMode === "login" ? (
               <>
@@ -526,17 +531,17 @@ export default function LoginComponent() {
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 section-pill">
                     <LogIn className="w-3.5 h-3.5" />
-                    <span>পোর্টাল সাইন-ইন</span>
+                    <span>{t("auth.portalSignInBadge")}</span>
                   </div>
 
-                  <h2 className="text-2xl sm:text-3xl font-black text-[var(--color-primary)] tracking-tight">
-                    আপনার অ্যাকাউন্টে লগইন করুন
+                  <h2 className="text-2xl sm:text-3xl font-black text-[var(--color-primary)] dark:text-white tracking-tight">
+                    {t("auth.loginTitle")}
                   </h2>
 
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     {callbackUrl
-                      ? "অনুগ্রহ করে আপনার নিবন্ধিত অ্যাকাউন্টে লগইন করে পরবর্তী ধাপ সম্পন্ন করুন।"
-                      : `${siteConfig.identity.name.shortBn} ড্যাশবোর্ডে প্রবেশ করতে Google অথবা ইমেইল ও পাসওয়ার্ড ব্যবহার করুন।`}
+                      ? t("auth.loginCallbackSubtitle")
+                      : t("auth.loginSubtitle")}
                   </p>
                 </div>
 
@@ -545,37 +550,37 @@ export default function LoginComponent() {
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={isGoogleLoading || isSubmitting}
-                  className="w-full inline-flex items-center justify-center gap-3 py-3 px-4 rounded-xl border-2 border-[var(--color-secondary)]/80 bg-white hover:bg-[var(--color-surface)]/50 hover:border-[var(--color-accent)] text-[#072B66] text-xs sm:text-sm font-extrabold shadow-2xs transition-all cursor-pointer disabled:opacity-60"
+                  className="w-full inline-flex items-center justify-center gap-3 py-3 px-4 rounded-xl border-2 border-[var(--color-secondary)]/80 dark:border-[#244785] bg-white dark:bg-[#13264A] hover:bg-[var(--color-surface)]/50 dark:hover:bg-[#162C54] hover:border-[var(--color-accent)] text-[#072B66] dark:text-white text-xs sm:text-sm font-extrabold shadow-2xs transition-all cursor-pointer disabled:opacity-60"
                 >
                   {isGoogleLoading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-[var(--color-accent)]" />
-                      <span>Google-এ সংযুক্ত হচ্ছে...</span>
+                      <span>{t("auth.connectingGoogle")}</span>
                     </>
                   ) : (
                     <>
                       <FcGoogle className="w-5 h-5 shrink-0" />
-                      <span>Google দিয়ে লগইন করুন</span>
+                      <span>{t("auth.signInGoogle")}</span>
                     </>
                   )}
                 </button>
 
                 {/* Divider */}
                 <div className="relative flex items-center py-0.5">
-                  <div className="flex-grow border-t border-[var(--color-secondary)]/50" />
-                  <span className="shrink-0 mx-3 text-[11px] font-bold text-slate-500">
-                    অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন
+                  <div className="flex-grow border-t border-[var(--color-secondary)]/50 dark:border-[#1E3A6D]" />
+                  <span className="shrink-0 mx-3 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {t("auth.orEmailPassword")}
                   </span>
-                  <div className="flex-grow border-t border-[var(--color-secondary)]/50" />
+                  <div className="flex-grow border-t border-[var(--color-secondary)]/50 dark:border-[#1E3A6D]" />
                 </div>
 
-                {/* Inline Success Alert (e.g., after Password Reset) */}
+                {/* Inline Success Alert */}
                 {successMessage && (
                   <div
                     role="status"
-                    className="flex items-start gap-2.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-3 text-xs font-semibold text-emerald-700"
+                    className="flex items-start gap-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3.5 py-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <span>{successMessage}</span>
                   </div>
                 )}
@@ -584,9 +589,9 @@ export default function LoginComponent() {
                 {errorMessage && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-3 text-xs font-semibold text-rose-700"
+                    className="flex items-start gap-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3.5 py-3 text-xs font-semibold text-rose-700 dark:text-rose-300"
                   >
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                     <span>{errorMessage}</span>
                   </div>
                 )}
@@ -598,20 +603,21 @@ export default function LoginComponent() {
                       htmlFor="login-email"
                       className="form-label text-xs sm:text-sm mb-1.5"
                     >
-                      বৈধ জিমেইল / ইমেইল ঠিকানা
+                      {t("auth.emailLabel")}
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-[var(--color-accent)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Mail className="w-4 h-4 text-[var(--color-accent)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="login-email"
                         name="email"
                         type="email"
+                        dir="ltr"
                         autoComplete="email"
                         required
                         value={formData.email}
                         onChange={handleChange}
-                        placeholder="yourname@gmail.com"
-                        className={`form-input !pl-10 !pr-10 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30 transition-colors ${
+                        placeholder={t("placeholders.email")}
+                        className={`form-input !ps-10 !pe-10 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30 dark:bg-[#13264A] transition-colors ${
                           emailStatus.state === "valid"
                             ? "!border-emerald-400 focus:!border-emerald-500"
                             : emailStatus.state === "invalid"
@@ -619,34 +625,34 @@ export default function LoginComponent() {
                               : ""
                         }`}
                       />
-                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                      <div className="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
                         {emailStatus.state === "checking" && (
                           <Loader2 className="w-4 h-4 text-[var(--color-accent)] animate-spin" />
                         )}
                         {emailStatus.state === "valid" && (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                         )}
                         {emailStatus.state === "invalid" && (
-                          <AlertCircle className="w-4 h-4 text-rose-600" />
+                          <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                         )}
                       </div>
                     </div>
 
                     {emailStatus.state === "valid" && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                         <span>{emailStatus.message}</span>
                       </p>
                     )}
                     {emailStatus.state === "checking" && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary)]">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary)] dark:text-[#90CAF9]">
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[var(--color-accent)]" />
                         <span>{emailStatus.message}</span>
                       </p>
                     )}
                     {emailStatus.state === "invalid" && (
                       <div className="mt-1.5 space-y-1">
-                        <p className="flex items-start gap-1.5 text-[11px] font-bold text-rose-600 leading-snug">
+                        <p className="flex items-start gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400 leading-snug">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                           <span>{emailStatus.message}</span>
                         </p>
@@ -654,10 +660,12 @@ export default function LoginComponent() {
                           <button
                             type="button"
                             onClick={applyEmailSuggestion}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-secondary)]/40 px-2.5 py-0.5 rounded-full border border-[var(--color-secondary)] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)] dark:text-[#90CAF9] bg-[var(--color-surface)] dark:bg-[#13264A] hover:bg-[var(--color-secondary)]/40 px-2.5 py-0.5 rounded-full border border-[var(--color-secondary)] dark:border-[#244785] transition-colors cursor-pointer"
                           >
                             <Sparkles className="w-3 h-3 text-[var(--color-accent)]" />
-                            <span>সংশোধন করুন: {emailStatus.suggestion}</span>
+                            <span>
+                              {t("auth.fixSuggestion", { suggestion: emailStatus.suggestion })}
+                            </span>
                           </button>
                         )}
                       </div>
@@ -671,19 +679,19 @@ export default function LoginComponent() {
                         htmlFor="login-password"
                         className="form-label text-xs sm:text-sm mb-0"
                       >
-                        পাসওয়ার্ড
+                        {t("auth.passwordLabel")}
                       </label>
                       <button
                         type="button"
                         onClick={openForgotPasswordView}
-                        className="text-xs font-bold text-[var(--color-accent)] hover:text-[var(--color-primary)] hover:underline transition-colors cursor-pointer"
+                        className="text-xs font-bold text-[var(--color-accent)] dark:text-[#64B5F6] hover:text-[var(--color-primary)] dark:hover:text-[#90CAF9] hover:underline transition-colors cursor-pointer"
                       >
-                        পাসওয়ার্ড ভুলে গেছেন?
+                        {t("auth.forgotPassword")}
                       </button>
                     </div>
 
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-[var(--color-accent)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Lock className="w-4 h-4 text-[var(--color-accent)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="login-password"
                         name="password"
@@ -692,15 +700,15 @@ export default function LoginComponent() {
                         required
                         value={formData.password}
                         onChange={handleChange}
-                        placeholder="আপনার পাসওয়ার্ড লিখুন"
-                        className="form-input !pl-10 pr-11 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30"
+                        placeholder={t("placeholders.password")}
+                        className="form-input !ps-10 !pe-11 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30 dark:bg-[#13264A]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                        aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                         aria-pressed={showPassword}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-500 hover:text-[var(--color-primary)] hover:bg-[var(--color-surface)] transition-colors cursor-pointer"
+                        className="absolute end-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[var(--color-primary)] dark:hover:text-white hover:bg-[var(--color-surface)] dark:hover:bg-[#162C54] transition-colors cursor-pointer"
                       >
                         {showPassword ? (
                           <EyeOff className="w-4 h-4" />
@@ -723,12 +731,12 @@ export default function LoginComponent() {
                     {isSubmitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>লগইন হচ্ছে...</span>
+                        <span>{t("auth.signingIn")}</span>
                       </>
                     ) : (
                       <>
                         <LogIn className="w-4 h-4" />
-                        <span>লগইন করুন</span>
+                        <span>{t("auth.signIn")}</span>
                       </>
                     )}
                   </button>
@@ -741,23 +749,26 @@ export default function LoginComponent() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="inline-flex items-center gap-2 section-pill">
                       <KeyRound className="w-3.5 h-3.5" />
-                      <span>পাসওয়ার্ড পুনরুদ্ধার</span>
+                      <span>{t("auth.recoveryBadge")}</span>
                     </div>
-                    <span className="text-[11px] font-extrabold text-[var(--color-primary)] bg-[var(--color-surface)] border border-[var(--color-secondary)]/70 px-2.5 py-0.5 rounded-full">
-                      ধাপ {forgotStep === 1 ? "০১ / ০২" : "০২ / ০২"}
+                    <span className="text-[11px] font-extrabold text-[var(--color-primary)] dark:text-[#90CAF9] bg-[var(--color-surface)] dark:bg-[#13264A] border border-[var(--color-secondary)]/70 dark:border-[#244785] px-2.5 py-0.5 rounded-full">
+                      {t("auth.stepBadge", {
+                        current: formatNumber(forgotStep),
+                        total: formatNumber(2),
+                      })}
                     </span>
                   </div>
 
-                  <h2 className="text-2xl sm:text-3xl font-black text-[var(--color-primary)] tracking-tight">
+                  <h2 className="text-2xl sm:text-3xl font-black text-[var(--color-primary)] dark:text-white tracking-tight">
                     {forgotStep === 1
-                      ? "পাসওয়ার্ড ভুলে গেছেন?"
-                      : "নতুন পাসওয়ার্ড সেট করুন"}
+                      ? t("auth.forgotTitleStep1")
+                      : t("auth.forgotTitleStep2")}
                   </h2>
 
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     {forgotStep === 1
-                      ? "আপনার নিবন্ধিত ইমেইল ঠিকানা দিন। আমরা ৬-ডিজিটের একটি পাসওয়ার্ড রিসেট কোড আপনার ইমেইলে পাঠিয়ে দেব।"
-                      : "আপনার ইমেইলে পাঠানো ৬-ডিজিটের রিসেট কোডটি লিখে নতুন পাসওয়ার্ড নির্ধারণ করুন।"}
+                      ? t("auth.forgotDescStep1")
+                      : t("auth.forgotDescStep2")}
                   </p>
                 </div>
 
@@ -765,9 +776,9 @@ export default function LoginComponent() {
                 {successMessage && (
                   <div
                     role="status"
-                    className="flex items-start gap-2.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-3 text-xs font-semibold text-emerald-700"
+                    className="flex items-start gap-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3.5 py-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <span>{successMessage}</span>
                   </div>
                 )}
@@ -776,9 +787,9 @@ export default function LoginComponent() {
                 {errorMessage && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-3 text-xs font-semibold text-rose-700"
+                    className="flex items-start gap-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3.5 py-3 text-xs font-semibold text-rose-700 dark:text-rose-300"
                   >
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                     <span>{errorMessage}</span>
                   </div>
                 )}
@@ -790,13 +801,14 @@ export default function LoginComponent() {
                         htmlFor="forgot-email"
                         className="form-label text-xs sm:text-sm mb-1.5"
                       >
-                        নিবন্ধিত জিমেইল / ইমেইল ঠিকানা
+                        {t("auth.registeredEmailLabel")}
                       </label>
                       <div className="relative">
-                        <Mail className="w-4 h-4 text-[var(--color-accent)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Mail className="w-4 h-4 text-[var(--color-accent)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           id="forgot-email"
                           type="email"
+                          dir="ltr"
                           autoComplete="email"
                           required
                           autoFocus
@@ -806,8 +818,8 @@ export default function LoginComponent() {
                             if (successMessage) setSuccessMessage("");
                             setForgotEmail(e.target.value);
                           }}
-                          placeholder="yourname@gmail.com"
-                          className={`form-input !pl-10 !pr-10 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30 transition-colors ${
+                          placeholder={t("placeholders.email")}
+                          className={`form-input !ps-10 !pe-10 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30 dark:bg-[#13264A] transition-colors ${
                             emailStatus.state === "valid"
                               ? "!border-emerald-400 focus:!border-emerald-500"
                               : emailStatus.state === "invalid"
@@ -815,34 +827,34 @@ export default function LoginComponent() {
                                 : ""
                           }`}
                         />
-                        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                        <div className="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
                           {emailStatus.state === "checking" && (
                             <Loader2 className="w-4 h-4 text-[var(--color-accent)] animate-spin" />
                           )}
                           {emailStatus.state === "valid" && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           )}
                           {emailStatus.state === "invalid" && (
-                            <AlertCircle className="w-4 h-4 text-rose-600" />
+                            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                           )}
                         </div>
                       </div>
 
                       {emailStatus.state === "valid" && (
-                        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
+                        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span>{emailStatus.message}</span>
                         </p>
                       )}
                       {emailStatus.state === "checking" && (
-                        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary)]">
+                        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary)] dark:text-[#90CAF9]">
                           <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[var(--color-accent)]" />
                           <span>{emailStatus.message}</span>
                         </p>
                       )}
                       {emailStatus.state === "invalid" && (
                         <div className="mt-1.5 space-y-1">
-                          <p className="flex items-start gap-1.5 text-[11px] font-bold text-rose-600 leading-snug">
+                          <p className="flex items-start gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400 leading-snug">
                             <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                             <span>{emailStatus.message}</span>
                           </p>
@@ -850,10 +862,12 @@ export default function LoginComponent() {
                             <button
                               type="button"
                               onClick={applyEmailSuggestion}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-secondary)]/40 px-2.5 py-0.5 rounded-full border border-[var(--color-secondary)] transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)] dark:text-[#90CAF9] bg-[var(--color-surface)] dark:bg-[#13264A] hover:bg-[var(--color-secondary)]/40 px-2.5 py-0.5 rounded-full border border-[var(--color-secondary)] dark:border-[#244785] transition-colors cursor-pointer"
                             >
                               <Sparkles className="w-3 h-3 text-[var(--color-accent)]" />
-                              <span>সংশোধন করুন: {emailStatus.suggestion}</span>
+                              <span>
+                                {t("auth.fixSuggestion", { suggestion: emailStatus.suggestion })}
+                              </span>
                             </button>
                           )}
                         </div>
@@ -868,12 +882,12 @@ export default function LoginComponent() {
                       {isResetLoading ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>রিসেট কোড পাঠানো হচ্ছে...</span>
+                          <span>{t("auth.sendingResetCode")}</span>
                         </>
                       ) : (
                         <>
                           <KeyRound className="w-4 h-4" />
-                          <span>পাসওয়ার্ড রিসেট কোড পাঠান</span>
+                          <span>{t("auth.sendResetCodeBtn")}</span>
                         </>
                       )}
                     </button>
@@ -881,27 +895,29 @@ export default function LoginComponent() {
                 ) : (
                   <form className="space-y-4" onSubmit={handleCompletePasswordReset} noValidate>
                     {/* 6-Digit Reset OTP Box */}
-                    <div className="p-4 rounded-2xl bg-[#F4F9FF] border border-[var(--color-secondary)]/80 space-y-3">
+                    <div className="p-4 rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[var(--color-secondary)]/80 dark:border-[#244785] space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor="reset-otp"
-                          className="text-xs font-extrabold text-[var(--color-primary)]"
+                          className="text-xs font-extrabold text-[var(--color-primary)] dark:text-[#90CAF9]"
                         >
-                          ৬-ডিজিটের রিসেট কোড (OTP)
+                          {t("auth.resetOtpLabel")}
                         </label>
                         <button
                           type="button"
                           disabled={resendSeconds > 0 || isResetLoading}
                           onClick={() => handleRequestResetOtp()}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)] hover:text-[var(--color-accent)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)] dark:text-[#64B5F6] hover:text-[var(--color-accent)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <RefreshCw
                             className={`w-3 h-3 ${isResetLoading ? "animate-spin" : ""}`}
                           />
                           <span>
                             {resendSeconds > 0
-                              ? `${toBengaliDigits(resendSeconds)} সে. পর পুনরায় পাঠান`
-                              : "পুনরায় কোড পাঠান"}
+                              ? t("auth.resendCountdown", {
+                                  seconds: formatNumber(resendSeconds),
+                                })
+                              : t("auth.resendOtp")}
                           </span>
                         </button>
                       </div>
@@ -909,6 +925,7 @@ export default function LoginComponent() {
                       <input
                         id="reset-otp"
                         type="text"
+                        dir="ltr"
                         inputMode="numeric"
                         autoComplete="one-time-code"
                         maxLength={6}
@@ -919,12 +936,14 @@ export default function LoginComponent() {
                           if (errorMessage) setErrorMessage("");
                           setResetOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
                         }}
-                        placeholder="০০০০০০"
-                        className="w-full text-center tracking-[0.6em] text-xl font-black py-3 px-4 rounded-xl border-2 border-[var(--color-secondary)] bg-white text-[#072B66] focus:outline-none focus:border-[var(--color-accent)] font-ubuntu-sans"
+                        placeholder="000000"
+                        className="w-full text-center tracking-[0.6em] text-xl font-black py-3 px-4 rounded-xl border-2 border-[var(--color-secondary)] dark:border-[#244785] bg-white dark:bg-[#0B1730] text-[#072B66] dark:text-white focus:outline-none focus:border-[var(--color-accent)] font-ubuntu-sans"
                       />
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-600">
-                        <span className="truncate font-ubuntu-sans">{forgotEmail}</span>
+                      <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                        <span className="truncate font-ubuntu-sans" dir="ltr">
+                          {forgotEmail}
+                        </span>
                         <button
                           type="button"
                           onClick={() => {
@@ -932,9 +951,9 @@ export default function LoginComponent() {
                             setErrorMessage("");
                             setSuccessMessage("");
                           }}
-                          className="shrink-0 font-bold text-[var(--color-accent)] hover:underline cursor-pointer ml-2"
+                          className="shrink-0 font-bold text-[var(--color-accent)] dark:text-[#64B5F6] hover:underline cursor-pointer ms-2"
                         >
-                          ইমেইল পরিবর্তন
+                          {t("auth.changeEmail")}
                         </button>
                       </div>
                     </div>
@@ -945,10 +964,10 @@ export default function LoginComponent() {
                         htmlFor="new-password"
                         className="form-label text-xs sm:text-sm mb-1.5"
                       >
-                        নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
+                        {t("auth.newPasswordMinLabel")}
                       </label>
                       <div className="relative">
-                        <Lock className="w-4 h-4 text-[var(--color-accent)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Lock className="w-4 h-4 text-[var(--color-accent)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           id="new-password"
                           type={showNewPassword ? "text" : "password"}
@@ -959,14 +978,16 @@ export default function LoginComponent() {
                             if (errorMessage) setErrorMessage("");
                             setNewPassword(e.target.value);
                           }}
-                          placeholder="নতুন পাসওয়ার্ড লিখুন"
-                          className="form-input !pl-10 pr-11 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30"
+                          placeholder={t("auth.newPasswordPlaceholder")}
+                          className="form-input !ps-10 !pe-11 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30 dark:bg-[#13264A]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowNewPassword((prev) => !prev)}
-                          aria-label={showNewPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-500 hover:text-[var(--color-primary)] hover:bg-[var(--color-surface)] transition-colors cursor-pointer"
+                          aria-label={
+                            showNewPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                          }
+                          className="absolute end-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[var(--color-primary)] dark:hover:text-white hover:bg-[var(--color-surface)] dark:hover:bg-[#162C54] transition-colors cursor-pointer"
                         >
                           {showNewPassword ? (
                             <EyeOff className="w-4 h-4" />
@@ -983,10 +1004,10 @@ export default function LoginComponent() {
                         htmlFor="confirm-new-password"
                         className="form-label text-xs sm:text-sm mb-1.5"
                       >
-                        নতুন পাসওয়ার্ড নিশ্চিত করুন
+                        {t("auth.confirmNewPasswordLabel")}
                       </label>
                       <div className="relative">
-                        <ShieldCheck className="w-4 h-4 text-[var(--color-accent)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ShieldCheck className="w-4 h-4 text-[var(--color-accent)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           id="confirm-new-password"
                           type={showNewPassword ? "text" : "password"}
@@ -997,8 +1018,8 @@ export default function LoginComponent() {
                             if (errorMessage) setErrorMessage("");
                             setConfirmNewPassword(e.target.value);
                           }}
-                          placeholder="পুনরায় নতুন পাসওয়ার্ড লিখুন"
-                          className="form-input !pl-10 pr-3.5 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30"
+                          placeholder={t("auth.confirmNewPasswordPlaceholder")}
+                          className="form-input !ps-10 !pe-3.5 py-3 text-xs sm:text-sm bg-[var(--color-surface)]/30 dark:bg-[#13264A]"
                         />
                       </div>
                     </div>
@@ -1016,12 +1037,12 @@ export default function LoginComponent() {
                       {isResetLoading ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>পাসওয়ার্ড আপডেট হচ্ছে...</span>
+                          <span>{t("auth.updatingPassword")}</span>
                         </>
                       ) : (
                         <>
                           <ShieldCheck className="w-4 h-4" />
-                          <span>নতুন পাসওয়ার্ড সেট করুন</span>
+                          <span>{t("auth.setNewPasswordBtn")}</span>
                         </>
                       )}
                     </button>
@@ -1032,30 +1053,31 @@ export default function LoginComponent() {
                 <button
                   type="button"
                   onClick={() => returnToLoginView()}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[var(--color-secondary)] bg-[var(--color-surface)]/50 hover:bg-[var(--color-surface)] text-xs sm:text-sm font-bold text-[var(--color-primary)] transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[var(--color-secondary)] dark:border-[#244785] bg-[var(--color-surface)]/50 dark:bg-[#13264A] hover:bg-[var(--color-surface)] dark:hover:bg-[#162C54] text-xs sm:text-sm font-bold text-[var(--color-primary)] dark:text-[#90CAF9] transition-colors cursor-pointer"
                 >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>লগইনে ফিরে যান (Back to Login)</span>
+                  <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                  <span>{t("auth.backToLogin")}</span>
                 </button>
               </div>
             )}
 
             {/* Footer Links */}
-            <div className="pt-4 border-t border-[var(--color-secondary)]/40 space-y-2.5 text-center">
-              <p className="text-xs sm:text-sm text-slate-600">
-                এখনো অ্যাকাউন্ট নেই?{" "}
+            <div className="pt-4 border-t border-[var(--color-secondary)]/40 dark:border-[#1E3A6D] space-y-2.5 text-center">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                {t("auth.noAccount")}{" "}
                 <Link
                   href="/register"
-                  className="font-bold text-[var(--color-accent)] hover:text-[var(--color-primary)] hover:underline transition-colors"
+                  className="font-bold text-[var(--color-accent)] dark:text-[#64B5F6] hover:text-[var(--color-primary)] dark:hover:text-[#90CAF9] hover:underline transition-colors"
                 >
-                  নতুন অ্যাকাউন্ট খুলুন
+                  {t("auth.createNewAccount")}
                 </Link>
               </p>
-              <p className="text-[11px] text-slate-500">
-                লগইন সহায়তার জন্য যোগাযোগ:{" "}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t("auth.loginSupportPrefix")}{" "}
                 <a
                   href={`mailto:${siteConfig.contact.email}`}
-                  className="font-semibold text-[var(--color-primary)] hover:underline"
+                  dir="ltr"
+                  className="font-semibold text-[var(--color-primary)] dark:text-[#90CAF9] hover:underline"
                 >
                   {siteConfig.contact.email}
                 </a>

@@ -17,9 +17,11 @@ import {
 import { toast } from "react-toastify";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { useLanguage } from "@/context/LanguageContext";
 import StudentDetailsModal from "./StudentDetailsModal";
 
 export default function StudentStatusManager({ initialStudents = [] }) {
+  const { t, formatNumber } = useLanguage();
   const [students, setStudents] = useState(initialStudents);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -37,11 +39,11 @@ export default function StudentStatusManager({ initialStudents = [] }) {
         const data = await res.json().catch(() => []);
         setStudents(Array.isArray(data) ? data : []);
       } else {
-        toast.error("শিক্ষার্থী তালিকা লোড করা যায়নি।");
+        toast.error(t("studentStatus.errLoadList"));
       }
     } catch (err) {
       console.error("Failed to fetch all students:", err);
-      toast.error("সার্ভার সংযোগে সমস্যা হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setLoading(false);
     }
@@ -72,15 +74,15 @@ export default function StudentStatusManager({ initialStudents = [] }) {
         );
         toast.success(
           resolvedStatus === "active"
-            ? `"${student.name}"-কে সক্রিয় করা হয়েছে। শিক্ষার্থীটি এখন ডিরেক্টরি, ব্যাচ ও মেসেজিংয়ে দৃশ্যমান।`
-            : `"${student.name}"-কে নিষ্ক্রিয় করা হয়েছে। শিক্ষার্থীটি সকল সক্রিয় তালিকা থেকে আড়াল করা হয়েছে।`
+            ? t("studentStatus.activatedToast", { name: student.name || "" })
+            : t("studentStatus.deactivatedToast", { name: student.name || "" })
         );
       } else {
-        toast.error(data.message || "স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("studentStatus.errStatusUpdate"));
       }
     } catch (err) {
       console.error("Toggle status error:", err);
-      toast.error("সার্ভার ত্রুটি হয়েছে।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setTogglingId(null);
     }
@@ -114,19 +116,19 @@ export default function StudentStatusManager({ initialStudents = [] }) {
   }, [students, searchQuery, statusFilter]);
 
   return (
-    <div className="space-y-6 font-bornomala">
+    <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D47A1] bg-[#E3F2FD] px-2.5 py-0.5 rounded-full border border-[#90CAF9]/60">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#13264A] px-2.5 py-0.5 rounded-full border border-[#90CAF9]/60 dark:border-[#244785]">
             <UserCheck className="w-3.5 h-3.5 text-[#2196F3]" />
-            <span>শিক্ষার্থী স্ট্যাটাস কন্ট্রোল প্যানেল</span>
+            <span>{t("studentStatus.badge")}</span>
           </div>
-          <h1 className="text-lg sm:text-xl font-black text-[#072B66]">
-            শিক্ষার্থী সক্রিয় / নিষ্ক্রিয় ব্যবস্থাপনা
+          <h1 className="text-lg sm:text-xl font-black text-[#072B66] dark:text-white">
+            {t("studentStatus.title")}
           </h1>
-          <p className="text-xs text-slate-500">
-            সকল শিক্ষার্থীর সক্রিয় (Active) ও নিষ্ক্রিয় (Inactive) অবস্থা এখান থেকে এক ক্লিকে নিয়ন্ত্রণ করুন।
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {t("studentStatus.subtitle")}
           </p>
         </div>
 
@@ -136,57 +138,66 @@ export default function StudentStatusManager({ initialStudents = [] }) {
           className="btn-outline py-2 px-3.5 text-xs flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>তালিকা রিফ্রেশ করুন</span>
+          <span>{t("studentStatus.refreshList")}</span>
         </button>
       </div>
 
       {/* Info Notice Banner */}
-      <div className="rounded-2xl bg-[#E3F2FD]/60 border border-[#90CAF9]/70 px-4 py-3.5 flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-[#0D47A1] shrink-0 mt-0.5" />
-        <p className="text-xs text-[#072B66] leading-relaxed">
-          <span className="font-extrabold">গুরুত্বপূর্ণ নিয়ম:</span> কোনো শিক্ষার্থীকে{" "}
-          <span className="font-bold text-red-700">নিষ্ক্রিয় (Inactive)</span> করা হলে সেই শিক্ষার্থী
-          স্বয়ংক্রিয়ভাবে শিক্ষার্থী ডিরেক্টরি, ব্যাচ/১-টু-১ অ্যাসাইনমেন্ট, শিক্ষকের শিক্ষার্থী ও হাজিরা
-          তালিকা এবং মেসেজিং কন্টাক্ট তালিকা থেকে আড়াল হয়ে যাবে। শুধুমাত্র এই পাতায় নিষ্ক্রিয় শিক্ষার্থীরা
-          দৃশ্যমান থাকবে যাতে যেকোনো সময় পুনরায় সক্রিয় করা যায়।
+      <div className="rounded-2xl bg-[#E3F2FD]/60 dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-4 py-3.5 flex items-start gap-3">
+        <ShieldAlert className="w-5 h-5 text-[#0D47A1] dark:text-[#64B5F6] shrink-0 mt-0.5" />
+        <p className="text-xs text-[#072B66] dark:text-slate-200 leading-relaxed">
+          <span className="font-extrabold">{t("studentStatus.policyTitle")}</span>{" "}
+          {t("studentStatus.policyBody")}
         </p>
       </div>
 
       {/* Summary Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="w-11 h-11 rounded-xl bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-4 flex items-center gap-3.5 shadow-2xs">
+          <div className="w-11 h-11 rounded-xl bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-500 font-bold">মোট শিক্ষার্থী</p>
-            <p className="text-2xl font-black text-[#072B66]">{students.length}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentStatus.totalStudents")}
+            </p>
+            <p className="text-2xl font-black text-[#072B66] dark:text-white">
+              {formatNumber(students.length)}
+            </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-emerald-200 p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-emerald-200 dark:border-emerald-800/60 p-4 flex items-center gap-3.5 shadow-2xs">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-500 font-bold">সক্রিয় (Active)</p>
-            <p className="text-2xl font-black text-emerald-700">{activeCount}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentStatus.activeLabel")}
+            </p>
+            <p className="text-2xl font-black text-emerald-700 dark:text-emerald-400">
+              {formatNumber(activeCount)}
+            </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-red-200 p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-red-200 dark:border-red-800/60 p-4 flex items-center gap-3.5 shadow-2xs">
+          <div className="w-11 h-11 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
             <XCircle className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-500 font-bold">নিষ্ক্রিয় (Inactive)</p>
-            <p className="text-2xl font-black text-red-600">{inactiveCount}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentStatus.inactiveLabel")}
+            </p>
+            <p className="text-2xl font-black text-red-600 dark:text-red-400">
+              {formatNumber(inactiveCount)}
+            </p>
           </div>
         </div>
       </div>
 
       {/* Main List Card */}
-      <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-4 sm:p-5 shadow-2xs space-y-4">
+      <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-4 sm:p-5 shadow-2xs space-y-4">
         {/* Search & Status Filter */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
@@ -194,17 +205,17 @@ export default function StudentStatusManager({ initialStudents = [] }) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="নাম, ইমেইল, আইডি, ফোন বা দেশ দিয়ে খুঁজুন..."
-              className="w-full pl-9 pr-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs focus:outline-hidden focus:border-[#2196F3]"
+              placeholder={t("studentStatus.searchPlaceholder")}
+              className="w-full ps-9 pe-3 py-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
             />
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
-              { id: "all", label: `সকল (${students.length})` },
-              { id: "active", label: `সক্রিয় (${activeCount})` },
-              { id: "inactive", label: `নিষ্ক্রিয় (${inactiveCount})` },
+              { id: "all", label: t("studentStatus.filterAll", { count: formatNumber(students.length) }) },
+              { id: "active", label: t("studentStatus.filterActive", { count: formatNumber(activeCount) }) },
+              { id: "inactive", label: t("studentStatus.filterInactive", { count: formatNumber(inactiveCount) }) },
             ].map((pill) => (
               <button
                 key={pill.id}
@@ -213,7 +224,7 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                   statusFilter === pill.id
                     ? "bg-[#0D47A1] text-white"
-                    : "bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#90CAF9]/40"
+                    : "bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40 dark:hover:bg-[#162C54]"
                 }`}
               >
                 {pill.label}
@@ -223,29 +234,29 @@ export default function StudentStatusManager({ initialStudents = [] }) {
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-xs text-slate-500">
+          <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
             <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-            <span>সকল শিক্ষার্থীর তালিকা লোড হচ্ছে...</span>
+            <span>{t("studentStatus.loadingList")}</span>
           </div>
         ) : filteredStudents.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-500">
-            নির্বাচিত ফিল্টারে কোনো শিক্ষার্থী পাওয়া যায়নি।
+          <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+            {t("studentStatus.emptyFilter")}
           </div>
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+            <div className="hidden md:block overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                   <tr>
-                    <th className="p-3">শিক্ষার্থী</th>
-                    <th className="p-3">শিক্ষার্থী আইডি</th>
-                    <th className="p-3">যোগাযোগ / দেশ</th>
-                    <th className="p-3">বর্তমান অবস্থা</th>
-                    <th className="p-3 text-right">স্ট্যাটাস পরিবর্তন</th>
+                    <th className="p-3 text-start">{t("studentStatus.colStudent")}</th>
+                    <th className="p-3 text-start">{t("studentStatus.colStudentId")}</th>
+                    <th className="p-3 text-start">{t("studentStatus.colContactCountry")}</th>
+                    <th className="p-3 text-start">{t("studentStatus.colCurrentStatus")}</th>
+                    <th className="p-3 text-end">{t("studentStatus.colChangeStatus")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#90CAF9]/20">
+                <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
                   {filteredStudents.map((st) => {
                     const stId = st._id || st.id;
                     const isActive = (st.status || "active") === "active";
@@ -255,7 +266,9 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                       <tr
                         key={stId}
                         className={`transition ${
-                          isActive ? "hover:bg-[#F8FAFD]" : "bg-red-50/35 hover:bg-red-50/60"
+                          isActive
+                            ? "hover:bg-[#F8FAFD] dark:hover:bg-[#13264A]/60"
+                            : "bg-red-50/35 dark:bg-red-950/20 hover:bg-red-50/60 dark:hover:bg-red-950/35"
                         }`}
                       >
                         <td className="p-3">
@@ -264,37 +277,41 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                               <img
                                 src={st.image}
                                 alt={st.name}
-                                className="w-8 h-8 rounded-full object-cover border border-[#90CAF9]"
+                                className="w-8 h-8 rounded-full object-cover border border-[#90CAF9] dark:border-[#244785]"
                               />
                             ) : (
-                              <div className="w-8 h-8 rounded-full bg-[#E3F2FD] text-[#0D47A1] font-bold flex items-center justify-center border border-[#90CAF9]">
+                              <div className="w-8 h-8 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785]">
                                 {st.name ? st.name.charAt(0).toUpperCase() : "S"}
                               </div>
                             )}
                             <div>
-                              <p className="font-bold text-[#072B66]">{st.name}</p>
-                              <p className="text-[10px] text-slate-500">{st.email}</p>
+                              <p className="font-bold text-[#072B66] dark:text-white">{st.name}</p>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400" dir="ltr">
+                                {st.email}
+                              </p>
                             </div>
                           </div>
                         </td>
                         <td className="p-3">
-                          <span className="font-mono font-bold text-[#0D47A1] bg-[#E3F2FD] px-2 py-0.5 rounded-md border border-[#90CAF9]/40">
+                          <span className="font-mono font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#13264A] px-2 py-0.5 rounded-md border border-[#90CAF9]/40 dark:border-[#244785]">
                             {st.studentId || "—"}
                           </span>
                         </td>
-                        <td className="p-3 text-slate-600">
-                          <p className="font-semibold">{st.phone || "তথ্য দেওয়া হয়নি"}</p>
-                          <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                        <td className="p-3 text-slate-600 dark:text-slate-300">
+                          <p className="font-semibold" dir="ltr">
+                            {st.phone || t("common.notProvided")}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                             <Globe2 className="w-3 h-3 text-[#2196F3]" />
-                            <span>{st.country || "বাংলাদেশ"}</span>
+                            <span>{st.country || t("common.notProvided")}</span>
                           </p>
                         </td>
                         <td className="p-3">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                               isActive
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-red-100 text-red-800"
+                                ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
+                                : "bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300"
                             }`}
                           >
                             <span
@@ -302,16 +319,18 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                                 isActive ? "bg-emerald-500" : "bg-red-500"
                               }`}
                             />
-                            <span>{isActive ? "সক্রিয় (Active)" : "নিষ্ক্রিয় (Inactive)"}</span>
+                            <span>
+                              {isActive ? t("studentStatus.activeLabel") : t("studentStatus.inactiveLabel")}
+                            </span>
                           </span>
                         </td>
-                        <td className="p-3 text-right">
+                        <td className="p-3 text-end">
                           <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setSelectedStudent(st)}
-                              className="p-1.5 rounded-lg text-[#0D47A1] hover:bg-[#E3F2FD] transition cursor-pointer"
-                              title="পূর্ণাঙ্গ প্রোফাইল দেখুন"
+                              className="p-1.5 rounded-lg text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#13264A] transition cursor-pointer"
+                              title={t("studentStatus.viewFullProfileTitle")}
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -324,7 +343,7 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                               }
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-60 ${
                                 isActive
-                                  ? "bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200"
+                                  ? "bg-red-50 dark:bg-red-950/50 hover:bg-red-600 text-red-700 dark:text-red-300 hover:text-white border border-red-200 dark:border-red-800"
                                   : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
                               }`}
                             >
@@ -335,7 +354,11 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                               ) : (
                                 <UserCheck className="w-3.5 h-3.5" />
                               )}
-                              <span>{isActive ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}</span>
+                              <span>
+                                {isActive
+                                  ? t("studentStatus.deactivateBtn")
+                                  : t("studentStatus.activateBtn")}
+                              </span>
                             </button>
                           </div>
                         </td>
@@ -358,37 +381,45 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                     key={stId}
                     className={`rounded-xl border p-3.5 space-y-3 ${
                       isActive
-                        ? "border-[#90CAF9]/55 bg-[#F8FBFF]/60"
-                        : "border-red-200 bg-red-50/40"
+                        ? "border-[#90CAF9]/55 dark:border-[#1E3A6D] bg-[#F8FBFF]/60 dark:bg-[#13264A]"
+                        : "border-red-200 dark:border-red-800/60 bg-red-50/40 dark:bg-red-950/25"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#072B66] truncate">{st.name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{st.email}</p>
+                        <p className="font-bold text-sm text-[#072B66] dark:text-white truncate">
+                          {st.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                          {st.email}
+                        </p>
                       </div>
                       <span
                         className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           isActive
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-red-100 text-red-800"
+                            ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
+                            : "bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300"
                         }`}
                       >
-                        <span>{isActive ? "সক্রিয়" : "নিষ্ক্রিয়"}</span>
+                        <span>{isActive ? t("common.active") : t("common.inactive")}</span>
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-white rounded-lg p-2.5 border border-[#90CAF9]/30">
+                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-white dark:bg-[#0B1730] rounded-lg p-2.5 border border-[#90CAF9]/30 dark:border-[#1E3A6D]">
                       <div>
-                        <span className="text-slate-400 block text-[10px]">আইডি</span>
-                        <span className="font-mono font-bold text-[#0D47A1]">
+                        <span className="text-slate-400 block text-[10px]">
+                          {t("studentStatus.idShort")}
+                        </span>
+                        <span className="font-mono font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                           {st.studentId || "—"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block text-[10px]">ফোন</span>
-                        <span className="font-semibold text-slate-700">
-                          {st.phone || "তথ্য দেওয়া হয়নি"}
+                        <span className="text-slate-400 block text-[10px]">
+                          {t("studentStatus.phoneShort")}
+                        </span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-200" dir="ltr">
+                          {st.phone || t("common.notProvided")}
                         </span>
                       </div>
                     </div>
@@ -397,10 +428,10 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                       <button
                         type="button"
                         onClick={() => setSelectedStudent(st)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E3F2FD] text-[#0D47A1] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#0B1730] text-[#0D47A1] dark:text-[#90CAF9] text-xs font-bold cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        <span>বিস্তারিত</span>
+                        <span>{t("common.viewDetails")}</span>
                       </button>
 
                       <button
@@ -422,7 +453,11 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                         ) : (
                           <UserCheck className="w-3.5 h-3.5" />
                         )}
-                        <span>{isActive ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}</span>
+                        <span>
+                          {isActive
+                            ? t("studentStatus.deactivateBtn")
+                            : t("studentStatus.activateBtn")}
+                        </span>
                       </button>
                     </div>
                   </div>

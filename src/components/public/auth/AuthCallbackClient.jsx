@@ -6,12 +6,14 @@ import { toast } from "react-toastify";
 import { Loader2, ShieldCheck, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { initStore, setCurrentUser } from "@/lib/store";
+import { useLanguage } from "@/context/LanguageContext";
 
 function AuthCallbackInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
   const preferredRole = searchParams.get("role") || "student";
+  const { t } = useLanguage();
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
@@ -30,16 +32,16 @@ function AuthCallbackInner() {
         if (cancelled) return;
 
         if (!res.ok || !data.success || !data.user) {
-          const msg =
-            data.message ||
-            "Google লগইন সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।";
+          const msg = data.message || t("auth.errCallbackFailed");
           setErrorMsg(msg);
           toast.error(msg);
           return;
         }
 
         setCurrentUser(data.user);
-        toast.success(data.message || `স্বাগতম, ${data.user.name}! লগইন সফল হয়েছে।`);
+        toast.success(
+          t("auth.welcomeLoginSuccess", { name: data.user?.name || "" })
+        );
 
         if (callbackUrl && callbackUrl.startsWith("/")) {
           router.replace(callbackUrl);
@@ -59,7 +61,7 @@ function AuthCallbackInner() {
       } catch (err) {
         if (cancelled) return;
         console.error("OAuth callback sync error:", err);
-        setErrorMsg("সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।");
+        setErrorMsg(t("toasts.networkError"));
       }
     }
 
@@ -67,20 +69,20 @@ function AuthCallbackInner() {
     return () => {
       cancelled = true;
     };
-  }, [callbackUrl, preferredRole, router]);
+  }, [callbackUrl, preferredRole, router, t]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#E3F2FD] via-[#F8FBFF] to-white flex items-center justify-center p-4 font-bornomala">
-      <div className="w-full max-w-md bg-white rounded-3xl border border-[#90CAF9]/80 shadow-xl p-8 text-center space-y-4">
+    <div className="min-h-screen bg-gradient-to-b from-[#E3F2FD] via-[#F8FBFF] to-white dark:from-[#081226] dark:via-[#0B1730] dark:to-[#081226] flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white dark:bg-[#0F1F3D] rounded-3xl border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-xl p-8 text-center space-y-4">
         {errorMsg ? (
           <>
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 flex items-center justify-center text-rose-600 dark:text-rose-400">
               <AlertCircle className="w-7 h-7" />
             </div>
-            <h1 className="text-lg font-extrabold text-[#072B66]">
-              লগইন যাচাইকরণ সম্পন্ন হয়নি
+            <h1 className="text-lg font-extrabold text-[#072B66] dark:text-white">
+              {t("auth.callbackFailedTitle")}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               {errorMsg}
             </p>
             <div className="pt-2">
@@ -88,24 +90,24 @@ function AuthCallbackInner() {
                 href="/login"
                 className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#0D47A1] hover:bg-[#072B66] text-white text-xs sm:text-sm font-bold transition"
               >
-                লগইন পেজে ফিরে যান
+                {t("auth.callbackReturnLogin")}
               </Link>
             </div>
           </>
         ) : (
           <>
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E3F2FD] border border-[#90CAF9] flex items-center justify-center text-[#0D47A1]">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E3F2FD] dark:bg-[#13264A] border border-[#90CAF9] dark:border-[#244785] flex items-center justify-center text-[#0D47A1] dark:text-[#90CAF9]">
               <Loader2 className="w-7 h-7 animate-spin text-[#2196F3]" />
             </div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D47A1] bg-[#E3F2FD] px-3 py-1 rounded-full">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#13264A] px-3 py-1 rounded-full">
               <ShieldCheck className="w-3.5 h-3.5 text-[#2196F3]" />
-              <span>নিরাপদ সেশন যাচাইকরণ</span>
+              <span>{t("auth.callbackSecureBadge")}</span>
             </div>
-            <h1 className="text-lg font-extrabold text-[#072B66]">
-              আপনার অ্যাকাউন্ট প্রস্তুত করা হচ্ছে...
+            <h1 className="text-lg font-extrabold text-[#072B66] dark:text-white">
+              {t("auth.callbackPreparingTitle")}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              অনুগ্রহ করে কয়েক মুহূর্ত অপেক্ষা করুন, আপনাকে ড্যাশবোর্ডে নিয়ে যাওয়া হচ্ছে।
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              {t("auth.callbackPreparingDesc")}
             </p>
           </>
         )}
@@ -118,7 +120,7 @@ export default function AuthCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#E3F2FD] flex items-center justify-center">
+        <div className="min-h-screen bg-[#E3F2FD] dark:bg-[#081226] flex items-center justify-center">
           <Loader2 className="w-8 h-8 animate-spin text-[#2196F3]" />
         </div>
       }

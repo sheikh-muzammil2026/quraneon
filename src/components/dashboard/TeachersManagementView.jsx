@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useState } from "react";
 import Link from "next/link";
@@ -16,50 +17,27 @@ import {
   Check,
   X,
   RefreshCw,
-  AlertCircle,
-  User,
   Globe2,
   MessageSquare,
-  Award,
-  BookOpen,
   FileText,
-  Download,
   ExternalLink,
-  ChevronRight,
   UserCheck,
   UserX,
-  Phone,
-  Mail,
-  Calendar,
-  Sparkles,
   ShieldAlert,
   Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import TeacherCvModal from "@/components/dashboard/TeacherCvModal";
+import LeavePolicyManagerClient from "@/components/dashboard/LeavePolicyManagerClient";
+import { normalizeLeavePolicy } from "@/lib/leave-policy-defaults";
+import { useLanguage } from "@/context/LanguageContext";
 
-const TEACHER_SECTION_META = {
-  directory: {
-    tab: "teachers",
-    title: "সকল শিক্ষক ডিরেক্টরি",
-    subtitle: "প্রতিষ্ঠানের নিবন্ধিত সকল শিক্ষকের তালিকা, প্রোফাইল ও অ্যাকাউন্ট স্ট্যাটাস ব্যবস্থাপনা",
-  },
-  applications: {
-    tab: "applications",
-    title: "চাকরির আবেদন ও সিভি পর্যালোচনা",
-    subtitle: "আবেদনকারী শিক্ষকদের পূর্ণাঙ্গ সিভি/রেজুমে যাচাই, অনুমোদন ও বাতিলকরণ",
-  },
-  attendance: {
-    tab: "attendance",
-    title: "শিক্ষকদের দৈনিক হাজিরা পর্যবেক্ষণ",
-    subtitle: "শিক্ষকদের দৈনিক চেক-ইন, পরিচালিত ক্লাস ও পাঠদান সময়ের হিসাব",
-  },
-  leaves: {
-    tab: "leaves",
-    title: "শিক্ষক ছুটির আবেদন ও নীতিমালা",
-    subtitle: "৭ দিনের পূর্ব বিজ্ঞপ্তি নীতিমালা অনুযায়ী সাধারণ ও জরুরি ছুটির আবেদন পর্যালোচনা",
-  },
+const TEACHER_SECTION_MAP = {
+  directory: { tab: "teachers", titleKey: "teachersMgmt.dirTitle", subKey: "teachersMgmt.dirSubtitle" },
+  applications: { tab: "applications", titleKey: "teachersMgmt.appTitle", subKey: "teachersMgmt.appSubtitle" },
+  attendance: { tab: "attendance", titleKey: "teachersMgmt.attTitle", subKey: "teachersMgmt.attSubtitle" },
+  leaves: { tab: "leaves", titleKey: "teachersMgmt.leaveTitle", subKey: "teachersMgmt.leaveSubtitle" },
 };
 
 export default function TeachersManagementView({
@@ -70,9 +48,16 @@ export default function TeachersManagementView({
   initialAttendanceStats = {},
   initialLeaves = [],
   initialLeaveStats = {},
+  initialLeavePolicy = null,
+  sessionUser = null,
 }) {
-  const sectionMeta = TEACHER_SECTION_META[section] || TEACHER_SECTION_META.directory;
+  const { t, formatNumber, formatDate } = useLanguage();
+  const sectionMeta = TEACHER_SECTION_MAP[section] || TEACHER_SECTION_MAP.directory;
   const activeTab = sectionMeta.tab;
+  const isSuperAdmin = String(sessionUser?.role || "").toLowerCase() === "super_admin";
+  const [leavePolicy, setLeavePolicy] = useState(() => normalizeLeavePolicy(initialLeavePolicy));
+  const [leaveSubTab, setLeaveSubTab] = useState("requests"); // "requests" | "policy"
+  const advanceNoticeDays = Number(leavePolicy?.limits?.advanceNoticeDays ?? 7);
 
   // Tab 1: Teachers Directory
   const [teachers, setTeachers] = useState(initialTeachers);
@@ -104,14 +89,13 @@ export default function TeachersManagementView({
 
   // Tab 4: Leaves State
   const [leaves, setLeaves] = useState(initialLeaves);
-  const [leaveStats, setLeaveStats] = useState(initialLeaveStats);
+  const [, setLeaveStats] = useState(initialLeaveStats);
   const [leaveStatusFilter, setLeaveStatusFilter] = useState("all");
   const [loadingLeaves, setLoadingLeaves] = useState(false);
   const [reviewingLeave, setReviewingLeave] = useState(null);
   const [leaveRemarks, setLeaveRemarks] = useState("");
   const [processingLeaveId, setProcessingLeaveId] = useState(null);
 
-  // 1. Fetch Teachers
   const fetchTeachers = async () => {
     setLoadingTeachers(true);
     try {
@@ -124,13 +108,12 @@ export default function TeachersManagementView({
       }
     } catch (err) {
       console.error("Failed to fetch teachers:", err);
-      toast.error("শিক্ষক তালিকা লোড করতে সমস্যা হয়েছে।");
+      toast.error(t("teachersMgmt.errLoadTeachers"));
     } finally {
       setLoadingTeachers(false);
     }
   };
 
-  // 2. Fetch Applications
   const fetchApplications = async () => {
     setLoadingApplications(true);
     try {
@@ -143,13 +126,12 @@ export default function TeachersManagementView({
       }
     } catch (err) {
       console.error("Failed to fetch applications:", err);
-      toast.error("চাকরির আবেদন তালিকা লোড করা যায়নি।");
+      toast.error(t("teachersMgmt.errLoadApps"));
     } finally {
       setLoadingApplications(false);
     }
   };
 
-  // 3. Fetch Attendance
   const fetchAttendance = async (date) => {
     setLoadingAttendance(true);
     try {
@@ -169,11 +151,11 @@ export default function TeachersManagementView({
     }
   };
 
-  // 4. Fetch Leaves
   const fetchLeaves = async (status = "all") => {
     setLoadingLeaves(true);
     try {
-      const url = status && status !== "all" ? `/api/teacher-leaves?status=${status}` : "/api/teacher-leaves";
+      const url =
+        status && status !== "all" ? `/api/teacher-leaves?status=${status}` : "/api/teacher-leaves";
       const res = await fetch(buildApiUrl(url), {
         headers: buildClientAuthHeaders(),
       });
@@ -189,7 +171,6 @@ export default function TeachersManagementView({
     }
   };
 
-  // Toggle Teacher Account Status
   const handleToggleTeacherStatus = async (teacherId, currentStatus) => {
     const nextStatus = currentStatus === "active" ? "inactive" : "active";
     setTogglingStatusId(teacherId);
@@ -201,22 +182,30 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(`শিক্ষকের অ্যাকাউন্ট সফলভাবে ${nextStatus === "active" ? "সক্রিয়" : "নিষ্ক্রিয়"} করা হয়েছে।`);
+        toast.success(
+          t("teachersMgmt.teacherStatusToast", {
+            status:
+              nextStatus === "active"
+                ? t("studentsMgmt.statusActive")
+                : t("studentsMgmt.statusInactive"),
+          })
+        );
         setTeachers((prev) =>
-          prev.map((t) => (t._id === teacherId || t.id === teacherId ? { ...t, status: nextStatus } : t))
+          prev.map((item) =>
+            item._id === teacherId || item.id === teacherId ? { ...item, status: nextStatus } : item
+          )
         );
       } else {
-        toast.error(data.message || "স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("studentsMgmt.errStatusToggle"));
       }
     } catch (err) {
       console.error("Toggle teacher status error:", err);
-      toast.error("সার্ভার সংযোগে ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setTogglingStatusId(null);
     }
   };
 
-  // Permanently Delete Teacher (with Confirmation Modal)
   const handleConfirmDeleteTeacher = async () => {
     if (!deletingTeacher) return;
     const tId = deletingTeacher._id || deletingTeacher.id;
@@ -231,10 +220,8 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "শিক্ষকের অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।");
-        setTeachers((prev) =>
-          prev.filter((t) => String(t._id || t.id) !== String(tId))
-        );
+        toast.success(data.message || t("teachersMgmt.teacherDeletedToast"));
+        setTeachers((prev) => prev.filter((item) => String(item._id || item.id) !== String(tId)));
         setApplications((prev) =>
           prev.filter((a) => {
             const appEmail = String(a.email || "").trim().toLowerCase();
@@ -244,23 +231,25 @@ export default function TeachersManagementView({
             return true;
           })
         );
-        if (selectedTeacherUser && String(selectedTeacherUser._id || selectedTeacherUser.id) === String(tId)) {
+        if (
+          selectedTeacherUser &&
+          String(selectedTeacherUser._id || selectedTeacherUser.id) === String(tId)
+        ) {
           setSelectedTeacherUser(null);
           setSelectedApp(null);
         }
         setDeletingTeacher(null);
       } else {
-        toast.error(data.message || "শিক্ষক মুছে ফেলা সম্ভব হয়নি।");
+        toast.error(data.message || t("teachersMgmt.errDeleteTeacher"));
       }
     } catch (err) {
       console.error("Delete teacher error:", err);
-      toast.error("সার্ভার সংযোগে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setDeletingTeacherLoading(false);
     }
   };
 
-  // Application Actions
   const handleApproveApp = async (appId) => {
     setProcessingAppId(appId);
     try {
@@ -271,7 +260,7 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "শিক্ষক আবেদনটি অনুমোদিত হয়েছে!");
+        toast.success(data.message || t("teachersMgmt.appApprovedToast"));
         setApplications((prev) =>
           prev.map((a) =>
             a._id === appId || a.id === appId
@@ -294,11 +283,11 @@ export default function TeachersManagementView({
         }
         fetchTeachers();
       } else {
-        toast.error(data.message || "অনুমোদন ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("teachersMgmt.errApproveApp"));
       }
     } catch (err) {
       console.error("Approve app error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setProcessingAppId(null);
     }
@@ -323,7 +312,7 @@ export default function TeachersManagementView({
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         const finalReason = data.rejectionReason || trimmedReason;
-        toast.info(data.message || "আবেদনটি বাতিল করা হয়েছে।");
+        toast.info(data.message || t("teachersMgmt.appRejectedToast"));
         setApplications((prev) =>
           prev.map((a) =>
             a._id === appId || a.id === appId
@@ -347,11 +336,11 @@ export default function TeachersManagementView({
         setRejectingApp(null);
         setRejectReason("");
       } else {
-        toast.error(data.message || "বাতিল করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("studentsMgmt.errReject"));
       }
     } catch (err) {
       console.error("Reject app error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setProcessingAppId(null);
     }
@@ -360,9 +349,7 @@ export default function TeachersManagementView({
   const handleOpenTeacherCv = (teacher) => {
     const emailLower = String(teacher?.email || "").trim().toLowerCase();
     const matchedApp = emailLower
-      ? applications.find(
-          (a) => String(a.email || "").trim().toLowerCase() === emailLower
-        ) || null
+      ? applications.find((a) => String(a.email || "").trim().toLowerCase() === emailLower) || null
       : null;
     setSelectedTeacherUser(teacher);
     setSelectedApp(matchedApp);
@@ -374,7 +361,7 @@ export default function TeachersManagementView({
   };
 
   const handleDeleteApp = async (appId) => {
-    if (!confirm("আপনি কি নিশ্চিতভাবে এই চাকরির আবেদনটি মুছে ফেলতে চান?")) return;
+    if (!confirm(t("teachersMgmt.confirmDeleteApp"))) return;
     setProcessingAppId(appId);
     try {
       const res = await fetch(buildApiUrl(`/api/teacher-applications/${appId}`), {
@@ -383,23 +370,22 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success("আবেদন সফলভাবে মুছে ফেলা হয়েছে।");
+        toast.success(t("teachersMgmt.appDeletedToast"));
         setApplications((prev) => prev.filter((a) => a._id !== appId && a.id !== appId));
         if (selectedApp && (selectedApp._id === appId || selectedApp.id === appId)) {
           setSelectedApp(null);
         }
       } else {
-        toast.error(data.message || "মুছতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("studentsMgmt.errDeleteAdm"));
       }
     } catch (err) {
       console.error("Delete app error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setProcessingAppId(null);
     }
   };
 
-  // Leave Actions
   const handleUpdateLeaveStatus = async (leaveId, status, remarks = "") => {
     setProcessingLeaveId(leaveId);
     try {
@@ -410,32 +396,40 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(`ছুটির আবেদনটি ${status === "approved" ? "অনুমোদিত" : "বাতিল"} করা হয়েছে।`);
+        toast.success(
+          t("teachersMgmt.leaveStatusToast", {
+            status:
+              status === "approved"
+                ? t("studentsMgmt.filterApproved")
+                : t("studentsMgmt.filterRejected"),
+          })
+        );
         setLeaves((prev) =>
-          prev.map((l) => (l._id === leaveId || l.id === leaveId ? { ...l, status, adminRemarks: remarks } : l))
+          prev.map((l) =>
+            l._id === leaveId || l.id === leaveId ? { ...l, status, adminRemarks: remarks } : l
+          )
         );
         setReviewingLeave(null);
         setLeaveRemarks("");
       } else {
-        toast.error(data.message || "আপডেট ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("admin.errUpdate"));
       }
     } catch (err) {
       console.error("Leave update error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setProcessingLeaveId(null);
     }
   };
 
-  // Filters
-  const filteredTeachers = teachers.filter((t) => {
+  const filteredTeachers = teachers.filter((item) => {
     const matchesSearch =
-      (t.name || "").toLowerCase().includes(teacherSearch.toLowerCase()) ||
-      (t.email || "").toLowerCase().includes(teacherSearch.toLowerCase()) ||
-      (t.phone || "").toLowerCase().includes(teacherSearch.toLowerCase()) ||
-      (t.designation || "").toLowerCase().includes(teacherSearch.toLowerCase());
+      (item.name || "").toLowerCase().includes(teacherSearch.toLowerCase()) ||
+      (item.email || "").toLowerCase().includes(teacherSearch.toLowerCase()) ||
+      (item.phone || "").toLowerCase().includes(teacherSearch.toLowerCase()) ||
+      (item.designation || "").toLowerCase().includes(teacherSearch.toLowerCase());
     const matchesStatus =
-      teacherStatusFilter === "all" || (t.status || "active") === teacherStatusFilter;
+      teacherStatusFilter === "all" || (item.status || "active") === teacherStatusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -454,27 +448,33 @@ export default function TeachersManagementView({
   const pendingLeavesCount = leaves.filter((l) => l.status === "pending").length;
 
   return (
-    <div className="space-y-6 font-bornomala pb-10">
+    <div className="space-y-6 pb-10">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-[#90CAF9]/60 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-2xs">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400 mb-1">
-            <Link href="/dashboard/admin/overview" className="text-[#2196F3] hover:underline">
-              অ্যাডমিন ড্যাশবোর্ড
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400 dark:text-slate-500 mb-1">
+            <Link
+              href="/dashboard/admin/overview"
+              className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
+            >
+              {t("sidebar.adminDashboard")}
             </Link>
             <span>/</span>
-            <Link href="/dashboard/admin/teachers-management/directory" className="text-[#2196F3] hover:underline">
-              শিক্ষক ব্যবস্থাপনা
+            <Link
+              href="/dashboard/admin/teachers-management/directory"
+              className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
+            >
+              {t("sidebar.teachersMgmt")}
             </Link>
             <span>/</span>
-            <span className="text-[#0D47A1]">{sectionMeta.title}</span>
+            <span className="text-[#0D47A1] dark:text-[#90CAF9]">{t(sectionMeta.titleKey)}</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] flex items-center gap-2">
-            <Briefcase className="w-6 h-6 text-[#2196F3] shrink-0" />
-            <span>{sectionMeta.title}</span>
+          <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] dark:text-white flex items-center gap-2">
+            <Briefcase className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6] shrink-0" />
+            <span>{t(sectionMeta.titleKey)}</span>
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            {sectionMeta.subtitle}
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+            {t(sectionMeta.subKey)}
           </p>
         </div>
 
@@ -485,156 +485,185 @@ export default function TeachersManagementView({
               fetchApplications();
               fetchAttendance();
               fetchLeaves();
-              toast.info("ডাটা রিফ্রেশ করা হয়েছে।");
+              toast.info(t("studentsMgmt.dataRefreshedToast"));
             }}
             className="btn-outline py-2 px-3 text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            title="রিফ্রেশ করুন"
+            title={t("common.refresh")}
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#2196F3]" />
-            <span>রিফ্রেশ</span>
+            <RefreshCw className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("common.refresh")}</span>
           </button>
         </div>
       </div>
 
       {/* Metric Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-[#90CAF9]/60 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5 text-[#2196F3]" />
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5 text-[#2196F3] dark:text-[#64B5F6]" />
           </div>
           <div>
-            <p className="text-[11px] text-slate-500 font-bold">মোট শিক্ষক</p>
-            <h3 className="text-lg font-black text-[#0D47A1]">{teachers.length} জন</h3>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-amber-200 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <Briefcase className="w-5 h-5 text-amber-600" />
-          </div>
-          <div>
-            <p className="text-[11px] text-slate-500 font-bold">অপেক্ষমাণ চাকরির আবেদন</p>
-            <h3 className="text-lg font-black text-amber-700">{pendingAppsCount}টি</h3>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <CalendarCheck2 className="w-5 h-5 text-emerald-600" />
-          </div>
-          <div>
-            <p className="text-[11px] text-slate-500 font-bold">আজ উপস্থিত শিক্ষক</p>
-            <h3 className="text-lg font-black text-emerald-700">
-              {attendanceStats.totalDaysPresent || attendanceRecords.length} জন
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("teachersMgmt.kpiTotalTeachers")}
+            </p>
+            <h3 className="text-lg font-black text-[#0D47A1] dark:text-white">
+              {formatNumber(teachers.length)}
             </h3>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-rose-200 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <CalendarX2 className="w-5 h-5 text-rose-600" />
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <Briefcase className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] text-slate-500 font-bold">অপেক্ষমাণ ছুটির আবেদন</p>
-            <h3 className="text-lg font-black text-rose-700">{pendingLeavesCount}টি</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("teachersMgmt.kpiPendingApps")}
+            </p>
+            <h3 className="text-lg font-black text-amber-700 dark:text-amber-400">
+              {formatNumber(pendingAppsCount)}
+            </h3>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <CalendarCheck2 className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("teachersMgmt.kpiPresentToday")}
+            </p>
+            <h3 className="text-lg font-black text-emerald-700 dark:text-emerald-400">
+              {formatNumber(attendanceStats.totalDaysPresent || attendanceRecords.length)}
+            </h3>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-rose-200 dark:border-rose-800/60 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <CalendarX2 className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("teachersMgmt.kpiPendingLeaves")}
+            </p>
+            <h3 className="text-lg font-black text-rose-700 dark:text-rose-400">
+              {formatNumber(pendingLeavesCount)}
+            </h3>
           </div>
         </div>
       </div>
 
-      {/* ================= TAB 1: সকল শিক্ষক ডিরেক্টরি ================= */}
+      {/* ================= TAB 1: Teachers Directory ================= */}
       {activeTab === "teachers" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <input
                 type="text"
                 value={teacherSearch}
                 onChange={(e) => setTeacherSearch(e.target.value)}
-                placeholder="শিক্ষকের নাম, ইমেইল, পদবি বা ফোন দিয়ে খুঁজুন..."
-                className="w-full pl-9 pr-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs focus:outline-hidden focus:border-[#2196F3]"
+                placeholder={t("teachersMgmt.searchDirPlaceholder")}
+                className="w-full ps-9 pe-3 py-2 border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#0B1730] text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:border-[#2196F3]"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-bold shrink-0">ফিল্টার:</span>
-              {["all", "active", "inactive"].map((st) => (
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-bold shrink-0">
+                {t("teachersMgmt.filterLabel")}
+              </span>
+              {[
+                { id: "all", label: t("studentsMgmt.filterAll") },
+                { id: "active", label: t("studentsMgmt.statusActive") },
+                { id: "inactive", label: t("studentsMgmt.statusInactive") },
+              ].map((st) => (
                 <button
-                  key={st}
-                  onClick={() => setTeacherStatusFilter(st)}
+                  key={st.id}
+                  onClick={() => setTeacherStatusFilter(st.id)}
                   className={`px-3 py-1 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    teacherStatusFilter === st
-                      ? "bg-[#0D47A1] text-white"
-                      : "bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#90CAF9]/40"
+                    teacherStatusFilter === st.id
+                      ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                      : "bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40 dark:hover:bg-[#162C54]"
                   }`}
                 >
-                  {st === "all" ? "সকল" : st === "active" ? "সক্রিয়" : "নিষ্ক্রিয়"}
+                  {st.label}
                 </button>
               ))}
             </div>
           </div>
 
           {loadingTeachers ? (
-            <div className="py-12 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>শিক্ষক তালিকা লোড হচ্ছে...</span>
+              <span>{t("teachersMgmt.loadingTeachers")}</span>
             </div>
           ) : filteredTeachers.length > 0 ? (
-            <div className="overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+            <div className="overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                   <tr>
-                    <th className="p-3">শিক্ষক</th>
-                    <th className="p-3">পদবি ও বিভাগ</th>
-                    <th className="p-3">যোগাযোগ</th>
-                    <th className="p-3">শিক্ষাগত যোগ্যতা</th>
-                    <th className="p-3">স্ট্যাটাস</th>
-                    <th className="p-3 text-right">অ্যাকশন</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colTeacher")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colDesignationDept")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colContact")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colQualification")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colStatus")}</th>
+                    <th className="p-3 text-end">{t("teachersMgmt.colAction")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#90CAF9]/20">
-                  {filteredTeachers.map((t) => {
-                    const tId = t._id || t.id;
-                    const isActive = (t.status || "active") === "active";
+                <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
+                  {filteredTeachers.map((teacher) => {
+                    const tId = teacher._id || teacher.id;
+                    const isActive = (teacher.status || "active") === "active";
                     return (
-                      <tr key={tId} className="hover:bg-[#F8FAFD] transition">
+                      <tr
+                        key={tId}
+                        className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A] transition"
+                      >
                         <td className="p-3">
                           <div className="flex items-center gap-2.5">
-                            {t.image ? (
+                            {teacher.image ? (
                               <img
-                                src={t.image}
-                                alt={t.name}
+                                src={teacher.image}
+                                alt={teacher.name}
                                 className="w-8 h-8 rounded-full object-cover border border-[#90CAF9]"
                               />
                             ) : (
-                              <div className="w-8 h-8 rounded-full bg-[#E3F2FD] text-[#0D47A1] font-bold flex items-center justify-center border border-[#90CAF9]">
-                                {t.name ? t.name.charAt(0).toUpperCase() : "T"}
+                              <div className="w-8 h-8 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785]">
+                                {teacher.name ? teacher.name.charAt(0).toUpperCase() : "T"}
                               </div>
                             )}
                             <div>
-                              <p className="font-bold text-[#0D47A1]">{t.name}</p>
-                              <p className="text-[10px] text-slate-400">{t.email}</p>
+                              <p className="font-bold text-[#0D47A1] dark:text-white">
+                                {teacher.name}
+                              </p>
+                              <p className="text-[10px] text-slate-400" dir="ltr">
+                                {teacher.email}
+                              </p>
                             </div>
                           </div>
                         </td>
                         <td className="p-3">
-                          <span className="font-semibold text-[#0D47A1] block">
-                            {t.designation || "প্রশিক্ষক ও শিক্ষক"}
+                          <span className="font-semibold text-[#0D47A1] dark:text-slate-100 block">
+                            {teacher.designation || t("teachersMgmt.defaultDesignation")}
                           </span>
-                          <span className="text-[10px] text-[#2196F3] font-medium">
-                            {t.department || "কুরআন শিক্ষা বিভাগ"}
+                          <span className="text-[10px] text-[#2196F3] dark:text-[#64B5F6] font-medium">
+                            {teacher.department || t("teachersMgmt.defaultDepartment")}
                           </span>
                         </td>
-                        <td className="p-3 text-slate-600">{t.phone || "তথ্য নেই"}</td>
-                        <td className="p-3 text-slate-600 max-w-xs truncate">
-                          {t.qualification || "সনদপ্রাপ্ত ক্বারী ও শিক্ষক"}
+                        <td className="p-3 text-slate-600 dark:text-slate-300" dir="ltr">
+                          {teacher.phone || t("studentsMgmt.noInfo")}
+                        </td>
+                        <td className="p-3 text-slate-600 dark:text-slate-300 max-w-xs truncate">
+                          {teacher.qualification || t("teachersMgmt.defaultQualification")}
                         </td>
                         <td className="p-3">
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               isActive
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-red-100 text-red-800"
+                                ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"
+                                : "bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300"
                             }`}
                           >
                             <span
@@ -642,47 +671,61 @@ export default function TeachersManagementView({
                                 isActive ? "bg-emerald-500" : "bg-red-500"
                               }`}
                             />
-                            <span>{isActive ? "সক্রিয়" : "নিষ্ক্রিয়"}</span>
+                            <span>
+                              {isActive
+                                ? t("studentsMgmt.statusActive")
+                                : t("studentsMgmt.statusInactive")}
+                            </span>
                           </span>
                         </td>
-                        <td className="p-3 text-right">
+                        <td className="p-3 text-end">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => handleOpenTeacherCv(t)}
-                              className="p-1.5 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition cursor-pointer"
-                              title="পূর্ণাঙ্গ প্রোফাইল ও সিভি দেখুন"
+                              onClick={() => handleOpenTeacherCv(teacher)}
+                              className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                              title={t("teachersMgmt.viewCvTitle")}
                             >
                               <Eye className="w-4 h-4" />
                             </button>
 
                             <button
                               type="button"
-                              onClick={() => handleToggleTeacherStatus(tId, t.status || "active")}
+                              onClick={() =>
+                                handleToggleTeacherStatus(tId, teacher.status || "active")
+                              }
                               disabled={togglingStatusId === tId}
                               className={`p-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
                                 isActive
-                                  ? "text-amber-600 hover:bg-amber-50"
-                                  : "text-emerald-600 hover:bg-emerald-50"
+                                  ? "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                                  : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                               }`}
-                              title={isActive ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}
+                              title={
+                                isActive
+                                  ? t("studentsMgmt.deactivateTitle")
+                                  : t("studentsMgmt.activateTitle")
+                              }
                             >
-                              {isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                              {isActive ? (
+                                <UserX className="w-3.5 h-3.5" />
+                              ) : (
+                                <UserCheck className="w-3.5 h-3.5" />
+                              )}
                             </button>
 
                             <Link
                               href="/dashboard/messages"
-                              className="p-1.5 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition"
-                              title="সরাসরি বার্তা পাঠান"
+                              className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition"
+                              title={t("studentsMgmt.directMsgTitle")}
                             >
-                              <MessageSquare className="w-3.5 h-3.5 text-[#2196F3]" />
+                              <MessageSquare className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
                             </Link>
 
                             <button
                               type="button"
-                              onClick={() => setDeletingTeacher(t)}
-                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                              title="শিক্ষককে স্থায়ীভাবে মুছে ফেলুন"
+                              onClick={() => setDeletingTeacher(teacher)}
+                              className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                              title={t("teachersMgmt.deleteTeacherTitle")}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -695,43 +738,45 @@ export default function TeachersManagementView({
               </table>
             </div>
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              কোনো শিক্ষক পাওয়া যায়নি।
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t("teachersMgmt.noTeachersFound")}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= TAB 2: চাকরির আবেদন ও সিভি পর্যালোচনা ================= */}
+      {/* ================= TAB 2: Job Applications & CVs ================= */}
       {activeTab === "applications" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <input
                 type="text"
                 value={appSearch}
                 onChange={(e) => setAppSearch(e.target.value)}
-                placeholder="নাম, ইমেইল, পদবি, বিভাগ বা দেশ দিয়ে আবেদন খুঁজুন..."
-                className="w-full pl-9 pr-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs focus:outline-hidden focus:border-[#2196F3]"
+                placeholder={t("teachersMgmt.searchAppPlaceholder")}
+                className="w-full ps-9 pe-3 py-2 border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#0B1730] text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:border-[#2196F3]"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-              <span className="text-xs text-slate-500 font-bold shrink-0">ফিল্টার:</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-bold shrink-0">
+                {t("teachersMgmt.filterLabel")}
+              </span>
               {[
-                { id: "all", label: "সকল" },
-                { id: "pending", label: "অপেক্ষমাণ" },
-                { id: "approved", label: "অনুমোদিত" },
-                { id: "rejected", label: "বাতিলকৃত" },
+                { id: "all", label: t("studentsMgmt.filterAll") },
+                { id: "pending", label: t("studentsMgmt.filterPending") },
+                { id: "approved", label: t("studentsMgmt.filterApproved") },
+                { id: "rejected", label: t("studentsMgmt.filterRejected") },
               ].map((st) => (
                 <button
                   key={st.id}
                   onClick={() => setAppStatusFilter(st.id)}
                   className={`px-3 py-1 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap ${
                     appStatusFilter === st.id
-                      ? "bg-[#0D47A1] text-white"
-                      : "bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#90CAF9]/40"
+                      ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                      : "bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40 dark:hover:bg-[#162C54]"
                   }`}
                 >
                   {st.label}
@@ -741,25 +786,25 @@ export default function TeachersManagementView({
           </div>
 
           {loadingApplications ? (
-            <div className="py-12 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>আবেদন তালিকা লোড হচ্ছে...</span>
+              <span>{t("teachersMgmt.loadingApps")}</span>
             </div>
           ) : filteredApplications.length > 0 ? (
-            <div className="overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+            <div className="overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                   <tr>
-                    <th className="p-3">আবেদনকারী</th>
-                    <th className="p-3">আবেদিত বিভাগ / পদবি</th>
-                    <th className="p-3">সিভি (CV)</th>
-                    <th className="p-3">দেশ ও ফোন</th>
-                    <th className="p-3">তারিখ</th>
-                    <th className="p-3">স্ট্যাটাস</th>
-                    <th className="p-3 text-right">পদক্ষেপ</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colApplicant")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colAppliedDept")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colCv")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colCountryPhone")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colDate")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colStatus")}</th>
+                    <th className="p-3 text-end">{t("teachersMgmt.colSteps")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#90CAF9]/20">
+                <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
                   {filteredApplications.map((app) => {
                     const appId = app._id || app.id;
                     const isPending = app.status === "pending" || !app.status;
@@ -767,7 +812,10 @@ export default function TeachersManagementView({
                     const isRejected = app.status === "rejected";
 
                     return (
-                      <tr key={appId} className="hover:bg-[#F8FAFD] transition">
+                      <tr
+                        key={appId}
+                        className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A] transition"
+                      >
                         <td className="p-3">
                           <div className="flex items-center gap-2">
                             {app.photoUrl ? (
@@ -777,22 +825,25 @@ export default function TeachersManagementView({
                                 className="w-7 h-7 rounded-full object-cover border border-[#90CAF9]"
                               />
                             ) : (
-                              <div className="w-7 h-7 rounded-full bg-[#E3F2FD] text-[#0D47A1] font-bold text-[10px] flex items-center justify-center">
+                              <div className="w-7 h-7 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold text-[10px] flex items-center justify-center">
                                 {app.name ? app.name.charAt(0).toUpperCase() : "U"}
                               </div>
                             )}
                             <div>
-                              <p className="font-bold text-[#0D47A1]">{app.name}</p>
-                              <p className="text-[10px] text-slate-400">{app.email}</p>
+                              <p className="font-bold text-[#0D47A1] dark:text-white">{app.name}</p>
+                              <p className="text-[10px] text-slate-400" dir="ltr">
+                                {app.email}
+                              </p>
                             </div>
                           </div>
                         </td>
                         <td className="p-3">
-                          <span className="font-semibold text-slate-700 block">
-                            {app.department || app.designation || "কুরআন শিক্ষা"}
+                          <span className="font-semibold text-slate-700 dark:text-slate-200 block">
+                            {app.department || app.designation || t("teachersMgmt.defaultDepartment")}
                           </span>
                           <span className="text-[10px] text-slate-400">
-                            অভিজ্ঞতা: {app.experience || "১-৩ বছর"}
+                            {t("teachersMgmt.expPrefix")}{" "}
+                            {app.experience || t("teachersMgmt.defaultExp")}
                           </span>
                         </td>
                         <td className="p-3">
@@ -801,59 +852,63 @@ export default function TeachersManagementView({
                               href={app.cvUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] hover:underline bg-[#E3F2FD] px-2 py-0.5 rounded-md border border-[#90CAF9]/50"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline bg-[#E3F2FD] dark:bg-[#162C54] px-2 py-0.5 rounded-md border border-[#90CAF9]/50 dark:border-[#244785]"
                             >
                               <FileText className="w-3.5 h-3.5" />
-                              <span>সিভি দেখুন</span>
+                              <span>{t("teachersMgmt.viewCvBtn")}</span>
                               <ExternalLink className="w-2.5 h-2.5" />
                             </a>
                           ) : (
-                            <span className="text-[10px] text-slate-400">সংযুক্ত নেই</span>
+                            <span className="text-[10px] text-slate-400">
+                              {t("teachersMgmt.noCvAttached")}
+                            </span>
                           )}
                         </td>
                         <td className="p-3">
-                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-700">
-                            <Globe2 className="w-3 h-3 text-[#2196F3]" />
+                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-700 dark:text-slate-300">
+                            <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
                             <span>
-                              {app.countryOfResidence || app.country || "তথ্য দেওয়া হয়নি"}
+                              {app.countryOfResidence ||
+                                app.country ||
+                                t("teachersMgmt.notProvided")}
                             </span>
                           </span>
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-[10px] text-slate-400" dir="ltr">
                             {app.phone
                               ? app.countryCode &&
                                 !String(app.phone).startsWith(app.countryCode) &&
                                 !String(app.phone).startsWith("+")
                                 ? `${app.countryCode} ${app.phone}`
                                 : app.phone
-                              : "তথ্য দেওয়া হয়নি"}
+                              : t("teachersMgmt.notProvided")}
                           </p>
                         </td>
-                        <td className="p-3 text-slate-500 text-[11px]">
+                        <td className="p-3 text-slate-500 dark:text-slate-400 text-[11px]">
                           {app.createdAt
-                            ? new Date(app.createdAt).toLocaleDateString("bn-BD")
-                            : "তথ্য নেই"}
+                            ? formatDate(app.createdAt)
+                            : t("studentsMgmt.noInfo")}
                         </td>
                         <td className="p-3">
                           {isPending && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300">
                               <Clock className="w-3 h-3" />
-                              <span>অপেক্ষমাণ</span>
+                              <span>{t("studentsMgmt.filterPending")}</span>
                             </span>
                           )}
                           {isApproved && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300">
                               <CheckCircle className="w-3 h-3" />
-                              <span>অনুমোদিত</span>
+                              <span>{t("studentsMgmt.filterApproved")}</span>
                             </span>
                           )}
                           {isRejected && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300">
                               <XCircle className="w-3 h-3" />
-                              <span>বাতিলকৃত</span>
+                              <span>{t("studentsMgmt.filterRejected")}</span>
                             </span>
                           )}
                         </td>
-                        <td className="p-3 text-right">
+                        <td className="p-3 text-end">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
@@ -861,8 +916,8 @@ export default function TeachersManagementView({
                                 setSelectedTeacherUser(null);
                                 setSelectedApp(app);
                               }}
-                              className="p-1.5 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition cursor-pointer"
-                              title="পূর্ণাঙ্গ সিভি ও আবেদন দেখুন"
+                              className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                              title={t("teachersMgmt.viewFullCvTitle")}
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -872,16 +927,16 @@ export default function TeachersManagementView({
                                 <button
                                   onClick={() => handleApproveApp(appId)}
                                   disabled={processingAppId === appId}
-                                  className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
-                                  title="অনুমোদন করুন"
+                                  className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition cursor-pointer"
+                                  title={t("admin.approveShort")}
                                 >
                                   <Check className="w-4 h-4" />
                                 </button>
                                 <button
                                   onClick={() => setRejectingApp(app)}
                                   disabled={processingAppId === appId}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                                  title="বাতিল করুন"
+                                  className="p-1.5 text-red-600 dark:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                                  title={t("admin.rejectShort")}
                                 >
                                   <X className="w-4 h-4" />
                                 </button>
@@ -891,8 +946,8 @@ export default function TeachersManagementView({
                             <button
                               onClick={() => handleDeleteApp(appId)}
                               disabled={processingAppId === appId}
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                              title="মুছে ফেলুন"
+                              className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                              title={t("common.delete")}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -905,24 +960,24 @@ export default function TeachersManagementView({
               </table>
             </div>
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              কোনো চাকরির আবেদন পাওয়া যায়নি।
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t("teachersMgmt.noAppsFound")}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= TAB 3: শিক্ষকদের দৈনিক হাজিরা পর্যবেক্ষণ ================= */}
+      {/* ================= TAB 3: Daily Attendance Monitor ================= */}
       {activeTab === "attendance" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-[#0D47A1] flex items-center gap-2">
-                <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
-                <span>শিক্ষক দৈনিক চেক-ইন ও পরিচালিত ক্লাস পর্যবেক্ষণ</span>
+              <h3 className="text-sm font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
+                <CalendarCheck2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>{t("teachersMgmt.attCardHeading")}</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                শিক্ষকদের আগমন সময় ও মোট ক্লাসের সারসংক্ষেপ
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {t("teachersMgmt.attCardSub")}
               </p>
             </div>
 
@@ -934,55 +989,66 @@ export default function TeachersManagementView({
                   setAttendanceDateFilter(e.target.value);
                   fetchAttendance(e.target.value);
                 }}
-                className="p-2 border border-[#90CAF9]/60 rounded-xl text-xs bg-[#E3F2FD]/20 font-bold text-[#0D47A1] cursor-pointer"
+                className="p-2 border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl text-xs bg-[#E3F2FD]/20 dark:bg-[#0B1730] font-bold text-[#0D47A1] dark:text-white cursor-pointer"
               />
               <button
                 onClick={() => fetchAttendance(attendanceDateFilter)}
                 className="btn-outline py-2 px-3 text-xs"
               >
-                খুঁজুন
+                {t("teachersMgmt.searchBtn")}
               </button>
             </div>
           </div>
 
           {loadingAttendance ? (
-            <div className="py-12 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>হাজিরা তথ্য লোড হচ্ছে...</span>
+              <span>{t("teachersMgmt.loadingAtt")}</span>
             </div>
           ) : attendanceRecords.length > 0 ? (
-            <div className="overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+            <div className="overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                   <tr>
-                    <th className="p-3">শিক্ষক</th>
-                    <th className="p-3">তারিখ</th>
-                    <th className="p-3">চেক-ইন সময়</th>
-                    <th className="p-3">পরিচালিত ক্লাস</th>
-                    <th className="p-3">স্ট্যাটাস</th>
-                    <th className="p-3">ক্লাস নোট</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colTeacher")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colDate")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colCheckIn")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colConductedClasses")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colStatus")}</th>
+                    <th className="p-3 text-start">{t("teachersMgmt.colClassNote")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#90CAF9]/20">
+                <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
                   {attendanceRecords.map((att, idx) => (
-                    <tr key={att._id || att.id || idx} className="hover:bg-[#F8FAFD]">
-                      <td className="p-3 font-bold text-[#0D47A1]">
-                        {att.teacherName || "শিক্ষক"}
+                    <tr
+                      key={att._id || att.id || idx}
+                      className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A]"
+                    >
+                      <td className="p-3 font-bold text-[#0D47A1] dark:text-white">
+                        {att.teacherName || t("teachersMgmt.defaultTeacher")}
                       </td>
-                      <td className="p-3 text-slate-600 text-[11px]">{att.date}</td>
-                      <td className="p-3 text-slate-600 font-mono text-[11px]">
-                        {att.checkInTime || "০৯:০০ AM"}
+                      <td className="p-3 text-slate-600 dark:text-slate-300 text-[11px]" dir="ltr">
+                        {att.date}
                       </td>
-                      <td className="p-3 font-bold text-emerald-700">
-                        {att.totalClasses || (Array.isArray(att.classesConducted) ? att.classesConducted.length : 1)} টি
+                      <td
+                        className="p-3 text-slate-600 dark:text-slate-300 font-mono text-[11px]"
+                        dir="ltr"
+                      >
+                        {att.checkInTime || "09:00 AM"}
+                      </td>
+                      <td className="p-3 font-bold text-emerald-700 dark:text-emerald-400">
+                        {formatNumber(
+                          att.totalClasses ||
+                            (Array.isArray(att.classesConducted) ? att.classesConducted.length : 1)
+                        )}
                       </td>
                       <td className="p-3">
-                        <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                          {att.status === "present" ? "উপস্থিত" : "লেট"}
+                        <span className="bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                          {att.status === "present" ? t("admin.statusPresent") : t("admin.statusLate")}
                         </span>
                       </td>
-                      <td className="p-3 text-slate-500 text-[11px]">
-                        {att.note || "নিয়মিত ১-টু-১ ক্লাস সম্পন্ন"}
+                      <td className="p-3 text-slate-500 dark:text-slate-400 text-[11px]">
+                        {att.note || t("teachersMgmt.defaultClassNote")}
                       </td>
                     </tr>
                   ))}
@@ -990,161 +1056,226 @@ export default function TeachersManagementView({
               </table>
             </div>
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              নির্বাচিত তারিখে কোনো শিক্ষকের হাজিরা লগ পাওয়া যায়নি।
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t("teachersMgmt.noAttDate")}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= TAB 4: ছুটির আবেদন ও নীতিমালা ================= */}
+      {/* ================= TAB 4: Leave Requests & Policy ================= */}
       {activeTab === "leaves" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-bold text-[#0D47A1] flex items-center gap-2">
-                <CalendarX2 className="w-4 h-4 text-rose-600" />
-                <span>শিক্ষক ছুটির আবেদন পর্যালোচনা ও নীতি নির্ধারণ</span>
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                প্রতিষ্ঠানের ৭ দিনের পূর্ব বিজ্ঞপ্তি নীতি অনুযায়ী সাধারণ ও জরুরি ছুটি বিবেচনা করুন
-              </p>
+        <div className="space-y-4">
+          {/* Sub-tab Switcher */}
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setLeaveSubTab("requests")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+                  leaveSubTab === "requests"
+                    ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-xs"
+                    : "text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
+                }`}
+              >
+                <CalendarX2 className="w-3.5 h-3.5" />
+                <span>
+                  {t("admin.leaveRequestsTab")} ({formatNumber(leaves.length)})
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeaveSubTab("policy")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+                  leaveSubTab === "policy"
+                    ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-xs"
+                    : "text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>
+                  {isSuperAdmin
+                    ? t("admin.customizePolicyTab")
+                    : t("admin.institutionalPolicyTab")}
+                </span>
+              </button>
             </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-bold shrink-0">ফিল্টার:</span>
-              {["all", "pending", "approved", "rejected"].map((st) => (
-                <button
-                  key={st}
-                  onClick={() => {
-                    setLeaveStatusFilter(st);
-                    fetchLeaves(st);
-                  }}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    leaveStatusFilter === st
-                      ? "bg-[#0D47A1] text-white"
-                      : "bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#90CAF9]/40"
-                  }`}
-                >
-                  {st === "all" ? "সকল" : st === "pending" ? "অপেক্ষমাণ" : st === "approved" ? "অনুমোদিত" : "বাতিলকৃত"}
-                </button>
-              ))}
-            </div>
+            <span className="text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] px-3 py-1 rounded-full border border-[#90CAF9]/70 dark:border-[#244785]">
+              {t("admin.currentAdvanceNotice", { days: formatNumber(advanceNoticeDays) })}
+            </span>
           </div>
 
-          {loadingLeaves ? (
-            <div className="py-12 text-center text-xs text-slate-500">
-              <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>ছুটির আবেদন লোড হচ্ছে...</span>
-            </div>
-          ) : leaves.length > 0 ? (
-            <div className="overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
-                  <tr>
-                    <th className="p-3">শিক্ষক</th>
-                    <th className="p-3">ছুটির ধরন</th>
-                    <th className="p-3">সময়কাল (তারিখ)</th>
-                    <th className="p-3">দিন</th>
-                    <th className="p-3">নীতিমালা</th>
-                    <th className="p-3">স্ট্যাটাস</th>
-                    <th className="p-3 text-right">পদক্ষেপ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#90CAF9]/20">
-                  {leaves.map((l) => {
-                    const lId = l._id || l.id;
-                    const isPending = l.status === "pending";
-                    return (
-                      <tr key={lId} className="hover:bg-[#F8FAFD]">
-                        <td className="p-3">
-                          <p className="font-bold text-[#0D47A1]">{l.teacherName || "শিক্ষক"}</p>
-                          <p className="text-[10px] text-slate-400">{l.teacherEmail}</p>
-                        </td>
-                        <td className="p-3">
-                          <span className="font-semibold text-slate-700">
-                            {l.leaveType === "emergency"
-                              ? "জরুরি ছুটি"
-                              : l.leaveType === "sick"
-                              ? "অসুস্থতাজনিত"
-                              : "নৈমিত্তিক ছুটি"}
-                          </span>
-                        </td>
-                        <td className="p-3 text-slate-600 text-[11px]">
-                          {l.startDate} হতে {l.endDate}
-                        </td>
-                        <td className="p-3 font-bold text-[#0D47A1]">{l.totalDays || 1} দিন</td>
-                        <td className="p-3">
-                          {l.isEmergency ? (
-                            <span className="bg-rose-100 text-rose-800 text-[9px] font-black px-2 py-0.5 rounded-full">
-                              জরুরি ছুটি
-                            </span>
-                          ) : l.appliedDaysInAdvance >= 7 ? (
-                            <span className="bg-emerald-100 text-emerald-800 text-[9px] font-bold px-2 py-0.5 rounded-full">
-                              ৭ দিনের পূর্বে বিজ্ঞাপিত
-                            </span>
-                          ) : (
-                            <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-2 py-0.5 rounded-full">
-                              স্বল্প নোটিশ
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              l.status === "approved"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : l.status === "rejected"
-                                ? "bg-red-100 text-red-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {l.status === "approved"
-                              ? "অনুমোদিত"
-                              : l.status === "rejected"
-                              ? "বাতিলকৃত"
-                              : "অপেক্ষমাণ"}
-                          </span>
-                        </td>
-                        <td className="p-3 text-right">
-                          {isPending && (
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => handleUpdateLeaveStatus(lId, "approved")}
-                                disabled={processingLeaveId === lId}
-                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition"
-                                title="ছুটি অনুমোদন করুন"
-                              >
-                                <Check className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setReviewingLeave(l);
-                                }}
-                                disabled={processingLeaveId === lId}
-                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition"
-                                title="ছুটি বাতিল করুন"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          {leaveSubTab === "policy" ? (
+            <LeavePolicyManagerClient
+              initialPolicy={leavePolicy}
+              readOnly={!isSuperAdmin}
+              onPolicySaved={(updated) => setLeavePolicy(updated)}
+            />
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              কোনো ছুটির আবেদন পাওয়া যায়নি।
+            <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
+                    <CalendarX2 className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                    <span>{t("teachersMgmt.leaveReviewHeading")}</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {t("teachersMgmt.leaveReviewSub", { days: formatNumber(advanceNoticeDays) })}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold shrink-0">
+                    {t("teachersMgmt.filterLabel")}
+                  </span>
+                  {[
+                    { id: "all", label: t("studentsMgmt.filterAll") },
+                    { id: "pending", label: t("studentsMgmt.filterPending") },
+                    { id: "approved", label: t("studentsMgmt.filterApproved") },
+                    { id: "rejected", label: t("studentsMgmt.filterRejected") },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      onClick={() => {
+                        setLeaveStatusFilter(st.id);
+                        fetchLeaves(st.id);
+                      }}
+                      className={`px-3 py-1 text-xs font-bold rounded-lg transition cursor-pointer ${
+                        leaveStatusFilter === st.id
+                          ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                          : "bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40 dark:hover:bg-[#162C54]"
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {loadingLeaves ? (
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
+                  <span>{t("teachersMgmt.loadingLeaves")}</span>
+                </div>
+              ) : leaves.length > 0 ? (
+                <div className="overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+                  <table className="w-full text-start text-xs">
+                    <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
+                      <tr>
+                        <th className="p-3 text-start">{t("teachersMgmt.colTeacher")}</th>
+                        <th className="p-3 text-start">{t("teachersMgmt.colLeaveType")}</th>
+                        <th className="p-3 text-start">{t("teachersMgmt.colPeriod")}</th>
+                        <th className="p-3 text-start">{t("teachersMgmt.colDays")}</th>
+                        <th className="p-3 text-start">{t("teachersMgmt.colPolicy")}</th>
+                        <th className="p-3 text-start">{t("teachersMgmt.colStatus")}</th>
+                        <th className="p-3 text-end">{t("teachersMgmt.colSteps")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
+                      {leaves.map((l) => {
+                        const lId = l._id || l.id;
+                        const isPending = l.status === "pending";
+                        return (
+                          <tr key={lId} className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A]">
+                            <td className="p-3">
+                              <p className="font-bold text-[#0D47A1] dark:text-white">
+                                {l.teacherName || t("teachersMgmt.defaultTeacher")}
+                              </p>
+                              <p className="text-[10px] text-slate-400" dir="ltr">
+                                {l.teacherEmail}
+                              </p>
+                            </td>
+                            <td className="p-3">
+                              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                {l.leaveType === "emergency"
+                                  ? t("teachersMgmt.typeEmergency")
+                                  : l.leaveType === "sick" || l.leaveType === "medical"
+                                  ? t("teachersMgmt.typeSick")
+                                  : t("teachersMgmt.typeCasual")}
+                              </span>
+                            </td>
+                            <td className="p-3 text-slate-600 dark:text-slate-300 text-[11px]">
+                              {t("admin.dateRangeText", { start: l.startDate, end: l.endDate })}
+                            </td>
+                            <td className="p-3 font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                              {t("admin.daysUnit", {
+                                count: formatNumber(l.totalDays || l.daysCount || 1),
+                              })}
+                            </td>
+                            <td className="p-3">
+                              {l.isEmergency ? (
+                                <span className="bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 text-[9px] font-black px-2 py-0.5 rounded-full">
+                                  {t("teachersMgmt.typeEmergency")}
+                                </span>
+                              ) : (l.appliedDaysInAdvance ?? 0) >=
+                                (l.requiredNoticeDays ?? advanceNoticeDays) ? (
+                                <span className="bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-[9px] font-bold px-2 py-0.5 rounded-full">
+                                  {t("teachersMgmt.advanceNotifiedBadge", {
+                                    days: formatNumber(l.requiredNoticeDays ?? advanceNoticeDays),
+                                  })}
+                                </span>
+                              ) : (
+                                <span className="bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[9px] font-bold px-2 py-0.5 rounded-full">
+                                  {t("teachersMgmt.shortNoticeBadge")}
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  l.status === "approved"
+                                    ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"
+                                    : l.status === "rejected"
+                                    ? "bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300"
+                                    : "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300"
+                                }`}
+                              >
+                                {l.status === "approved"
+                                  ? t("studentsMgmt.filterApproved")
+                                  : l.status === "rejected"
+                                  ? t("studentsMgmt.filterRejected")
+                                  : t("studentsMgmt.filterPending")}
+                              </span>
+                            </td>
+                            <td className="p-3 text-end">
+                              {isPending && (
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => handleUpdateLeaveStatus(lId, "approved")}
+                                    disabled={processingLeaveId === lId}
+                                    className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition cursor-pointer"
+                                    title={t("admin.approveLeaveTitle")}
+                                  >
+                                    <Check className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => setReviewingLeave(l)}
+                                    disabled={processingLeaveId === lId}
+                                    className="p-1.5 text-red-600 dark:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                                    title={t("admin.rejectLeaveTitle")}
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {t("teachersMgmt.noLeavesFound")}
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
-      {/* MODAL: Read-Only Academic CV / Resume Profile View (100% Complete Data + Print Support) */}
+      {/* MODAL: Read-Only Academic CV */}
       <TeacherCvModal
         application={selectedApp}
         teacherUser={selectedTeacherUser}
@@ -1157,28 +1288,30 @@ export default function TeachersManagementView({
 
       {/* MODAL: Reject Application */}
       {rejectingApp && (
-        <div className="fixed inset-0 z-[60] bg-[#072B66]/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-red-200 space-y-3">
-            <h3 className="font-bold text-sm text-red-600">শিক্ষক আবেদন বাতিলের কারণ</h3>
+        <div className="fixed inset-0 z-[60] bg-[#072B66]/70 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-sm w-full p-5 shadow-xl border border-red-200 dark:border-rose-800/60 space-y-3">
+            <h3 className="font-bold text-sm text-red-600 dark:text-rose-400">
+              {t("teachersMgmt.rejectAppModalTitle")}
+            </h3>
             <textarea
               rows={3}
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              className="w-full p-2.5 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-red-500"
-              placeholder="আবেদনকারীকে বাতিলের কারণ জানান..."
+              className="w-full p-2.5 border border-slate-200 dark:border-[#1E3A6D] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 rounded-xl text-xs focus:outline-hidden focus:border-red-500"
+              placeholder={t("teachersMgmt.rejectAppPlaceholder")}
             />
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setRejectingApp(null)}
                 className="btn-outline py-1.5 px-3 text-xs"
               >
-                বাতিল
+                {t("common.cancel")}
               </button>
               <button
                 onClick={submitRejectApp}
-                className="bg-red-600 hover:bg-red-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition"
+                className="bg-red-600 hover:bg-red-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition cursor-pointer"
               >
-                বাতিল নিশ্চিত করুন
+                {t("studentsMgmt.confirmRejectBtn")}
               </button>
             </div>
           </div>
@@ -1188,7 +1321,7 @@ export default function TeachersManagementView({
       {/* MODAL: Permanent Delete Teacher Confirmation */}
       {deletingTeacher && (
         <div
-          className="fixed inset-0 z-50 bg-[#072B66]/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#072B66]/70 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget && !deletingTeacherLoading) {
               setDeletingTeacher(null);
@@ -1199,22 +1332,22 @@ export default function TeachersManagementView({
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-teacher-modal-title"
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-5 font-bornomala"
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 dark:border-rose-800/60 space-y-5"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-rose-100 pb-3.5">
+            <div className="flex items-start justify-between gap-3 border-b border-rose-100 dark:border-[#1E3A6D] pb-3.5">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                   <ShieldAlert className="w-5 h-5" />
                 </div>
                 <div>
                   <h3
                     id="delete-teacher-modal-title"
-                    className="font-extrabold text-base text-[#072B66]"
+                    className="font-extrabold text-base text-[#072B66] dark:text-white"
                   >
-                    শিক্ষক স্থায়ীভাবে মুছে ফেলুন
+                    {t("teachersMgmt.deleteTeacherModalTitle")}
                   </h3>
-                  <p className="text-[11px] text-rose-600 font-semibold">
-                    সতর্কতা: এই কাজটি আর ফিরিয়ে আনা যাবে না
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
+                    {t("teachersMgmt.deleteTeacherWarn")}
                   </p>
                 </div>
               </div>
@@ -1222,44 +1355,58 @@ export default function TeachersManagementView({
                 type="button"
                 disabled={deletingTeacherLoading}
                 onClick={() => setDeletingTeacher(null)}
-                aria-label="বন্ধ করুন"
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
+                aria-label={t("common.close")}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-[#162C54] transition cursor-pointer disabled:opacity-50"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-2xl bg-[#F8FBFF] border border-[#90CAF9]/60 p-4 space-y-2 text-xs">
+            <div className="rounded-2xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-4 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-semibold">শিক্ষকের নাম:</span>
-                <span className="font-extrabold text-[#072B66]">{deletingTeacher.name || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-semibold">শিক্ষক আইডি:</span>
-                <span className="font-mono font-bold text-[#0D47A1] bg-[#E3F2FD] px-2 py-0.5 rounded-md">
-                  {deletingTeacher.teacherId || "নির্ধারিত নয়"}
+                <span className="text-slate-500 dark:text-slate-400 font-semibold">
+                  {t("teachersMgmt.labelTeacherName")}
+                </span>
+                <span className="font-extrabold text-[#072B66] dark:text-white">
+                  {deletingTeacher.name || "—"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-semibold">ইমেইল ঠিকানা:</span>
-                <span className="font-ubuntu-sans font-semibold text-slate-700 truncate max-w-[220px]">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold">
+                  {t("teachersMgmt.labelTeacherId")}
+                </span>
+                <span
+                  className="font-mono font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] px-2 py-0.5 rounded-md"
+                  dir="ltr"
+                >
+                  {deletingTeacher.teacherId || t("teachersMgmt.unassignedId")}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold">
+                  {t("teachersMgmt.labelEmailAddr")}
+                </span>
+                <span
+                  className="font-ubuntu-sans font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[220px]"
+                  dir="ltr"
+                >
                   {deletingTeacher.email || "—"}
                 </span>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
-              আপনি কি নিশ্চিতভাবে এই শিক্ষকের অ্যাকাউন্টটি ডাটাবেস থেকে স্থায়ীভাবে মুছে ফেলতে চান? এর সাথে শিক্ষকের নিয়োগ আবেদন, ব্যাচ/১-টু-১ অ্যাসাইনমেন্ট এবং মেসেজিং পারমিশনও মুছে যাবে।
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {t("teachersMgmt.deleteTeacherBody")}
             </p>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-[#1E3A6D]">
               <button
                 type="button"
                 disabled={deletingTeacherLoading}
                 onClick={() => setDeletingTeacher(null)}
-                className="px-4 py-2 rounded-xl border border-[#90CAF9] bg-white hover:bg-[#E3F2FD] text-[#0D47A1] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0B1730] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] text-xs font-bold transition cursor-pointer disabled:opacity-50"
               >
-                বাতিল করুন
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -1270,12 +1417,12 @@ export default function TeachersManagementView({
                 {deletingTeacherLoading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>মুছে ফেলা হচ্ছে...</span>
+                    <span>{t("admin.deleting")}</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>স্থায়ীভাবে মুছুন</span>
+                    <span>{t("admin.deletePermanentBtn")}</span>
                   </>
                 )}
               </button>
@@ -1287,21 +1434,23 @@ export default function TeachersManagementView({
       {/* MODAL: Reject Leave */}
       {reviewingLeave && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-rose-200 space-y-3">
-            <h3 className="font-bold text-sm text-rose-600">ছুটি বাতিলের কারণ / মন্তব্য</h3>
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-sm w-full p-5 shadow-xl border border-rose-200 dark:border-rose-800/60 space-y-3">
+            <h3 className="font-bold text-sm text-rose-600 dark:text-rose-400">
+              {t("teachersMgmt.rejectLeaveModalTitle")}
+            </h3>
             <textarea
               rows={3}
               value={leaveRemarks}
               onChange={(e) => setLeaveRemarks(e.target.value)}
-              className="w-full p-2.5 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-rose-500"
-              placeholder="শিক্ষককে ছুটি বাতিলের কারণ লিখুন..."
+              className="w-full p-2.5 border border-slate-200 dark:border-[#1E3A6D] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 rounded-xl text-xs focus:outline-hidden focus:border-rose-500"
+              placeholder={t("teachersMgmt.rejectLeavePlaceholder")}
             />
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setReviewingLeave(null)}
                 className="btn-outline py-1.5 px-3 text-xs"
               >
-                বাতিল
+                {t("common.cancel")}
               </button>
               <button
                 onClick={() =>
@@ -1311,9 +1460,9 @@ export default function TeachersManagementView({
                     leaveRemarks
                   )
                 }
-                className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition"
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition cursor-pointer"
               >
-                বাতিল নিশ্চিত করুন
+                {t("studentsMgmt.confirmRejectBtn")}
               </button>
             </div>
           </div>

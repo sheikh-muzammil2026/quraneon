@@ -1,16 +1,13 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { toast } from "react-toastify";
 import {
   MessageSquare,
   Send,
   Search,
   Plus,
-  User,
   Shield,
-  GraduationCap,
-  Briefcase,
   Check,
   CheckCheck,
   Paperclip,
@@ -24,36 +21,21 @@ import {
   Clock,
   ArrowLeft,
   Smile,
+  Bell,
+  BellOff,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
-
-const QUICK_PHRASES = [
-  "আসসালামু আলাইকুম",
-  "ওয়ালাইকুমুস সালাম",
-  "জাযাকাল্লাহু খাইরান",
-  "বারাকাল্লাহু ফিকুম",
-  "মাশাআল্লাহ",
-  "ইনশাআল্লাহ",
-];
+import { useLanguage } from "@/context/LanguageContext";
+import {
+  isChatSoundMuted,
+  setChatSoundMuted,
+  unlockChatAudio,
+  playIncomingMessageSound,
+} from "@/lib/chat-sound";
 
 const REACTION_EMOJIS = ["👍", "❤️", "🤲", "😂", "😮", "😢"];
-
-const EMOJI_CATEGORIES = [
-  {
-    name: "ইসলামিক ও সম্ভাষণ",
-    emojis: ["🤲", "🕌", "📖", "🌙", "🕋", "✨", "🌸", "🌿", "🕊️", "💚"],
-  },
-  {
-    name: "অনুভূতি ও অভিব্যক্তি",
-    emojis: ["😊", "😃", "😇", "🙂", "😌", "😍", "🤩", "🤔", "🙌", "👏"],
-  },
-  {
-    name: "প্রতিক্রিয়া ও প্রতীক",
-    emojis: ["👍", "👌", "❤️", "💯", "🎉", "💐", "⭐", "🌷", "🤝", "🙏"],
-  },
-];
 
 export default function MessagesClient({
   sessionUser = null,
@@ -62,8 +44,47 @@ export default function MessagesClient({
   initialPermissions = [],
   initialAllUsers = [],
 }) {
+  const { lang, t, locale, formatNumber } = useLanguage();
   const currentUser = sessionUser || getCurrentUser();
   const loadingInitial = false;
+
+  const getRoleLabel = (roleKey) => {
+    const meta = siteConfig.roleLabels?.[roleKey];
+    if (!meta) return roleKey || t("messages.defaultUser");
+    if (lang === "ar") return meta.ar || meta.en || meta.bn;
+    if (lang === "en") return meta.en || meta.bn;
+    return meta.bn || meta.en;
+  };
+
+  const quickPhrases = useMemo(
+    () => [
+      t("messages.quickPhrase1"),
+      t("messages.quickPhrase2"),
+      t("messages.quickPhrase3"),
+      t("messages.quickPhrase4"),
+      t("messages.quickPhrase5"),
+      t("messages.quickPhrase6"),
+    ],
+    [t]
+  );
+
+  const emojiCategories = useMemo(
+    () => [
+      {
+        name: t("messages.emojiCatIslamic"),
+        emojis: ["🤲", "🕌", "📖", "🌙", "🕋", "✨", "🌸", "🌿", "🕊️", "💚"],
+      },
+      {
+        name: t("messages.emojiCatEmotions"),
+        emojis: ["😊", "😃", "😇", "🙂", "😌", "😍", "🤩", "🤔", "🙌", "👏"],
+      },
+      {
+        name: t("messages.emojiCatReactions"),
+        emojis: ["👍", "👌", "❤️", "💯", "🎉", "💐", "⭐", "🌷", "🤝", "🙏"],
+      },
+    ],
+    [t]
+  );
 
   // Conversations & Contacts
   const [conversations, setConversations] = useState(initialConversations);
@@ -74,6 +95,7 @@ export default function MessagesClient({
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
+  const [contactSearch, setContactSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
 
   // Chat Input
@@ -103,6 +125,9 @@ export default function MessagesClient({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [activeReactionMsgId, setActiveReactionMsgId] = useState(null);
 
+  // Notification Sound Mute State (persisted in localStorage)
+  const [soundMuted, setSoundMuted] = useState(() => isChatSoundMuted());
+
   const messagesEndRef = useRef(null);
   const chatContainerRef = useRef(null);
   const isNearBottomRef = useRef(true);
@@ -110,8 +135,44 @@ export default function MessagesClient({
   const fileInputRef = useRef(null);
   const emojiPickerRef = useRef(null);
   const autoOpenedContactRef = useRef(null);
+  const activeMsgBaselineRef = useRef({ convId: null, knownIds: new Set() });
+  const convUnreadBaselineRef = useRef(
+    new Map(
+      (Array.isArray(initialConversations) ? initialConversations : []).map((c) => [
+        String(c.id || c._id || ""),
+        Number(c.unreadCount || 0),
+      ])
+    )
+  );
+  const hasConvBaselineRef = useRef(true);
 
-  // Close emoji picker and reaction container on outside click
+  useEffect(() => {
+    const handleUnlock = () => unlockChatAudio();
+    const handlePrefSync = () => setSoundMuted(isChatSoundMuted());
+
+    window.addEventListener("pointerdown", handleUnlock, { once: true });
+    window.addEventListener("keydown", handleUnlock, { once: true });
+    window.addEventListener("qn:chat-sound-pref", handlePrefSync);
+    return () => {
+      window.removeEventListener("pointerdown", handleUnlock);
+      window.removeEventListener("keydown", handleUnlock);
+      window.removeEventListener("qn:chat-sound-pref", handlePrefSync);
+    };
+  }, []);
+
+  const handleToggleSoundMute = () => {
+    const nextMuted = !soundMuted;
+    setSoundMuted(nextMuted);
+    setChatSoundMuted(nextMuted);
+    if (!nextMuted) {
+      unlockChatAudio();
+      playIncomingMessageSound({ force: true });
+      toast.info(t("messages.soundUnmutedToast"));
+    } else {
+      toast.info(t("messages.soundMutedToast"));
+    }
+  };
+
   useEffect(() => {
     const handleOutsideClick = (e) => {
       if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target)) {
@@ -125,7 +186,6 @@ export default function MessagesClient({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  // Scroll to bottom of chat
   const scrollToBottom = (behavior = "smooth") => {
     messagesEndRef.current?.scrollIntoView({ behavior });
   };
@@ -151,7 +211,6 @@ export default function MessagesClient({
     }
   }, [messages, activeConversation?.id]);
 
-  // Periodic heartbeat while tab is active
   useEffect(() => {
     const sendHeartbeat = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
@@ -166,7 +225,6 @@ export default function MessagesClient({
     return () => clearInterval(interval);
   }, []);
 
-  // Fetch Conversations List
   const fetchConversations = async (silent = false) => {
     try {
       const res = await fetch(buildApiUrl("/api/messages/conversations"), {
@@ -174,14 +232,44 @@ export default function MessagesClient({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        setConversations(data.conversations || []);
+        const nextList = Array.isArray(data.conversations) ? data.conversations : [];
+        const myId = String(currentUser?.id || currentUser?._id || "");
+
+        if (silent && hasConvBaselineRef.current) {
+          let hasNewIncomingOtherConv = false;
+          for (const conv of nextList) {
+            const cid = String(conv.id || conv._id || "");
+            if (!cid) continue;
+            const nextUnread = Number(conv.unreadCount || 0);
+            const prevUnread = convUnreadBaselineRef.current.has(cid)
+              ? convUnreadBaselineRef.current.get(cid)
+              : 0;
+            const lastSenderId = String(conv.lastMessage?.senderId || "");
+            const isFromOther = !lastSenderId || (myId && lastSenderId !== myId);
+
+            if (nextUnread > prevUnread && isFromOther && cid !== String(activeConvIdRef.current || "")) {
+              hasNewIncomingOtherConv = true;
+            }
+          }
+          if (hasNewIncomingOtherConv) {
+            playIncomingMessageSound();
+          }
+        }
+
+        const nextMap = new Map();
+        for (const conv of nextList) {
+          const cid = String(conv.id || conv._id || "");
+          if (cid) nextMap.set(cid, Number(conv.unreadCount || 0));
+        }
+        convUnreadBaselineRef.current = nextMap;
+        hasConvBaselineRef.current = true;
+        setConversations(nextList);
       }
     } catch (err) {
       if (!silent) console.error("Error fetching conversations:", err);
     }
   };
 
-  // Fetch Contacts List
   const fetchContacts = async () => {
     try {
       const res = await fetch(buildApiUrl("/api/messages/contacts"), {
@@ -196,7 +284,6 @@ export default function MessagesClient({
     }
   };
 
-  // Fetch Messages for Active Conversation
   const fetchMessages = async (convId, silent = false) => {
     if (!convId) return;
     if (!silent) setLoadingMessages(true);
@@ -206,7 +293,34 @@ export default function MessagesClient({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        setMessages(data.messages || []);
+        const nextMessages = Array.isArray(data.messages) ? data.messages : [];
+        const convKey = String(convId);
+        const myId = String(currentUser?.id || currentUser?._id || "");
+        const myEmail = String(currentUser?.email || "").toLowerCase().trim();
+
+        const baseline = activeMsgBaselineRef.current;
+        if (silent && baseline.convId === convKey) {
+          const hasNewIncoming = nextMessages.some((m) => {
+            const mid = String(m.id || m._id || "");
+            if (!mid || baseline.knownIds.has(mid)) return false;
+            const senderId = String(m.senderId || "");
+            const senderEmail = String(m.senderEmail || "").toLowerCase().trim();
+            const isSelf =
+              (myId && senderId && senderId === myId) ||
+              (myEmail && senderEmail && senderEmail === myEmail);
+            return !isSelf;
+          });
+
+          if (hasNewIncoming) {
+            playIncomingMessageSound();
+          }
+        }
+
+        activeMsgBaselineRef.current = {
+          convId: convKey,
+          knownIds: new Set(nextMessages.map((m) => String(m.id || m._id || "")).filter(Boolean)),
+        };
+        setMessages(nextMessages);
       }
     } catch (err) {
       if (!silent) console.error("Error loading messages:", err);
@@ -215,7 +329,6 @@ export default function MessagesClient({
     }
   };
 
-  // Super Admin: Fetch Permissions & Users List
   const fetchPermissionsData = async () => {
     try {
       const res = await fetch(buildApiUrl("/api/messages/admin/permissions"), {
@@ -231,7 +344,6 @@ export default function MessagesClient({
     }
   };
 
-  // Tab-Aware Polling (every 4 seconds when tab is visible)
   useEffect(() => {
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
@@ -243,9 +355,9 @@ export default function MessagesClient({
     }, 4500);
 
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversation?.id]);
 
-  // Open Conversation
   const handleSelectConversation = (conv) => {
     setActiveConversation(conv);
     setMobileShowChat(true);
@@ -253,7 +365,6 @@ export default function MessagesClient({
     fetchMessages(conv.id);
   };
 
-  // Start or open direct conversation with a contact
   const handleStartConversationWithContact = async (contactId) => {
     try {
       const res = await fetch(buildApiUrl("/api/messages/conversations"), {
@@ -265,20 +376,20 @@ export default function MessagesClient({
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success && data.conversation) {
         setNewChatModalOpen(false);
+        setContactSearch("");
         setActiveConversation(data.conversation);
         setMobileShowChat(true);
         fetchConversations(true);
         fetchMessages(data.conversation.id);
       } else {
-        toast.error(data.message || "কথোপকথন শুরু করতে ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("messages.errStartConv"));
       }
     } catch (err) {
       console.error("Error starting conversation:", err);
-      toast.error("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     }
   };
 
-  // Auto-open or start direct chat when navigated with ?contactId=<userId>
   useEffect(() => {
     if (!currentUser || typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -291,9 +402,9 @@ export default function MessagesClient({
       window.history.replaceState({}, "", window.location.pathname);
     }, 0);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
 
-  // Send Message
   const handleSendMessage = async (e) => {
     if (e) e.preventDefault();
     if (!inputText.trim() && !attachment) return;
@@ -323,13 +434,13 @@ export default function MessagesClient({
         scrollToBottom("smooth");
         fetchConversations(true);
       } else {
-        toast.error(data.message || "বার্তা পাঠাতে ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("messages.errSendMsg"));
         setInputText(textToSend);
         setAttachment(attachmentToSend);
       }
     } catch (err) {
       console.error("Send message error:", err);
-      toast.error("বার্তা প্রেরণে সমস্যা হয়েছে।");
+      toast.error(t("messages.errSendMsg"));
       setInputText(textToSend);
       setAttachment(attachmentToSend);
     } finally {
@@ -337,7 +448,6 @@ export default function MessagesClient({
     }
   };
 
-  // Clear Chat History Handler
   const handleClearChatHistory = async () => {
     if (!activeConversation?.id) return;
     setClearingHistory(true);
@@ -348,7 +458,7 @@ export default function MessagesClient({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "চ্যাট হিস্ট্রি সফলভাবে মুছে ফেলা হয়েছে!");
+        toast.success(t("messages.historyClearedToast"));
         setMessages([]);
         setClearHistoryModalOpen(false);
         setConversations((prev) =>
@@ -357,23 +467,22 @@ export default function MessagesClient({
           )
         );
       } else {
-        toast.error(data.message || "চ্যাট হিস্ট্রি মুছতে ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("messages.errClearHistory"));
       }
     } catch (err) {
       console.error("Clear chat history error:", err);
-      toast.error("সার্ভার ত্রুটি হয়েছে। পুনরায় চেষ্টা করুন।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setClearingHistory(false);
     }
   };
 
-  // Attachment Upload Handler (Cloudinary)
   const handleAttachmentUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 8 * 1024 * 1024) {
-      toast.error("ফাইলের আকার সর্বোচ্চ ৮ মেগাবাইট হতে পারবে।");
+      toast.error(t("messages.errFileMax8Mb"));
       return;
     }
 
@@ -382,7 +491,7 @@ export default function MessagesClient({
       const fileData = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-        reader.onerror = () => reject(new Error("ফাইল পড়তে সমস্যা হয়েছে।"));
+        reader.onerror = () => reject(new Error(t("messages.errFileRead")));
         reader.readAsDataURL(file);
       });
 
@@ -407,25 +516,24 @@ export default function MessagesClient({
               ? "audio"
               : "document",
         });
-        toast.success("সংযুক্তি ফাইল সফলভাবে আপলোড হয়েছে!");
+        toast.success(t("messages.attachUploadedToast"));
       } else {
-        toast.error(data.message || "ফাইল আপলোড ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("messages.errAttachUpload"));
       }
     } catch (err) {
       console.error("Attachment upload error:", err);
-      toast.error("ফাইল আপলোড করতে সমস্যা হয়েছে।");
+      toast.error(t("messages.errAttachUpload"));
     } finally {
       setUploadingAttachment(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
-  // Toggle Reaction Handler
   const handleToggleReaction = async (messageId, emoji) => {
     if (!activeConversation?.id || !currentUser) return;
 
     const currentUserId = String(currentUser.id || currentUser._id);
-    const userName = currentUser.name || "ব্যবহারকারী";
+    const userName = currentUser.name || t("messages.defaultUser");
 
     setMessages((prevMessages) =>
       prevMessages.map((msg) => {
@@ -466,7 +574,7 @@ export default function MessagesClient({
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         fetchMessages(activeConversation.id, true);
-        toast.error(data.message || "রিঅ্যাকশন আপডেট করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("messages.errReactionUpdate"));
       }
     } catch (err) {
       console.error("Error toggling reaction:", err);
@@ -474,16 +582,15 @@ export default function MessagesClient({
     }
   };
 
-  // Super Admin: Grant Permission
   const handleGrantPermission = async (e) => {
     e.preventDefault();
     if (!selectedUserA || !selectedUserB) {
-      toast.error("উভয় ব্যবহারকারী নির্বাচন করুন।");
+      toast.error(t("messages.errSelectBothUsers"));
       return;
     }
 
     if (selectedUserA === selectedUserB) {
-      toast.error("দুটি ভিন্ন ব্যবহারকারী নির্বাচন করুন।");
+      toast.error(t("messages.errSelectDiffUsers"));
       return;
     }
 
@@ -500,25 +607,24 @@ export default function MessagesClient({
 
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "অনুমতি সফলভাবে প্রদান করা হয়েছে!");
+        toast.success(t("messages.permGrantedToast"));
         setSelectedUserA("");
         setSelectedUserB("");
         fetchPermissionsData();
         fetchContacts();
       } else {
-        toast.error(data.message || "অনুমতি প্রদান করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("messages.errGrantPerm"));
       }
     } catch (err) {
       console.error("Grant permission error:", err);
-      toast.error("সার্ভার এরর।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setGrantingPerm(false);
     }
   };
 
-  // Super Admin: Revoke Permission
   const handleRevokePermission = async (permId) => {
-    if (!confirm("আপনি কি নিশ্চিতভাবে এই অনুমতি প্রত্যাহার করতে চান?")) return;
+    if (!confirm(t("messages.confirmRevokePerm"))) return;
 
     setRevokingId(permId);
     try {
@@ -529,21 +635,20 @@ export default function MessagesClient({
 
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "অনুমতি প্রত্যাহার করা হয়েছে।");
+        toast.success(t("messages.permRevokedToast"));
         fetchPermissionsData();
         fetchContacts();
       } else {
-        toast.error(data.message || "অনুমতি প্রত্যাহার করা যায়নি।");
+        toast.error(data.message || t("messages.errRevokePerm"));
       }
     } catch (err) {
       console.error("Revoke permission error:", err);
-      toast.error("সার্ভার এরর।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setRevokingId(null);
     }
   };
 
-  // Filter conversations
   const filteredConversations = conversations.filter((c) => {
     const other = c.recipient || {};
     const matchesSearch =
@@ -555,84 +660,126 @@ export default function MessagesClient({
     return matchesSearch && matchesRole;
   });
 
+  const filteredContacts = useMemo(() => {
+    const q = contactSearch.trim().toLowerCase();
+    if (!q) return contacts;
+    return contacts.filter(
+      (c) =>
+        (c.name || "").toLowerCase().includes(q) ||
+        (c.email || "").toLowerCase().includes(q)
+    );
+  }, [contacts, contactSearch]);
+
+  const formatShortTime = (dateVal) => {
+    if (!dateVal) return "";
+    try {
+      return new Date(dateVal).toLocaleTimeString(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return "";
+    }
+  };
+
   return (
     <div className="h-[calc(100dvh-4.75rem)] sm:h-[calc(100dvh-5.5rem)] lg:h-[calc(100vh-6rem)] flex flex-col gap-2 sm:gap-3 pb-1 sm:pb-2 min-w-0">
       {/* Top Action Bar for Super Admin */}
       {currentUser?.role === "super_admin" && (
-        <div className="bg-white border border-[#90CAF9]/60 rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 flex flex-col xs:flex-row sm:flex-row sm:items-center justify-between gap-2 shadow-2xs shrink-0">
+        <div className="bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 flex flex-col xs:flex-row sm:flex-row sm:items-center justify-between gap-2 shadow-2xs shrink-0">
           <div className="flex items-center flex-wrap gap-1.5 sm:gap-2 min-w-0">
-            <Shield className="w-4 h-4 text-[#0D47A1] shrink-0" />
-            <span className="text-[11px] sm:text-xs font-bold text-[#0D47A1] truncate">
-              সুপার অ্যাডমিন যোগাযোগ নিয়ন্ত্রণ প্যানেল
+            <Shield className="w-4 h-4 text-[#0D47A1] dark:text-[#64B5F6] shrink-0" />
+            <span className="text-[11px] sm:text-xs font-bold text-[#0D47A1] dark:text-white truncate">
+              {t("messages.superAdminPanelTitle")}
             </span>
-            <span className="bg-[#E3F2FD] text-[#0D47A1] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#90CAF9] shrink-0">
-              অনুমোদিত পেয়ার: {permissionsList.length}টি
+            <span className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#90CAF9] dark:border-[#244785] shrink-0">
+              {t("messages.approvedPairsBadge", { count: formatNumber(permissionsList.length) })}
             </span>
           </div>
 
           <button
+            type="button"
             onClick={() => setAdminModalOpen(true)}
             className="btn-primary py-1.5 px-3 text-[11px] sm:text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0 w-full sm:w-auto"
           >
             <Lock className="w-3.5 h-3.5 shrink-0" />
-            <span>অনুমোদন ও যোগাযোগ ব্যবস্থাপনা</span>
+            <span>{t("messages.managePermissionsBtn")}</span>
           </button>
         </div>
       )}
 
       {/* Split-Pane Main Container */}
-      <div className="flex-1 min-h-0 bg-white border border-[#90CAF9]/60 rounded-xl sm:rounded-2xl shadow-soft overflow-hidden flex">
+      <div className="flex-1 min-h-0 bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl sm:rounded-2xl shadow-soft overflow-hidden flex">
         {/* LEFT PANE: Conversation & Contacts List */}
         <div
-          className={`w-full md:w-72 lg:w-80 xl:w-96 md:border-r border-[#90CAF9]/50 flex flex-col bg-white shrink-0 min-h-0 ${mobileShowChat ? "hidden md:flex" : "flex"
-            }`}
+          className={`w-full md:w-72 lg:w-80 xl:w-96 md:border-e border-[#90CAF9]/50 dark:border-[#1E3A6D] flex flex-col bg-white dark:bg-[#0F1F3D] shrink-0 min-h-0 ${
+            mobileShowChat ? "hidden md:flex" : "flex"
+          }`}
         >
           {/* Header & New Chat Button */}
-          <div className="p-3 sm:p-3.5 border-b border-[#90CAF9]/40 flex items-center justify-between gap-2 bg-[#F8FAFD] shrink-0">
+          <div className="p-3 sm:p-3.5 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] flex items-center justify-between gap-2 bg-[#F8FAFD] dark:bg-[#13264A] shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <MessageSquare className="w-4 h-4 text-[#0D47A1] shrink-0" />
-              <h2 className="text-xs sm:text-sm font-black text-[#0D47A1] truncate">
-                ইনবক্স ও কথোপকথন
+              <MessageSquare className="w-4 h-4 text-[#0D47A1] dark:text-[#64B5F6] shrink-0" />
+              <h2 className="text-xs sm:text-sm font-black text-[#0D47A1] dark:text-white truncate">
+                {t("messages.inboxTitle")}
               </h2>
             </div>
-            <button
-              onClick={() => setNewChatModalOpen(true)}
-              className="py-1.5 px-2.5 bg-[#0D47A1] hover:bg-[#2196F3] text-white rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1 text-[11px] font-bold shrink-0"
-              title="নতুন বার্তা শুরু করুন"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>নতুন বার্তা</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleSoundMute}
+                className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                  soundMuted
+                    ? "bg-slate-100 dark:bg-[#0B1730] border-slate-200 dark:border-[#1E3A6D] text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                    : "bg-[#E3F2FD] dark:bg-[#162C54] border-[#90CAF9]/70 dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40"
+                }`}
+                title={soundMuted ? t("messages.unmuteSound") : t("messages.muteSound")}
+                aria-label={soundMuted ? t("messages.unmuteSound") : t("messages.muteSound")}
+              >
+                {soundMuted ? <BellOff className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewChatModalOpen(true)}
+                className="py-1.5 px-2.5 bg-[#0D47A1] hover:bg-[#2196F3] text-white rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1 text-[11px] font-bold shrink-0"
+                title={t("messages.newChatTitle")}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t("messages.newChat")}</span>
+              </button>
+            </div>
           </div>
 
           {/* Search Box */}
-          <div className="p-2.5 border-b border-[#90CAF9]/30 shrink-0">
+          <div className="p-2.5 border-b border-[#90CAF9]/30 dark:border-[#1E3A6D] shrink-0">
             <div className="relative">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="নাম বা বার্তা খুঁজুন..."
-                className="w-full pl-8 pr-3 py-2 sm:py-1.5 border border-[#90CAF9]/50 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3]"
+                placeholder={t("messages.searchPlaceholder")}
+                className="w-full ps-8 pe-3 py-2 sm:py-1.5 border border-[#90CAF9]/50 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
               />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-2.5" />
             </div>
 
             {/* Role Filter Pills */}
             <div className="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar pb-0.5">
               {[
-                { id: "all", label: "সকল" },
-                { id: "teacher", label: "উস্তাদ" },
-                { id: "student", label: "শিক্ষার্থী" },
-                { id: "admin", label: "অ্যাডমিন" },
+                { id: "all", label: t("messages.filterAll") },
+                { id: "teacher", label: t("messages.filterTeachers") },
+                { id: "student", label: t("messages.filterStudents") },
+                { id: "admin", label: t("messages.filterAdmins") },
               ].map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setRoleFilter(tab.id)}
-                  className={`text-[10px] sm:text-[11px] font-bold px-2.5 py-1 sm:py-0.5 rounded-full transition cursor-pointer whitespace-nowrap ${roleFilter === tab.id
+                  className={`text-[10px] sm:text-[11px] font-bold px-2.5 py-1 sm:py-0.5 rounded-full transition cursor-pointer whitespace-nowrap ${
+                    roleFilter === tab.id
                       ? "bg-[#0D47A1] text-white"
-                      : "bg-[#E3F2FD]/50 text-slate-600 hover:text-[#0D47A1]"
-                    }`}
+                      : "bg-[#E3F2FD]/50 dark:bg-[#13264A] text-slate-600 dark:text-slate-300 hover:text-[#0D47A1] dark:hover:text-white"
+                  }`}
                 >
                   {tab.label}
                 </button>
@@ -641,52 +788,55 @@ export default function MessagesClient({
           </div>
 
           {/* Conversations Scrollable List */}
-          <div className="flex-1 overflow-y-auto divide-y divide-[#90CAF9]/20 overscroll-contain">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D] overscroll-contain">
             {loadingInitial ? (
               <div className="p-8 text-center space-y-2">
-                <Loader2 className="w-5 h-5 text-[#0D47A1] animate-spin mx-auto" />
-                <p className="text-[11px] text-slate-500">কথোপকথন লোড হচ্ছে...</p>
+                <Loader2 className="w-5 h-5 text-[#0D47A1] dark:text-[#64B5F6] animate-spin mx-auto" />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t("messages.loadingConversations")}
+                </p>
               </div>
             ) : filteredConversations.length > 0 ? (
               filteredConversations.map((conv) => {
                 const other = conv.recipient || {};
                 const isActive = activeConversation?.id === conv.id;
                 const roleMeta = siteConfig.roleLabels?.[other.role] || {
-                  bn: "ব্যবহারকারী",
                   badgeClass: "badge-success",
                 };
 
                 return (
                   <button
                     key={conv.id}
+                    type="button"
                     onClick={() => handleSelectConversation(conv)}
-                    className={`w-full p-3 text-left transition flex items-center gap-3 cursor-pointer active:bg-[#E3F2FD]/60 ${isActive
-                        ? "bg-[#E3F2FD]/70 border-l-4 border-[#2196F3]"
-                        : "hover:bg-[#F8FAFD]"
-                      }`}
+                    className={`w-full p-3 text-start transition flex items-center gap-3 cursor-pointer active:bg-[#E3F2FD]/60 ${
+                      isActive
+                        ? "bg-[#E3F2FD]/70 dark:bg-[#162C54] border-s-4 border-[#2196F3]"
+                        : "hover:bg-[#F8FAFD] dark:hover:bg-[#13264A]/60"
+                    }`}
                   >
                     {/* Avatar */}
                     <div className="relative shrink-0">
                       {other.image ? (
                         <img
                           src={other.image}
-                          alt={other.name || "User"}
-                          className="w-10 h-10 rounded-full object-cover border border-[#90CAF9]"
+                          alt={other.name || t("messages.defaultUser")}
+                          className="w-10 h-10 rounded-full object-cover border border-[#90CAF9] dark:border-[#244785]"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-[#E3F2FD] border border-[#90CAF9] text-[#0D47A1] font-bold text-xs flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] border border-[#90CAF9] dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] font-bold text-xs flex items-center justify-center">
                           {other.name ? other.name.charAt(0).toUpperCase() : "U"}
                         </div>
                       )}
                       {other.isOnline && (
                         <span
-                          className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full shadow-xs"
-                          title="অনলাইন আছেন"
+                          className="absolute bottom-0 end-0 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-[#0F1F3D] rounded-full shadow-xs"
+                          title={t("messages.onlineTooltip")}
                         />
                       )}
                       {conv.unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 bg-red-600 text-white font-black text-[9px] w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-                          {conv.unreadCount}
+                        <span className="absolute -top-1 -end-1 bg-red-600 text-white font-black text-[9px] w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                          {formatNumber(conv.unreadCount)}
                         </span>
                       )}
                     </div>
@@ -694,27 +844,22 @@ export default function MessagesClient({
                     {/* Metadata */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <p className="text-xs font-bold text-[#0D47A1] truncate">
-                          {other.name || "ব্যবহারকারী"}
+                        <p className="text-xs font-bold text-[#0D47A1] dark:text-white truncate">
+                          {other.name || t("messages.defaultUser")}
                         </p>
                         <span className="text-[9px] text-slate-400 whitespace-nowrap shrink-0">
-                          {conv.updatedAt
-                            ? new Date(conv.updatedAt).toLocaleTimeString("bn-BD", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                            : ""}
+                          {formatShortTime(conv.updatedAt)}
                         </span>
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-[11px] text-slate-500 truncate flex-1 min-w-0">
-                          {conv.lastMessage?.text || "কথোপকথন শুরু করুন..."}
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex-1 min-w-0">
+                          {conv.lastMessage?.text || t("messages.startChatHint")}
                         </p>
                         <span
                           className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${roleMeta.badgeClass}`}
                         >
-                          {roleMeta.bn}
+                          {getRoleLabel(other.role)}
                         </span>
                       </div>
                     </div>
@@ -723,15 +868,17 @@ export default function MessagesClient({
               })
             ) : (
               <div className="p-6 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9] flex items-center justify-center mx-auto">
+                <div className="w-12 h-12 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785] flex items-center justify-center mx-auto">
                   <MessageSquare className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-[#0D47A1]">কোনো কথোপকথন নেই</p>
-                  <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                  <p className="text-xs font-bold text-[#0D47A1] dark:text-white">
+                    {t("messages.noConversations")}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
                     {contacts.length === 0 && currentUser?.role !== "super_admin"
-                      ? "আপনার যোগাযোগ তালিকায় কোনো অনুমোদিত ব্যক্তি নেই। বার্তা প্রেরণের জন্য সুপার অ্যাডমিনের অনুমোদনের অপেক্ষা করুন।"
-                      : "নতুন বার্তা পাঠাতে উপরের বাটনে ক্লিক করুন।"}
+                      ? t("messages.noContactsWaitAdmin")
+                      : t("messages.clickNewChatHint")}
                   </p>
                 </div>
               </div>
@@ -741,22 +888,24 @@ export default function MessagesClient({
 
         {/* RIGHT PANE: Active Chat Window */}
         <div
-          className={`flex-1 flex flex-col bg-[#FDFEFE] min-w-0 min-h-0 ${!mobileShowChat ? "hidden md:flex" : "flex"
-            }`}
+          className={`flex-1 flex flex-col bg-[#FDFEFE] dark:bg-[#0B1730] min-w-0 min-h-0 ${
+            !mobileShowChat ? "hidden md:flex" : "flex"
+          }`}
         >
           {activeConversation ? (
             <>
               {/* Chat Window Top Header */}
-              <div className="px-2.5 py-2.5 sm:p-3.5 border-b border-[#90CAF9]/40 bg-white flex items-center justify-between gap-2 shadow-2xs shrink-0">
+              <div className="px-2.5 py-2.5 sm:p-3.5 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] bg-white dark:bg-[#0F1F3D] flex items-center justify-between gap-2 shadow-2xs shrink-0">
                 <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                   {/* Mobile Back Button */}
                   <button
+                    type="button"
                     onClick={() => setMobileShowChat(false)}
-                    className="p-2 sm:px-2.5 sm:py-1.5 bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#90CAF9]/40 rounded-xl text-xs font-bold md:hidden cursor-pointer flex items-center gap-1 border border-[#90CAF9]/50 shadow-2xs shrink-0"
-                    title="কথোপকথন তালিকায় ফিরে যান"
+                    className="p-2 sm:px-2.5 sm:py-1.5 bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40 rounded-xl text-xs font-bold md:hidden cursor-pointer flex items-center gap-1 border border-[#90CAF9]/50 dark:border-[#244785] shadow-2xs shrink-0"
+                    title={t("messages.backToListTitle")}
                   >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span className="hidden xs:inline">ফিরে যান</span>
+                    <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                    <span className="hidden xs:inline">{t("messages.backToList")}</span>
                   </button>
 
                   {/* Recipient Avatar */}
@@ -764,11 +913,11 @@ export default function MessagesClient({
                     {activeConversation.recipient?.image ? (
                       <img
                         src={activeConversation.recipient.image}
-                        alt={activeConversation.recipient.name || "Recipient"}
-                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-[#90CAF9]"
+                        alt={activeConversation.recipient.name || t("messages.defaultUser")}
+                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-[#90CAF9] dark:border-[#244785]"
                       />
                     ) : (
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9] font-bold text-xs flex items-center justify-center">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785] font-bold text-xs flex items-center justify-center">
                         {activeConversation.recipient?.name
                           ? activeConversation.recipient.name.charAt(0).toUpperCase()
                           : "U"}
@@ -776,8 +925,8 @@ export default function MessagesClient({
                     )}
                     {activeConversation.recipient?.isOnline && (
                       <span
-                        className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full shadow-xs"
-                        title="অনলাইন আছেন"
+                        className="absolute bottom-0 end-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-[#0F1F3D] rounded-full shadow-xs"
+                        title={t("messages.onlineTooltip")}
                       />
                     )}
                   </div>
@@ -785,32 +934,28 @@ export default function MessagesClient({
                   {/* Recipient Name, Role & Status */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                      <h3 className="text-xs sm:text-sm font-bold text-[#0D47A1] truncate max-w-[140px] sm:max-w-xs">
-                        {activeConversation.recipient?.name || "ব্যবহারকারী"}
+                      <h3 className="text-xs sm:text-sm font-bold text-[#0D47A1] dark:text-white truncate max-w-[140px] sm:max-w-xs">
+                        {activeConversation.recipient?.name || t("messages.defaultUser")}
                       </h3>
-                      <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9] shrink-0">
-                        {siteConfig.roleLabels?.[activeConversation.recipient?.role]?.bn ||
-                          "ব্যবহারকারী"}
+                      <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785] shrink-0">
+                        {getRoleLabel(activeConversation.recipient?.role)}
                       </span>
                       {activeConversation.recipient?.isOnline ? (
-                        <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 shrink-0">
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 shrink-0">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          <span>অনলাইন</span>
+                          <span>{t("messages.online")}</span>
                         </span>
                       ) : (
                         <span className="hidden sm:inline text-[10px] text-slate-400 shrink-0">
                           {activeConversation.recipient?.lastActiveAt
-                            ? `সর্বশেষ: ${new Date(
-                              activeConversation.recipient.lastActiveAt
-                            ).toLocaleTimeString("bn-BD", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}`
-                            : "অফলাইন"}
+                            ? t("messages.lastSeen", {
+                                time: formatShortTime(activeConversation.recipient.lastActiveAt),
+                              })
+                            : t("messages.offline")}
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] text-slate-400 truncate">
+                    <p className="text-[10px] text-slate-400 truncate" dir="ltr">
                       {activeConversation.recipient?.email}
                     </p>
                   </div>
@@ -819,25 +964,41 @@ export default function MessagesClient({
                 {/* Header Right Actions */}
                 <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                   <div
-                    className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E3F2FD]/60 border border-[#90CAF9]/40 text-[10px] text-[#0D47A1] font-medium"
-                    title="কথোপকথনের বার্তাগুলো ৭ দিন পর স্বয়ংক্রিয়ভাবে মুছে যায়"
+                    className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E3F2FD]/60 dark:bg-[#13264A] border border-[#90CAF9]/40 dark:border-[#244785] text-[10px] text-[#0D47A1] dark:text-[#90CAF9] font-medium"
+                    title={t("messages.autoDeleteTooltip")}
                   >
                     <Clock className="w-3 h-3 text-[#2196F3]" />
-                    <span>৭ দিনে স্বয়ংক্রিয় ডিলিট</span>
+                    <span>{t("messages.autoDeleteNote")}</span>
                   </div>
 
                   <button
+                    type="button"
+                    onClick={handleToggleSoundMute}
+                    className={`p-2 rounded-lg transition cursor-pointer ${
+                      soundMuted
+                        ? "text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#13264A]"
+                        : "text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD]/70 dark:bg-[#13264A] hover:bg-[#E3F2FD]"
+                    }`}
+                    title={soundMuted ? t("messages.unmuteSound") : t("messages.muteSound")}
+                    aria-label={soundMuted ? t("messages.unmuteSound") : t("messages.muteSound")}
+                  >
+                    {soundMuted ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setClearHistoryModalOpen(true)}
-                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                    title="চ্যাট হিস্ট্রি মুছুন"
+                    className="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition cursor-pointer"
+                    title={t("messages.clearHistory")}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => fetchMessages(activeConversation.id)}
-                    className="p-2 text-slate-400 hover:text-[#0D47A1] hover:bg-[#E3F2FD]/50 rounded-lg transition cursor-pointer"
-                    title="রিফ্রেশ করুন"
+                    className="p-2 text-slate-400 hover:text-[#0D47A1] dark:hover:text-white hover:bg-[#E3F2FD]/50 dark:hover:bg-[#13264A] rounded-lg transition cursor-pointer"
+                    title={t("common.refresh")}
                   >
                     <RefreshCw className="w-4 h-4" />
                   </button>
@@ -848,11 +1009,11 @@ export default function MessagesClient({
               <div
                 ref={chatContainerRef}
                 onScroll={handleChatScroll}
-                className="flex-1 overflow-y-auto px-3 py-4 sm:p-4 space-y-3.5 bg-[#F8FAFD]/60 overscroll-contain"
+                className="flex-1 overflow-y-auto px-3 py-4 sm:p-4 space-y-3.5 bg-[#F8FAFD]/60 dark:bg-[#081226]/70 overscroll-contain"
               >
                 {loadingMessages ? (
                   <div className="flex items-center justify-center h-full">
-                    <Loader2 className="w-6 h-6 text-[#0D47A1] animate-spin" />
+                    <Loader2 className="w-6 h-6 text-[#0D47A1] dark:text-[#64B5F6] animate-spin" />
                   </div>
                 ) : messages.length > 0 ? (
                   messages.map((msg) => {
@@ -871,21 +1032,24 @@ export default function MessagesClient({
                     return (
                       <div
                         key={msgId}
-                        className={`flex flex-col group relative ${isSelf ? "items-end" : "items-start"
-                          }`}
+                        className={`flex flex-col group relative ${
+                          isSelf ? "items-end" : "items-start"
+                        }`}
                       >
-                        {/* Wrapper for hover/tap reaction bar, bubble and reaction chips */}
                         <div
-                          className={`relative max-w-[85%] sm:max-w-[75%] lg:max-w-[68%] ${isSelf ? "text-right" : "text-left"
-                            }`}
+                          className={`relative max-w-[85%] sm:max-w-[75%] lg:max-w-[68%] ${
+                            isSelf ? "text-end" : "text-start"
+                          }`}
                         >
                           {/* Quick Reactions Bar */}
                           <div
-                            className={`reaction-container absolute -top-9 ${isSelf ? "right-0" : "left-0"
-                              } z-20 flex items-center gap-0.5 bg-white border border-[#90CAF9]/60 shadow-md rounded-full px-1.5 py-1 transition-all duration-150 ${activeReactionMsgId === msgId
+                            className={`reaction-container absolute -top-9 ${
+                              isSelf ? "end-0" : "start-0"
+                            } z-20 flex items-center gap-0.5 bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/60 dark:border-[#244785] shadow-md rounded-full px-1.5 py-1 transition-all duration-150 ${
+                              activeReactionMsgId === msgId
                                 ? "opacity-100 scale-100 pointer-events-auto"
                                 : "opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto"
-                              }`}
+                            }`}
                           >
                             {REACTION_EMOJIS.map((emoji) => {
                               const hasReacted =
@@ -903,10 +1067,11 @@ export default function MessagesClient({
                                     e.stopPropagation();
                                     handleToggleReaction(msgId, emoji);
                                   }}
-                                  className={`w-7 h-7 sm:w-6 sm:h-6 flex items-center justify-center text-sm sm:text-xs hover:scale-125 transition-transform rounded-full cursor-pointer ${hasReacted
-                                      ? "bg-[#E3F2FD] ring-1 ring-[#2196F3]"
-                                      : "hover:bg-slate-100"
-                                    }`}
+                                  className={`w-7 h-7 sm:w-6 sm:h-6 flex items-center justify-center text-sm sm:text-xs hover:scale-125 transition-transform rounded-full cursor-pointer ${
+                                    hasReacted
+                                      ? "bg-[#E3F2FD] dark:bg-[#162C54] ring-1 ring-[#2196F3]"
+                                      : "hover:bg-slate-100 dark:hover:bg-[#13264A]"
+                                  }`}
                                   title={emoji}
                                 >
                                   {emoji}
@@ -920,19 +1085,18 @@ export default function MessagesClient({
                             onClick={() => {
                               setActiveReactionMsgId((prev) => (prev === msgId ? null : msgId));
                             }}
-                            className={`rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs shadow-xs text-left cursor-pointer sm:cursor-default break-words ${isSelf
-                                ? "bg-[#0D47A1] text-white rounded-br-xs"
-                                : "bg-white text-slate-800 border border-[#90CAF9]/50 rounded-bl-xs"
-                              }`}
+                            className={`rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs shadow-xs text-start cursor-pointer sm:cursor-default break-words ${
+                              isSelf
+                                ? "bg-[#0D47A1] text-white rounded-ee-xs"
+                                : "bg-white dark:bg-[#13264A] text-slate-800 dark:text-slate-100 border border-[#90CAF9]/50 dark:border-[#244785] rounded-es-xs"
+                            }`}
                           >
-                            {/* Text */}
                             {msg.text && (
                               <p className="whitespace-pre-wrap leading-relaxed break-words">
                                 {msg.text}
                               </p>
                             )}
 
-                            {/* Attachment (Image or File) */}
                             {msg.attachment?.url && (
                               <div className="mt-2">
                                 {msg.attachment.type === "image" ? (
@@ -944,7 +1108,7 @@ export default function MessagesClient({
                                   >
                                     <img
                                       src={msg.attachment.url}
-                                      alt="সংযুক্তি"
+                                      alt={t("messages.attachedFile")}
                                       className="max-h-44 sm:max-h-52 w-full rounded-lg object-cover hover:opacity-95"
                                     />
                                   </a>
@@ -953,33 +1117,27 @@ export default function MessagesClient({
                                     href={msg.attachment.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className={`flex items-center gap-2 p-2 rounded-lg text-[11px] font-bold ${isSelf
+                                    className={`flex items-center gap-2 p-2 rounded-lg text-[11px] font-bold ${
+                                      isSelf
                                         ? "bg-white/10 text-white"
-                                        : "bg-[#E3F2FD] text-[#0D47A1]"
-                                      }`}
+                                        : "bg-[#E3F2FD] dark:bg-[#0B1730] text-[#0D47A1] dark:text-[#90CAF9]"
+                                    }`}
                                   >
                                     <Paperclip className="w-3.5 h-3.5 shrink-0" />
                                     <span className="truncate">
-                                      {msg.attachment.fileName || "সংযুক্ত ফাইল"}
+                                      {msg.attachment.fileName || t("messages.attachedFile")}
                                     </span>
                                   </a>
                                 )}
                               </div>
                             )}
 
-                            {/* Timestamp & Read Tick */}
                             <div
-                              className={`flex items-center gap-1 justify-end text-[9px] mt-1 ${isSelf ? "text-blue-200" : "text-slate-400"
-                                }`}
+                              className={`flex items-center gap-1 justify-end text-[9px] mt-1 ${
+                                isSelf ? "text-blue-200" : "text-slate-400"
+                              }`}
                             >
-                              <span>
-                                {msg.createdAt
-                                  ? new Date(msg.createdAt).toLocaleTimeString("bn-BD", {
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })
-                                  : ""}
-                              </span>
+                              <span>{formatShortTime(msg.createdAt)}</span>
                               {isSelf && (
                                 <span>
                                   {msg.isRead ? (
@@ -995,15 +1153,16 @@ export default function MessagesClient({
                           {/* Reaction Badges Below Bubble */}
                           {Object.keys(reactionsMap).length > 0 && (
                             <div
-                              className={`flex flex-wrap gap-1 mt-1 ${isSelf ? "justify-end" : "justify-start"
-                                }`}
+                              className={`flex flex-wrap gap-1 mt-1 ${
+                                isSelf ? "justify-end" : "justify-start"
+                              }`}
                             >
                               {Object.entries(reactionsMap).map(([emoji, reacts]) => {
                                 const myReact = reacts.some(
                                   (r) => String(r.userId) === String(currentUser?.id)
                                 );
                                 const userNames = reacts
-                                  .map((r) => r.userName || "ব্যবহারকারী")
+                                  .map((r) => r.userName || t("messages.defaultUser"))
                                   .join(", ");
                                 return (
                                   <button
@@ -1014,13 +1173,14 @@ export default function MessagesClient({
                                       handleToggleReaction(msgId, emoji);
                                     }}
                                     title={`${userNames} (${reacts.length})`}
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition shadow-2xs cursor-pointer ${myReact
-                                        ? "bg-[#E3F2FD] border-[#2196F3] text-[#0D47A1]"
-                                        : "bg-white/95 border-slate-200 text-slate-700 hover:bg-slate-50"
-                                      }`}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition shadow-2xs cursor-pointer ${
+                                      myReact
+                                        ? "bg-[#E3F2FD] dark:bg-[#162C54] border-[#2196F3] text-[#0D47A1] dark:text-white"
+                                        : "bg-white/95 dark:bg-[#0F1F3D] border-slate-200 dark:border-[#244785] text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                                    }`}
                                   >
                                     <span>{emoji}</span>
-                                    <span>{reacts.length}</span>
+                                    <span>{formatNumber(reacts.length)}</span>
                                   </button>
                                 );
                               })}
@@ -1033,11 +1193,11 @@ export default function MessagesClient({
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center text-center p-4 sm:p-6 space-y-2">
                     <Sparkles className="w-8 h-8 text-[#2196F3]" />
-                    <p className="text-xs font-bold text-[#0D47A1]">
-                      কোনো পূর্ববর্তী বার্তা পাওয়া যায়নি
+                    <p className="text-xs font-bold text-[#0D47A1] dark:text-white">
+                      {t("messages.noPriorMessages")}
                     </p>
-                    <p className="text-[11px] text-slate-500 max-w-sm">
-                      নিচের বার্তা বাক্সে লিখে সহজে ইসলামিক সম্ভাষণ বা প্রশ্নের মাধ্যমে আলোচনা শুরু করুন।
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm">
+                      {t("messages.noPriorMessagesDesc")}
                     </p>
                   </div>
                 )}
@@ -1045,14 +1205,16 @@ export default function MessagesClient({
               </div>
 
               {/* Quick Islamic Phrases */}
-              <div className="px-3 sm:px-4 py-1.5 bg-white border-t border-[#90CAF9]/30 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-                <span className="text-[10px] text-slate-400 shrink-0">দ্রুত বার্তা:</span>
-                {QUICK_PHRASES.map((phrase) => (
+              <div className="px-3 sm:px-4 py-1.5 bg-white dark:bg-[#0F1F3D] border-t border-[#90CAF9]/30 dark:border-[#1E3A6D] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+                <span className="text-[10px] text-slate-400 shrink-0">
+                  {t("messages.quickPhrasesLabel")}
+                </span>
+                {quickPhrases.map((phrase) => (
                   <button
                     key={phrase}
                     type="button"
                     onClick={() => setInputText((prev) => (prev ? `${prev} ${phrase}` : phrase))}
-                    className="text-[10px] font-semibold text-[#0D47A1] bg-[#E3F2FD]/50 hover:bg-[#E3F2FD] border border-[#90CAF9]/40 rounded-full px-2.5 py-1 sm:py-0.5 whitespace-nowrap transition cursor-pointer shrink-0"
+                    className="text-[10px] font-semibold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD]/50 dark:bg-[#13264A] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] border border-[#90CAF9]/40 dark:border-[#244785] rounded-full px-2.5 py-1 sm:py-0.5 whitespace-nowrap transition cursor-pointer shrink-0"
                   >
                     {phrase}
                   </button>
@@ -1061,13 +1223,15 @@ export default function MessagesClient({
 
               {/* Attachment Preview Box */}
               {attachment && (
-                <div className="px-3 sm:px-4 py-2 bg-blue-50/70 border-t border-blue-200 flex items-center justify-between gap-2 text-xs text-[#0D47A1] shrink-0">
+                <div className="px-3 sm:px-4 py-2 bg-blue-50/70 dark:bg-[#13264A] border-t border-blue-200 dark:border-[#244785] flex items-center justify-between gap-2 text-xs text-[#0D47A1] dark:text-[#90CAF9] shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <Paperclip className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
                     <span className="font-bold truncate">{attachment.fileName}</span>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setAttachment(null)}
+                    aria-label={t("common.close")}
                     className="text-red-500 hover:text-red-700 p-1 cursor-pointer shrink-0"
                   >
                     <X className="w-4 h-4" />
@@ -1077,29 +1241,28 @@ export default function MessagesClient({
 
               {/* Message Input Area with Emoji Picker */}
               <div className="relative shrink-0">
-                {/* Floating Emoji Picker Popover */}
                 {showEmojiPicker && (
                   <div
                     ref={emojiPickerRef}
-                    className="absolute bottom-full left-2 right-2 sm:left-3 sm:right-auto mb-2 sm:w-80 bg-white rounded-2xl shadow-xl border border-[#90CAF9]/60 p-3 z-30 animate-in fade-in slide-in-from-bottom-2 duration-150"
+                    className="absolute bottom-full start-2 end-2 sm:start-3 sm:end-auto mb-2 sm:w-80 bg-white dark:bg-[#0F1F3D] rounded-2xl shadow-xl border border-[#90CAF9]/60 dark:border-[#244785] p-3 z-30 animate-in fade-in slide-in-from-bottom-2 duration-150"
                   >
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                      <span className="text-xs font-bold text-[#0D47A1] flex items-center gap-1.5">
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-[#1E3A6D]">
+                      <span className="text-xs font-bold text-[#0D47A1] dark:text-white flex items-center gap-1.5">
                         <Smile className="w-3.5 h-3.5 text-[#2196F3]" />
-                        <span>ইমোজি বাছাই করুন</span>
+                        <span>{t("messages.chooseEmoji")}</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowEmojiPicker(false)}
-                        className="text-slate-400 hover:text-slate-600 p-1 rounded-md cursor-pointer"
-                        title="বন্ধ করুন"
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-md cursor-pointer"
+                        title={t("common.close")}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
-                    <div className="space-y-3 max-h-52 sm:max-h-56 overflow-y-auto pr-1">
-                      {EMOJI_CATEGORIES.map((cat) => (
+                    <div className="space-y-3 max-h-52 sm:max-h-56 overflow-y-auto pe-1">
+                      {emojiCategories.map((cat) => (
                         <div key={cat.name}>
                           <p className="text-[10px] font-bold text-slate-400 mb-1.5">{cat.name}</p>
                           <div className="grid grid-cols-5 gap-1">
@@ -1110,7 +1273,7 @@ export default function MessagesClient({
                                 onClick={() => {
                                   setInputText((prev) => (prev ? `${prev} ${emoji}` : emoji));
                                 }}
-                                className="h-9 sm:h-8 flex items-center justify-center text-lg hover:bg-[#E3F2FD] rounded-xl transition cursor-pointer hover:scale-110"
+                                className="h-9 sm:h-8 flex items-center justify-center text-lg hover:bg-[#E3F2FD] dark:hover:bg-[#13264A] rounded-xl transition cursor-pointer hover:scale-110"
                               >
                                 {emoji}
                               </button>
@@ -1124,16 +1287,15 @@ export default function MessagesClient({
 
                 <form
                   onSubmit={handleSendMessage}
-                  className="p-2 sm:p-3 bg-white border-t border-[#90CAF9]/40 flex items-end gap-1.5 sm:gap-2"
+                  className="p-2 sm:p-3 bg-white dark:bg-[#0F1F3D] border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] flex items-end gap-1.5 sm:gap-2"
                 >
-                  {/* File Attachment Button */}
                   <div className="shrink-0">
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploadingAttachment}
-                      className="p-2 sm:p-2.5 text-slate-500 hover:text-[#0D47A1] hover:bg-[#E3F2FD] rounded-xl transition cursor-pointer"
-                      title="ফাইল বা ছবি সংযুক্তি করুন"
+                      className="p-2 sm:p-2.5 text-slate-500 dark:text-slate-400 hover:text-[#0D47A1] dark:hover:text-white hover:bg-[#E3F2FD] dark:hover:bg-[#13264A] rounded-xl transition cursor-pointer"
+                      title={t("messages.attachTooltip")}
                     >
                       {uploadingAttachment ? (
                         <Loader2 className="w-4 h-4 animate-spin text-[#2196F3]" />
@@ -1149,20 +1311,19 @@ export default function MessagesClient({
                     />
                   </div>
 
-                  {/* Emoji Picker Toggle Button */}
                   <button
                     type="button"
                     onClick={() => setShowEmojiPicker((prev) => !prev)}
-                    className={`p-2 sm:p-2.5 rounded-xl transition cursor-pointer shrink-0 ${showEmojiPicker
-                        ? "bg-[#E3F2FD] text-[#0D47A1]"
-                        : "text-slate-500 hover:text-[#0D47A1] hover:bg-[#E3F2FD]"
-                      }`}
-                    title="ইমোজি"
+                    className={`p-2 sm:p-2.5 rounded-xl transition cursor-pointer shrink-0 ${
+                      showEmojiPicker
+                        ? "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9]"
+                        : "text-slate-500 dark:text-slate-400 hover:text-[#0D47A1] dark:hover:text-white hover:bg-[#E3F2FD] dark:hover:bg-[#13264A]"
+                    }`}
+                    title={t("messages.emojiTooltip")}
                   >
                     <Smile className="w-4 h-4" />
                   </button>
 
-                  {/* Textarea */}
                   <textarea
                     rows={1}
                     value={inputText}
@@ -1173,21 +1334,20 @@ export default function MessagesClient({
                         handleSendMessage();
                       }
                     }}
-                    placeholder="আপনার বার্তা লিখুন..."
-                    className="flex-1 min-w-0 max-h-28 p-2 sm:p-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] resize-none"
+                    placeholder={t("messages.typeMessage")}
+                    className="flex-1 min-w-0 max-h-28 p-2 sm:p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] resize-none"
                   />
 
-                  {/* Send Button */}
                   <button
                     type="submit"
                     disabled={sending || (!inputText.trim() && !attachment)}
                     className="p-2 sm:p-2.5 bg-[#0D47A1] hover:bg-[#2196F3] disabled:opacity-40 text-white rounded-xl shadow-xs transition cursor-pointer shrink-0"
-                    title="বার্তা পাঠান"
+                    title={t("messages.sendTooltip")}
                   >
                     {sending ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
-                      <Send className="w-4 h-4" />
+                      <Send className="w-4 h-4 rtl:rotate-180" />
                     )}
                   </button>
                 </form>
@@ -1196,23 +1356,24 @@ export default function MessagesClient({
           ) : (
             /* Empty State when no conversation is selected */
             <div className="h-full flex flex-col items-center justify-center p-6 sm:p-8 text-center space-y-4">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9] flex items-center justify-center shadow-xs">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785] flex items-center justify-center shadow-xs">
                 <MessageSquare className="w-7 h-7 sm:w-8 sm:h-8" />
               </div>
               <div className="max-w-md space-y-1.5">
-                <h3 className="text-sm sm:text-base font-bold text-[#0D47A1]">
-                  একটি কথোপকথন নির্বাচন করুন
+                <h3 className="text-sm sm:text-base font-bold text-[#0D47A1] dark:text-white">
+                  {t("messages.selectConversation")}
                 </h3>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  বামের তালিকা থেকে যেকোনো কথোপকথনে ক্লিক করুন অথবা উপরের &ldquo;নতুন বার্তা&rdquo; বাটন ব্যবহার করে অনুমোদিত শিক্ষকদের বা শিক্ষার্থীদের বার্তা পাঠান।
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {t("messages.selectConversationDesc")}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setNewChatModalOpen(true)}
                 className="btn-primary py-2 px-5 text-xs flex items-center gap-1.5 shadow-xs"
               >
                 <Plus className="w-4 h-4" />
-                <span>নতুন কথোপকথন শুরু করুন</span>
+                <span>{t("messages.startNewConversation")}</span>
               </button>
             </div>
           )}
@@ -1222,15 +1383,20 @@ export default function MessagesClient({
       {/* MODAL 1: New Chat Contact Selector */}
       {newChatModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full border border-[#90CAF9] shadow-2xl p-4 sm:p-5 space-y-4 animate-in fade-in duration-150 max-h-[88dvh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 pb-3 shrink-0">
-              <h3 className="text-xs sm:text-sm font-bold text-[#0D47A1] flex items-center gap-2">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-t-2xl sm:rounded-2xl max-w-md w-full border border-[#90CAF9] dark:border-[#244785] shadow-2xl p-4 sm:p-5 space-y-4 animate-in fade-in duration-150 max-h-[88dvh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-3 shrink-0">
+              <h3 className="text-xs sm:text-sm font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-[#2196F3] shrink-0" />
-                <span>নতুন বার্তা প্রেরণের প্রাপক নির্বাচন</span>
+                <span>{t("messages.selectRecipientTitle")}</span>
               </h3>
               <button
-                onClick={() => setNewChatModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setNewChatModalOpen(false);
+                  setContactSearch("");
+                }}
+                aria-label={t("common.close")}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1239,57 +1405,62 @@ export default function MessagesClient({
             <div className="space-y-2 shrink-0">
               <input
                 type="text"
-                placeholder="প্রাপকের নাম বা ইমেইল খুঁজুন..."
-                onChange={(e) => {
-                  const q = e.target.value.toLowerCase();
-                  // local filter
-                }}
-                className="w-full px-3 py-2 border border-[#90CAF9]/50 rounded-xl bg-[#E3F2FD]/20 text-xs"
+                value={contactSearch}
+                onChange={(e) => setContactSearch(e.target.value)}
+                placeholder={t("messages.contactSearchPlaceholder")}
+                className="w-full px-3 py-2 border border-[#90CAF9]/50 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
               />
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#90CAF9]/20 overscroll-contain">
-              {contacts.length > 0 ? (
-                contacts.map((contact) => (
+            <div className="flex-1 overflow-y-auto divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D] overscroll-contain">
+              {filteredContacts.length > 0 ? (
+                filteredContacts.map((contact) => (
                   <button
                     key={contact.id}
+                    type="button"
                     onClick={() => handleStartConversationWithContact(contact.id)}
-                    className="w-full p-2.5 text-left flex items-center gap-3 hover:bg-[#E3F2FD]/50 rounded-xl transition cursor-pointer"
+                    className="w-full p-2.5 text-start flex items-center gap-3 hover:bg-[#E3F2FD]/50 dark:hover:bg-[#13264A] rounded-xl transition cursor-pointer"
                   >
                     <div className="relative shrink-0">
                       {contact.image ? (
                         <img
                           src={contact.image}
                           alt={contact.name}
-                          className="w-9 h-9 rounded-full object-cover border border-[#90CAF9]"
+                          className="w-9 h-9 rounded-full object-cover border border-[#90CAF9] dark:border-[#244785]"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-[#E3F2FD] border border-[#90CAF9] text-[#0D47A1] font-bold text-xs flex items-center justify-center">
-                          {contact.name.charAt(0)}
+                        <div className="w-9 h-9 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] border border-[#90CAF9] dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] font-bold text-xs flex items-center justify-center">
+                          {contact.name.charAt(0).toUpperCase()}
                         </div>
                       )}
                       {contact.isOnline && (
                         <span
-                          className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full shadow-xs"
-                          title="অনলাইন আছেন"
+                          className="absolute bottom-0 end-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-[#0F1F3D] rounded-full shadow-xs"
+                          title={t("messages.onlineTooltip")}
                         />
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-[#0D47A1] truncate">{contact.name}</p>
-                      <p className="text-[10px] text-slate-400 truncate">{contact.email}</p>
+                      <p className="text-xs font-bold text-[#0D47A1] dark:text-white truncate">
+                        {contact.name}
+                      </p>
+                      <p className="text-[10px] text-slate-400 truncate" dir="ltr">
+                        {contact.email}
+                      </p>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9] shrink-0">
-                      {siteConfig.roleLabels?.[contact.role]?.bn || contact.role}
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785] shrink-0">
+                      {getRoleLabel(contact.role)}
                     </span>
                   </button>
                 ))
               ) : (
                 <div className="p-6 text-center space-y-2">
                   <Lock className="w-6 h-6 text-amber-500 mx-auto" />
-                  <p className="text-xs font-bold text-slate-700">কোনো অনুমোদিত যোগাযোগ নেই</p>
-                  <p className="text-[11px] text-slate-500">
-                    প্রতিষ্ঠানিক নিরাপত্তা নীতির অংশ হিসেবে সুপার অ্যাডমিনের অনুমোদন ছাড়া সরাসরি কাউকে বার্তা পাঠানো যায় না।
+                  <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {t("messages.noApprovedContactsTitle")}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {t("messages.noApprovedContactsDesc")}
                   </p>
                 </div>
               )}
@@ -1301,64 +1472,65 @@ export default function MessagesClient({
       {/* MODAL 2: Super Admin Contact Permission Management */}
       {adminModalOpen && currentUser?.role === "super_admin" && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full border border-[#90CAF9] shadow-2xl p-4 sm:p-6 space-y-4 sm:space-y-5 animate-in fade-in duration-150 max-h-[92dvh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 pb-3 shrink-0 gap-2">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full border border-[#90CAF9] dark:border-[#244785] shadow-2xl p-4 sm:p-6 space-y-4 sm:space-y-5 animate-in fade-in duration-150 max-h-[92dvh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-3 shrink-0 gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Shield className="w-5 h-5 text-[#0D47A1] shrink-0" />
-                <h3 className="text-sm sm:text-base font-black text-[#0D47A1] truncate">
-                  সুপার অ্যাডমিন: যোগাযোগ অনুমতি ব্যবস্থাপনা
+                <Shield className="w-5 h-5 text-[#0D47A1] dark:text-[#64B5F6] shrink-0" />
+                <h3 className="text-sm sm:text-base font-black text-[#0D47A1] dark:text-white truncate">
+                  {t("messages.permissionsModalTitle")}
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setAdminModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 cursor-pointer shrink-0"
+                aria-label={t("common.close")}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Grant Permission Form */}
             <form
               onSubmit={handleGrantPermission}
-              className="p-3 sm:p-4 rounded-xl bg-[#E3F2FD]/40 border border-[#90CAF9]/60 space-y-3 shrink-0"
+              className="p-3 sm:p-4 rounded-xl bg-[#E3F2FD]/40 dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] space-y-3 shrink-0"
             >
-              <p className="text-xs font-bold text-[#0D47A1]">
-                নতুন ব্যবহারকারীদ্বয়ের মধ্যে বার্তা প্রেরণের অনুমতি প্রদান করুন:
+              <p className="text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                {t("messages.grantHeading")}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    প্রথম ব্যবহারকারী (User A) *
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    {t("messages.firstUserLabel")}
                   </label>
                   <select
                     required
                     value={selectedUserA}
                     onChange={(e) => setSelectedUserA(e.target.value)}
-                    className="w-full p-2 border border-[#90CAF9]/60 rounded-lg text-xs bg-white"
+                    className="w-full p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg text-xs bg-white dark:bg-[#0B1730] text-slate-800 dark:text-white"
                   >
-                    <option value="">ব্যবহারকারী নির্বাচন করুন</option>
+                    <option value="">{t("messages.selectUserOption")}</option>
                     {allUsersList.map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.name} ({siteConfig.roleLabels?.[u.role]?.bn || u.role} - {u.email})
+                        {u.name} ({getRoleLabel(u.role)} - {u.email})
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    দ্বিতীয় ব্যবহারকারী (User B) *
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    {t("messages.secondUserLabel")}
                   </label>
                   <select
                     required
                     value={selectedUserB}
                     onChange={(e) => setSelectedUserB(e.target.value)}
-                    className="w-full p-2 border border-[#90CAF9]/60 rounded-lg text-xs bg-white"
+                    className="w-full p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg text-xs bg-white dark:bg-[#0B1730] text-slate-800 dark:text-white"
                   >
-                    <option value="">ব্যবহারকারী নির্বাচন করুন</option>
+                    <option value="">{t("messages.selectUserOption")}</option>
                     {allUsersList.map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.name} ({siteConfig.roleLabels?.[u.role]?.bn || u.role} - {u.email})
+                        {u.name} ({getRoleLabel(u.role)} - {u.email})
                       </option>
                     ))}
                   </select>
@@ -1376,44 +1548,51 @@ export default function MessagesClient({
                   ) : (
                     <UserCheck className="w-3.5 h-3.5" />
                   )}
-                  <span>অনুমতি অনুমোদন করুন</span>
+                  <span>{t("messages.grantBtn")}</span>
                 </button>
               </div>
             </form>
 
             {/* Approved Permissions List */}
-            <div className="flex-1 overflow-y-auto space-y-2 border border-[#90CAF9]/30 rounded-xl p-2.5 sm:p-3 overscroll-contain">
-              <p className="text-xs font-bold text-[#0D47A1] mb-2">
-                বর্তমানে অনুমোদিত যোগাযোগের তালিকা ({permissionsList.length}টি জোড়া):
+            <div className="flex-1 overflow-y-auto space-y-2 border border-[#90CAF9]/30 dark:border-[#1E3A6D] rounded-xl p-2.5 sm:p-3 overscroll-contain">
+              <p className="text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-2">
+                {t("messages.approvedListHeading", {
+                  count: formatNumber(permissionsList.length),
+                })}
               </p>
 
               {permissionsList.length > 0 ? (
                 permissionsList.map((perm) => (
                   <div
                     key={perm.id}
-                    className="p-2.5 sm:p-3 rounded-xl border border-[#90CAF9]/40 bg-white flex items-center justify-between gap-2 text-xs"
+                    className="p-2.5 sm:p-3 rounded-xl border border-[#90CAF9]/40 dark:border-[#1E3A6D] bg-white dark:bg-[#13264A] flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 flex-wrap">
-                      <div className="text-left min-w-0">
-                        <p className="font-bold text-[#0D47A1] truncate">{perm.userA.name}</p>
-                        <span className="text-[10px] text-slate-500">
-                          {siteConfig.roleLabels?.[perm.userA.role]?.bn || perm.userA.role}
+                      <div className="text-start min-w-0">
+                        <p className="font-bold text-[#0D47A1] dark:text-white truncate">
+                          {perm.userA.name}
+                        </p>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {getRoleLabel(perm.userA.role)}
                         </span>
                       </div>
                       <span className="text-[#2196F3] font-black text-sm shrink-0">⇄</span>
-                      <div className="text-left min-w-0">
-                        <p className="font-bold text-[#0D47A1] truncate">{perm.userB.name}</p>
-                        <span className="text-[10px] text-slate-500">
-                          {siteConfig.roleLabels?.[perm.userB.role]?.bn || perm.userB.role}
+                      <div className="text-start min-w-0">
+                        <p className="font-bold text-[#0D47A1] dark:text-white truncate">
+                          {perm.userB.name}
+                        </p>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {getRoleLabel(perm.userB.role)}
                         </span>
                       </div>
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => handleRevokePermission(perm.id)}
                       disabled={revokingId === perm.id}
-                      className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer shrink-0"
-                      title="অনুমতি প্রত্যাহার করুন"
+                      className="p-2 text-red-500 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition cursor-pointer shrink-0"
+                      title={t("messages.revokeTitle")}
                     >
                       {revokingId === perm.id ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -1424,8 +1603,8 @@ export default function MessagesClient({
                   </div>
                 ))
               ) : (
-                <div className="p-8 text-center text-xs text-slate-500">
-                  বর্তমানে কোনো অনুমোদিত যোগাযোগের রেকর্ড নেই।
+                <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {t("messages.noPermissionsYet")}
                 </div>
               )}
             </div>
@@ -1436,24 +1615,24 @@ export default function MessagesClient({
       {/* Clear Chat History Confirmation Modal */}
       {clearHistoryModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-[#90CAF9]/40 animate-in fade-in zoom-in-95 duration-150">
-            <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-sm w-full p-5 shadow-xl border border-[#90CAF9]/40 dark:border-[#244785] animate-in fade-in zoom-in-95 duration-150">
+            <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-3">
               <Trash2 className="w-5 h-5" />
             </div>
-            <h3 className="text-sm font-bold text-slate-800 text-center mb-1">
-              চ্যাট হিস্ট্রি মুছবেন?
+            <h3 className="text-sm font-bold text-slate-800 dark:text-white text-center mb-1">
+              {t("messages.clearModalTitle")}
             </h3>
-            <p className="text-xs text-slate-500 text-center mb-4 leading-relaxed">
-              আপনি কি নিশ্চিত যে এই কথোপকথনের সমস্ত বার্তা মুছে ফেলতে চান? এটি মুছে ফেলার পর আর পুনরুদ্ধার করা যাবে না।
+            <p className="text-xs text-slate-500 dark:text-slate-300 text-center mb-4 leading-relaxed">
+              {t("messages.clearModalDesc")}
             </p>
             <div className="flex items-center gap-2 justify-end">
               <button
                 type="button"
                 onClick={() => setClearHistoryModalOpen(false)}
                 disabled={clearingHistory}
-                className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer flex-1"
+                className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#13264A] rounded-xl transition cursor-pointer flex-1"
               >
-                বাতিল
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -1464,12 +1643,12 @@ export default function MessagesClient({
                 {clearingHistory ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>মুছছে...</span>
+                    <span>{t("messages.clearing")}</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>হ্যাঁ, মুছে ফেলুন</span>
+                    <span>{t("messages.confirmClearBtn")}</span>
                   </>
                 )}
               </button>

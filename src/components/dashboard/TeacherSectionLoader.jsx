@@ -7,6 +7,7 @@ import {
   fetchStudentAttendanceServer,
   fetchTeacherDailyAttendanceServer,
   fetchTeacherLeavesServer,
+  fetchLeavePolicyServer,
   getServerSessionUser,
 } from "@/lib/express-server";
 
@@ -21,6 +22,7 @@ export default async function TeacherSectionLoader({ section = "overview" }) {
     initialAttendanceLogs,
     teacherAttData,
     initialTeacherLeaves,
+    initialLeavePolicy,
   ] = await Promise.all([
     fetchManagedCoursesServer({ user: sessionUser }),
     fetchPublishedCoursesServer(),
@@ -29,6 +31,7 @@ export default async function TeacherSectionLoader({ section = "overview" }) {
     fetchStudentAttendanceServer(),
     fetchTeacherDailyAttendanceServer(),
     fetchTeacherLeavesServer(),
+    fetchLeavePolicyServer(),
   ]);
 
   const initialEnrollments = (Array.isArray(rawEnrollments) ? rawEnrollments : []).map((enr) => ({
@@ -39,8 +42,8 @@ export default async function TeacherSectionLoader({ section = "overview" }) {
     studentEmail: enr.userEmail,
     courseId: enr.courseSlug,
     courseTitle: enr.courseTitle,
-    teacherName: enr.teacherName || sessionUser?.name || "উস্তাদ",
-    enrolledAt: enr.approvedAt ? new Date(enr.approvedAt).toLocaleDateString("bn-BD") : "—",
+    teacherName: enr.teacherName || sessionUser?.name || "",
+    enrolledAt: enr.approvedAt || "",
     progress: enr.progress || 0,
   }));
 
@@ -62,6 +65,7 @@ export default async function TeacherSectionLoader({ section = "overview" }) {
         }
       }
       initialTeacherLeaves={initialTeacherLeaves}
+      initialLeavePolicy={initialLeavePolicy}
     />
   );
 }

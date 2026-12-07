@@ -2,27 +2,22 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useReactToPrint } from "react-to-print";
 import {
   DollarSign,
   TrendingUp,
   TrendingDown,
-  Layers,
-  Plus,
   Search,
   Printer,
   Trash2,
-  Eye,
   Calendar,
   CreditCard,
   FileText,
   Tag,
-  ArrowRight,
   RefreshCw,
-  Check,
   X,
   Building,
   CheckCircle,
-  HelpCircle,
   UserCheck,
   BarChart3,
   Loader2,
@@ -34,6 +29,7 @@ import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function AdminFinanceClient({
   sessionUser = null,
@@ -41,8 +37,10 @@ export default function AdminFinanceClient({
   initialCategories = [],
   initialMetrics = { totalIncome: 0, totalExpense: 0, netBalance: 0 },
 }) {
+  const { lang, t, dir, formatNumber } = useLanguage();
+
   const [transactions, setTransactions] = useState(initialTransactions);
-  const [categories, setCategories] = useState(initialCategories);
+  const [categories] = useState(initialCategories);
   const [metrics, setMetrics] = useState(initialMetrics);
   const [loading, setLoading] = useState(false);
   const didMountFiltersRef = useRef(false);
@@ -80,7 +78,7 @@ export default function AdminFinanceClient({
     amount: "",
     currency: "BDT",
     date: new Date().toISOString().split("T")[0],
-    paymentMethod: "ব্যাংক ট্রান্সফার",
+    paymentMethod: "Bank Transfer",
     reference: "",
     note: "",
     paidTo: "",
@@ -100,6 +98,49 @@ export default function AdminFinanceClient({
   const [lookingUpTeacher, setLookingUpTeacher] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState(null);
 
+  const voucherPrintRef = useRef(null);
+
+  const formatMoney = (amount, currency = "BDT") => {
+    const num = Number(amount || 0);
+    const symbol = String(currency || "BDT").toUpperCase() === "USD" ? "$" : "৳";
+    return `${symbol}${formatNumber(num)}`;
+  };
+
+  const formatPaymentMethod = (rawMethod) => {
+    const m = String(rawMethod || "").trim().toLowerCase();
+    if (!m) return "—";
+    if (m.includes("ব্যাংক") || m.includes("bank")) return t("finance.paymentMethodBank");
+    if (m.includes("স্ট্রাইপ") || m.includes("কার্ড") || m.includes("card") || m.includes("stripe")) {
+      return t("finance.paymentMethodCard");
+    }
+    if (m.includes("ক্যাশ") || m.includes("নগদ") || m.includes("cash")) {
+      return t("finance.paymentMethodCash");
+    }
+    if (m.includes("মোবাইল") || m.includes("mobile") || m.includes("wallet")) {
+      return t("finance.paymentMethodMobile");
+    }
+    return rawMethod;
+  };
+
+  const voucherHeaderPrimary =
+    lang === "ar"
+      ? siteConfig.documents.voucherHeaderAr
+      : lang === "bn"
+      ? siteConfig.documents.voucherHeaderBn
+      : siteConfig.documents.voucherHeaderEn;
+
+  const voucherHeaderSecondary =
+    lang === "en"
+      ? siteConfig.documents.voucherHeaderAr
+      : siteConfig.documents.voucherHeaderEn;
+
+  const voucherSubtitle =
+    lang === "ar"
+      ? siteConfig.documents.voucherSubtitleAr
+      : lang === "bn"
+      ? siteConfig.documents.voucherSubtitleBn
+      : siteConfig.documents.voucherSubtitleEn;
+
   const handleLookupTeacher = async (queryOverride) => {
     const q = typeof queryOverride === "string" ? queryOverride : teacherLookupQuery;
     setLookingUpTeacher(true);
@@ -115,13 +156,13 @@ export default function AdminFinanceClient({
         if (list.length === 1 && q.trim()) {
           handleSelectTeacher(list[0]);
         } else if (list.length === 0) {
-          toast.info("এই আইডি বা ইমেইলে কোনো শিক্ষক পাওয়া যায়নি।");
+          toast.info(t("finance.teacherNotFound"));
         }
       } else {
-        toast.error(data.message || "শিক্ষকের তথ্য খুঁজতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("finance.teacherLookupFailed"));
       }
     } catch {
-      toast.error("সার্ভার সংযোগে সমস্যা হয়েছে।");
+      toast.error(t("finance.serverError"));
     } finally {
       setLookingUpTeacher(false);
     }
@@ -142,7 +183,12 @@ export default function AdminFinanceClient({
       recipientDepartment: teacher.department || "",
       recipientDesignation: teacher.designation || "",
     }));
-    toast.success(`${teacher.name} (${teacher.teacherId || teacher.email}) যুক্ত করা হয়েছে!`);
+    toast.success(
+      t("finance.teacherLinked", {
+        name: teacher.name || "",
+        id: teacher.teacherId || teacher.email || "",
+      })
+    );
   };
 
   const handleClearSelectedTeacher = () => {
@@ -159,8 +205,6 @@ export default function AdminFinanceClient({
       recipientDesignation: "",
     }));
   };
-
-  const voucherPrintRef = useRef(null);
 
   // Fetch Transactions & Metrics (user-triggered filters & mutations)
   const fetchTransactions = async (overrides = {}) => {
@@ -185,7 +229,7 @@ export default function AdminFinanceClient({
       }
     } catch (err) {
       console.error("Failed to load transactions:", err);
-      toast.error("লেনদেন তালিকা লোড করা যায়নি।");
+      toast.error(t("finance.loadLedgerFailed"));
     } finally {
       setLoading(false);
     }
@@ -215,7 +259,7 @@ export default function AdminFinanceClient({
       amount: "",
       currency: "BDT",
       date: new Date().toISOString().split("T")[0],
-      paymentMethod: "ব্যাংক ট্রান্সফার",
+      paymentMethod: "Bank Transfer",
       reference: "",
       note: "",
       paidTo: "",
@@ -235,11 +279,11 @@ export default function AdminFinanceClient({
   const handleSaveTransaction = async (e) => {
     e.preventDefault();
     if (!formData.amount || Number(formData.amount) <= 0) {
-      toast.error("সঠিক টাকার পরিমাণ প্রদান করুন।");
+      toast.error(t("finance.invalidAmount"));
       return;
     }
     if (!formData.categoryName) {
-      toast.error("লেনদেনের খাত নির্বাচন করুন।");
+      toast.error(t("finance.selectCategoryRequired"));
       return;
     }
 
@@ -259,21 +303,21 @@ export default function AdminFinanceClient({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || "লেনদেন সফলভাবে লিপিবদ্ধ করা হয়েছে!");
+        toast.success(data.message || t("finance.saveSuccess"));
         setEntryModalOpen(false);
         fetchTransactions();
       } else {
-        toast.error(data.message || "লেনদেন এন্ট্রি ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("finance.saveFailed"));
       }
     } catch (err) {
       console.error("Save transaction error:", err);
-      toast.error("সার্ভার সংযোগে সমস্যা।");
+      toast.error(t("finance.serverError"));
     } finally {
       setSubmittingEntry(false);
     }
   };
 
-  // Open Gmail-Gated Voucher Delete Modal
+  // Open Email-Gated Voucher Delete Modal
   const openDeleteModal = (tx) => {
     setDeleteTargetTx(tx);
     setDeleteConfirmEmail("");
@@ -285,7 +329,7 @@ export default function AdminFinanceClient({
     setDeleteConfirmEmail("");
   };
 
-  // Delete Transaction (only after exact Gmail verification)
+  // Delete Transaction (only after exact Email verification)
   const handleConfirmDeleteTransaction = async (e) => {
     e.preventDefault();
     if (!deleteTargetTx?._id || !isDeleteEmailMatched) return;
@@ -302,46 +346,45 @@ export default function AdminFinanceClient({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success("ভাউচার ও লেনদেন স্থায়ীভাবে মুছে ফেলা হয়েছে।");
+        toast.success(t("finance.deleteSuccess"));
         setDeleteTargetTx(null);
         setDeleteConfirmEmail("");
         fetchTransactions();
       } else {
-        toast.error(data.message || "মুছতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("finance.deleteFailed"));
       }
     } catch (err) {
       console.error("Delete transaction error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("finance.serverError"));
     } finally {
       setDeletingTx(false);
     }
   };
 
-  // Print Voucher
-  const handlePrint = () => {
-    if (typeof window !== "undefined") {
-      window.print();
-    }
-  };
+  // Print A4 Voucher cleanly using react-to-print
+  const handlePrint = useReactToPrint({
+    contentRef: voucherPrintRef,
+    documentTitle: `Voucher-${viewingVoucher?.voucherNo || "Receipt"}`,
+  });
 
   return (
     <div className="space-y-6 font-bornomala pb-10">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-[#90CAF9]/60 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-2xs">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-400 mb-1">
-            <Link href="/dashboard/admin" className="text-[#2196F3] hover:underline">
-              অ্যাডমিন ড্যাশবোর্ড
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-400 dark:text-slate-400 mb-1">
+            <Link href="/dashboard/admin" className="text-[#2196F3] dark:text-[#64B5F6] hover:underline">
+              {t("finance.breadcrumbDashboard")}
             </Link>
             <span>/</span>
-            <span className="text-[#0D47A1]">অর্থ ও হিসাব ব্যবস্থাপনা</span>
+            <span className="text-[#0D47A1] dark:text-[#90CAF9]">{t("finance.breadcrumbFinance")}</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] flex items-center gap-2">
-            <DollarSign className="w-6 h-6 text-[#2196F3]" />
-            <span>অর্থ ও হিসাব ব্যবস্থাপনা হাব (Finance & Ledger)</span>
+          <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] dark:text-white flex items-center gap-2">
+            <DollarSign className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("finance.hubTitle")}</span>
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            মাদরাসার আয়-ব্যয় ট্রানজেকশন লেজার, তহবিল স্থিতি এবং ভাউচার রসিদ প্রিন্ট
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+            {t("finance.hubSubtitle")}
           </p>
         </div>
 
@@ -350,91 +393,106 @@ export default function AdminFinanceClient({
             href="/dashboard/admin/finance/reports"
             className="btn-outline py-2 px-3 text-xs flex items-center gap-1.5 shadow-2xs"
           >
-            <BarChart3 className="w-3.5 h-3.5 text-[#2196F3]" />
-            <span>মাসিক রিপোর্ট</span>
+            <BarChart3 className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("finance.monthlyReport")}</span>
           </Link>
 
           <Link
             href="/dashboard/admin/finance/category-management"
             className="btn-outline py-2 px-3 text-xs flex items-center gap-1.5 shadow-2xs"
           >
-            <Tag className="w-3.5 h-3.5 text-[#2196F3]" />
-            <span>খাতসমূহ (Categories)</span>
+            <Tag className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("finance.categoryManagement")}</span>
           </Link>
 
           <button
+            type="button"
             onClick={() => openEntryModal("income")}
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
           >
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>আয় লিপিবদ্ধ করুন</span>
+            <span>{t("finance.newIncome")}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => openEntryModal("expense")}
             className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
           >
             <TrendingDown className="w-3.5 h-3.5" />
-            <span>ব্যয় লিপিবদ্ধ করুন</span>
+            <span>{t("finance.newExpense")}</span>
           </button>
         </div>
       </div>
 
       {/* Metric Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-emerald-200 shadow-2xs flex items-center justify-between">
+        <div className="bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-              <span>মোট আয় (Total Income)</span>
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-300 flex items-center gap-1">
+              <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>{t("finance.totalIncome")}</span>
             </span>
-            <h3 className="text-2xl font-black text-emerald-700 mt-1.5">
-              ৳{metrics.totalIncome.toLocaleString("bn-BD")}
+            <h3 dir="ltr" className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1.5 inline-block">
+              {formatMoney(metrics.totalIncome, "BDT")}
             </h3>
-            <p className="text-[10px] text-slate-400 mt-0.5">কোর্স ফি ও সদকা অনুদানসহ</p>
+            <p className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">
+              {t("finance.totalIncomeHint")}
+            </p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <DollarSign className="w-6 h-6 text-emerald-600" />
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <DollarSign className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-rose-200 shadow-2xs flex items-center justify-between">
+        <div className="bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-rose-200 dark:border-rose-800/60 shadow-2xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-              <TrendingDown className="w-4 h-4 text-rose-600" />
-              <span>মোট ব্যয় (Total Expense)</span>
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-300 flex items-center gap-1">
+              <TrendingDown className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+              <span>{t("finance.totalExpense")}</span>
             </span>
-            <h3 className="text-2xl font-black text-rose-700 mt-1.5">
-              ৳{metrics.totalExpense.toLocaleString("bn-BD")}
+            <h3 dir="ltr" className="text-2xl font-black text-rose-700 dark:text-rose-400 mt-1.5 inline-block">
+              {formatMoney(metrics.totalExpense, "BDT")}
             </h3>
-            <p className="text-[10px] text-slate-400 mt-0.5">শিক্ষক বেতন, ক্লাসরুম ও আইটি ব্যয়</p>
+            <p className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">
+              {t("finance.totalExpenseHint")}
+            </p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
-            <CreditCard className="w-6 h-6 text-rose-600" />
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <CreditCard className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#90CAF9]/80 shadow-2xs flex items-center justify-between">
+        <div className="bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-2xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-              <Building className="w-4 h-4 text-[#2196F3]" />
-              <span>নিট ব্যালেন্স / তহবিল স্থিতি</span>
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-300 flex items-center gap-1">
+              <Building className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+              <span>{t("finance.netBalance")}</span>
             </span>
-            <h3 className={`text-2xl font-black mt-1.5 ${metrics.netBalance >= 0 ? "text-[#0D47A1]" : "text-red-600"}`}>
-              ৳{metrics.netBalance.toLocaleString("bn-BD")}
+            <h3
+              dir="ltr"
+              className={`text-2xl font-black mt-1.5 inline-block ${
+                metrics.netBalance >= 0
+                  ? "text-[#0D47A1] dark:text-[#90CAF9]"
+                  : "text-red-600 dark:text-rose-400"
+              }`}
+            >
+              {formatMoney(metrics.netBalance, "BDT")}
             </h3>
-            <p className="text-[10px] text-slate-400 mt-0.5">বর্তমান রিজার্ভ ও নিট তহবিল</p>
+            <p className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">
+              {t("finance.netBalanceHint")}
+            </p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center">
-            <FileText className="w-6 h-6 text-[#2196F3]" />
+          <div className="w-12 h-12 rounded-2xl bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0">
+            <FileText className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6]" />
           </div>
         </div>
       </div>
 
       {/* Transaction Filter & Search Toolbar */}
-      <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-          <div className="relative sm:col-span-2">
+      <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          <div className="relative lg:col-span-2">
             <input
               type="text"
               value={searchTerm}
@@ -442,21 +500,21 @@ export default function AdminFinanceClient({
               onKeyDown={(e) => {
                 if (e.key === "Enter") fetchTransactions();
               }}
-              placeholder="ভাউচার নম্বর, বিবরণ, রেফারেন্স বা খাত দিয়ে খুঁজুন..."
-              className="w-full pl-9 pr-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs focus:outline-hidden focus:border-[#2196F3]"
+              placeholder={t("placeholders.searchFinance")}
+              className="w-full ps-9 pe-3 py-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs focus:outline-hidden focus:border-[#2196F3]"
             />
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
           </div>
 
           <div>
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full p-2 border border-[#90CAF9]/60 rounded-xl bg-white text-xs"
+              className="w-full p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 text-xs"
             >
-              <option value="all">সকল লেনদেন (আয় ও ব্যয়)</option>
-              <option value="income">শুধুমাত্র আয় (Income)</option>
-              <option value="expense">শুধুমাত্র ব্যয় (Expense)</option>
+              <option value="all">{t("finance.filterAllTypes")}</option>
+              <option value="income">{t("finance.filterIncomeOnly")}</option>
+              <option value="expense">{t("finance.filterExpenseOnly")}</option>
             </select>
           </div>
 
@@ -464,99 +522,126 @@ export default function AdminFinanceClient({
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full p-2 border border-[#90CAF9]/60 rounded-xl bg-white text-xs"
+              className="w-full p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 text-xs"
             >
-              <option value="all">সকল খাত (Categories)</option>
+              <option value="all">{t("finance.filterAllCategories")}</option>
               {categories.map((c) => (
                 <option key={c._id} value={c._id}>
-                  {c.name} ({c.type === "income" ? "আয়" : "ব্যয়"})
+                  {c.name} ({c.type === "income" ? t("finance.incomeTag") : t("finance.expenseTag")})
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="relative">
+            <Calendar className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6] absolute start-3 top-2.5 pointer-events-none" />
+            <input
+              type="month"
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
+              className="w-full ps-8 pe-2.5 py-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 text-xs"
+            />
           </div>
         </div>
 
         {/* Transactions Table */}
         {loading ? (
-          <div className="py-12 text-center text-xs text-slate-500">
+          <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
             <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-            <span>লেনদেন তালিকা লোড হচ্ছে...</span>
+            <span>{t("finance.loadingLedger")}</span>
           </div>
         ) : transactions.length > 0 ? (
-          <div className="overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+          <div className="overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+            <table className="w-full text-start text-xs">
+              <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                 <tr>
-                  <th className="p-3">ভাউচার নং</th>
-                  <th className="p-3">তারিখ</th>
-                  <th className="p-3">খাত ও ধরণ</th>
-                  <th className="p-3">বিবরণ ও মাধ্যম</th>
-                  <th className="p-3">পরিমাণ</th>
-                  <th className="p-3 text-right">পদক্ষেপ</th>
+                  <th className="p-3 text-start">{t("finance.colVoucherNo")}</th>
+                  <th className="p-3 text-start">{t("finance.colDate")}</th>
+                  <th className="p-3 text-start">{t("finance.colCategoryType")}</th>
+                  <th className="p-3 text-start">{t("finance.colDetailsMethod")}</th>
+                  <th className="p-3 text-start">{t("finance.colAmount")}</th>
+                  <th className="p-3 text-end">{t("finance.colActions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#90CAF9]/20">
+              <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]/70">
                 {transactions.map((tx) => {
                   const isIncome = tx.type === "income";
                   return (
-                    <tr key={tx._id} className="hover:bg-[#F8FAFD] transition">
-                      <td className="p-3 font-mono font-bold text-[#0D47A1]">
-                        {tx.voucherNo}
+                    <tr
+                      key={tx._id}
+                      className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A]/60 transition"
+                    >
+                      <td className="p-3 font-mono font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                        <span dir="ltr">{tx.voucherNo}</span>
                       </td>
-                      <td className="p-3 text-slate-600 text-[11px]">{tx.date}</td>
+                      <td className="p-3 text-slate-600 dark:text-slate-300 text-[11px]">
+                        <span dir="ltr">{tx.date}</span>
+                      </td>
                       <td className="p-3">
-                        <span className="font-bold text-slate-800 block">{tx.categoryName}</span>
+                        <span className="font-bold text-slate-800 dark:text-white block">
+                          {tx.categoryName}
+                        </span>
                         <span
-                          className={`inline-block text-[9px] font-black px-1.5 py-0.2 rounded-md ${
+                          className={`inline-block text-[9px] font-black px-1.5 py-0.5 rounded-md mt-0.5 ${
                             isIncome
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-rose-100 text-rose-800"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
+                              : "bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300"
                           }`}
                         >
-                          {isIncome ? "+ আয়" : "- ব্যয়"}
+                          {isIncome ? t("finance.incomeBadge") : t("finance.expenseBadge")}
                         </span>
                       </td>
-                      <td className="p-3 text-slate-600">
+                      <td className="p-3 text-slate-600 dark:text-slate-300">
                         <p className="max-w-xs truncate text-[11px]">{tx.note || "—"}</p>
                         <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                          <span className="text-[10px] text-slate-400">
-                            মাধ্যম: {tx.paymentMethod} {tx.reference ? `(Ref: ${tx.reference})` : ""}
+                          <span className="text-[10px] text-slate-400 dark:text-slate-400">
+                            {t("finance.methodPrefix")} {formatPaymentMethod(tx.paymentMethod)}{" "}
+                            {tx.reference ? (
+                              <span dir="ltr">({t("finance.refPrefix")} {tx.reference})</span>
+                            ) : (
+                              ""
+                            )}
                           </span>
                           {tx.teacherId && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9]/70">
-                              শিক্ষক আইডি: {tx.teacherId}
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/70 dark:border-[#244785]">
+                              {t("finance.teacherIdLabel")}: <span dir="ltr">{tx.teacherId}</span>
                               {tx.salaryMonth ? ` • ${tx.salaryMonth}` : ""}
                             </span>
                           )}
                           {tx.studentId && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              শিক্ষার্থী আইডি: {tx.studentId}
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                              {t("finance.studentIdLabel")}: <span dir="ltr">{tx.studentId}</span>
                             </span>
                           )}
                         </div>
                       </td>
                       <td className="p-3">
                         <span
-                          className={`font-black text-sm ${
-                            isIncome ? "text-emerald-700" : "text-rose-700"
+                          dir="ltr"
+                          className={`font-black text-sm inline-block ${
+                            isIncome
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-700 dark:text-rose-400"
                           }`}
                         >
-                          {isIncome ? "+" : "-"} ৳{Number(tx.amount).toLocaleString("bn-BD")}
+                          {isIncome ? "+" : "-"} {formatMoney(tx.amount, tx.currency)}
                         </span>
                       </td>
-                      <td className="p-3 text-right">
+                      <td className="p-3 text-end">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
+                            type="button"
                             onClick={() => setViewingVoucher(tx)}
-                            className="p-1.5 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition cursor-pointer"
-                            title="ভাউচার রসিদ দেখুন ও প্রিন্ট করুন"
+                            className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                            title={t("finance.viewPrintVoucherTitle")}
                           >
-                            <Printer className="w-4 h-4 text-[#2196F3]" />
+                            <Printer className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => openDeleteModal(tx)}
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                            title="মুছে ফেলুন"
+                            className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-950/50 rounded-lg transition cursor-pointer"
+                            title={t("finance.deleteTitle")}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -569,33 +654,34 @@ export default function AdminFinanceClient({
             </table>
           </div>
         ) : (
-          <div className="py-12 text-center text-xs text-slate-500">
-            কোনো লেনদেন রেকর্ড পাওয়া যায়নি। উপরের বোতাম চেপে নতুন আয় বা ব্যয় লিপিবদ্ধ করুন।
+          <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+            {t("finance.emptyLedger")}
           </div>
         )}
       </div>
 
       {/* TRANSACTION ENTRY MODAL */}
       {entryModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-[#90CAF9]/60 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-sm text-[#0D47A1] flex items-center gap-2">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-lg w-full p-6 shadow-xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E3A6D] pb-3">
+              <h3 className="font-bold text-sm text-[#0D47A1] dark:text-white flex items-center gap-2">
                 {entryType === "income" ? (
                   <>
-                    <TrendingUp className="w-4 h-4 text-emerald-600" />
-                    <span>নতুন আয় লিপিবদ্ধ করুন (Credit Entry)</span>
+                    <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>{t("finance.creditEntryTitle")}</span>
                   </>
                 ) : (
                   <>
-                    <TrendingDown className="w-4 h-4 text-rose-600" />
-                    <span>নতুন ব্যয় লিপিবদ্ধ করুন (Debit Entry)</span>
+                    <TrendingDown className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                    <span>{t("finance.debitEntryTitle")}</span>
                   </>
                 )}
               </h3>
               <button
+                type="button"
                 onClick={() => setEntryModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -604,19 +690,19 @@ export default function AdminFinanceClient({
             <form onSubmit={handleSaveTransaction} className="space-y-3 text-xs">
               {/* Teacher Auto-Lookup Section (Expense Vouchers only) */}
               {entryType === "expense" && (
-                <div className="rounded-xl bg-[#F4F9FF] border border-[#90CAF9]/80 p-3.5 space-y-2.5">
+                <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-[#072B66] flex items-center gap-1.5">
-                      <UserCheck className="w-4 h-4 text-[#2196F3]" />
-                      <span>শিক্ষক বেতন / হাদিয়া অটো-লুকআপ (ঐচ্ছিক)</span>
+                    <span className="font-extrabold text-[#072B66] dark:text-[#90CAF9] flex items-center gap-1.5">
+                      <UserCheck className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+                      <span>{t("finance.teacherLookupTitle")}</span>
                     </span>
                     {selectedTeacher && (
                       <button
                         type="button"
                         onClick={handleClearSelectedTeacher}
-                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                        className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
                       >
-                        মুছুন
+                        {t("finance.clearBtn")}
                       </button>
                     )}
                   </div>
@@ -632,8 +718,8 @@ export default function AdminFinanceClient({
                           handleLookupTeacher();
                         }
                       }}
-                      placeholder="শিক্ষক আইডি (যেমন: 0203), ইমেইল বা নাম লিখুন..."
-                      className="flex-1 px-3 py-2 border border-[#90CAF9] rounded-xl bg-white text-xs text-[#072B66] focus:outline-none focus:border-[#2196F3]"
+                      placeholder={t("finance.lookupTeacherPlaceholder")}
+                      className="flex-1 px-3 py-2 border border-[#90CAF9] dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-xs text-[#072B66] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2196F3]"
                     />
                     <button
                       type="button"
@@ -646,57 +732,64 @@ export default function AdminFinanceClient({
                       ) : (
                         <Search className="w-3.5 h-3.5" />
                       )}
-                      <span>খুঁজুন</span>
+                      <span>{t("finance.searchBtn")}</span>
                     </button>
                   </div>
 
                   {selectedTeacher && (
-                    <div className="rounded-lg bg-white border border-emerald-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="rounded-lg bg-white dark:bg-[#0B1730] border border-emerald-300 dark:border-emerald-700/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="space-y-0.5">
-                        <p className="font-extrabold text-[#072B66] flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                        <p className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-1.5">
+                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>{selectedTeacher.name}</span>
                           {selectedTeacher.teacherId && (
-                            <span className="font-mono text-[10px] bg-[#E3F2FD] text-[#0D47A1] px-1.5 py-0.5 rounded">
+                            <span
+                              dir="ltr"
+                              className="font-mono text-[10px] bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] px-1.5 py-0.5 rounded"
+                            >
                               {selectedTeacher.teacherId}
                             </span>
                           )}
                         </p>
-                        <p className="text-[10px] text-slate-500">
-                          {selectedTeacher.email}
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          <span dir="ltr">{selectedTeacher.email}</span>
                           {selectedTeacher.department ? ` • ${selectedTeacher.department}` : ""}
                         </p>
                       </div>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        শিক্ষকের ড্যাশবোর্ডে দৃশ্যমান হবে
+                      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
+                        {t("finance.visibleOnTeacherDash")}
                       </span>
                     </div>
                   )}
 
                   {teacherLookupResults.length > 0 && (
                     <div className="max-h-36 overflow-y-auto space-y-1.5 pt-1">
-                      {teacherLookupResults.map((t) => (
+                      {teacherLookupResults.map((teacher) => (
                         <button
-                          key={t._id}
+                          key={teacher._id}
                           type="button"
-                          onClick={() => handleSelectTeacher(t)}
-                          className="w-full text-left rounded-lg bg-white hover:bg-[#E3F2FD] border border-[#90CAF9]/60 px-3 py-2 flex items-center justify-between gap-2 transition cursor-pointer"
+                          onClick={() => handleSelectTeacher(teacher)}
+                          className="w-full text-start rounded-lg bg-white dark:bg-[#0B1730] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] border border-[#90CAF9]/60 dark:border-[#244785] px-3 py-2 flex items-center justify-between gap-2 transition cursor-pointer"
                         >
                           <div className="min-w-0">
-                            <p className="font-bold text-[#072B66] truncate">
-                              {t.name}{" "}
-                              {t.teacherId ? (
-                                <span className="font-mono text-[10px] text-[#0D47A1]">
-                                  ({t.teacherId})
+                            <p className="font-bold text-[#072B66] dark:text-white truncate">
+                              {teacher.name}{" "}
+                              {teacher.teacherId ? (
+                                <span
+                                  dir="ltr"
+                                  className="font-mono text-[10px] text-[#0D47A1] dark:text-[#90CAF9]"
+                                >
+                                  ({teacher.teacherId})
                                 </span>
                               ) : null}
                             </p>
-                            <p className="text-[10px] text-slate-500 truncate">
-                              {t.email} {t.department ? `• ${t.department}` : ""}
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              <span dir="ltr">{teacher.email}</span>{" "}
+                              {teacher.department ? `• ${teacher.department}` : ""}
                             </p>
                           </div>
-                          <span className="text-[10px] font-bold text-[#0D47A1] shrink-0">
-                            নির্বাচন করুন
+                          <span className="text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] shrink-0">
+                            {t("finance.selectBtn")}
                           </span>
                         </button>
                       ))}
@@ -705,8 +798,8 @@ export default function AdminFinanceClient({
 
                   {selectedTeacher && (
                     <div>
-                      <label className="block text-[11px] font-bold text-[#0D47A1] mb-1">
-                        বেতন / হাদিয়ার মাস (Salary Month)
+                      <label className="block text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("finance.salaryMonthLabel")}
                       </label>
                       <input
                         type="month"
@@ -714,7 +807,7 @@ export default function AdminFinanceClient({
                         onChange={(e) =>
                           setFormData({ ...formData, salaryMonth: e.target.value })
                         }
-                        className="w-full p-2 border border-[#90CAF9] rounded-xl bg-white text-xs text-[#072B66]"
+                        className="w-full p-2 border border-[#90CAF9] dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-xs text-[#072B66] dark:text-slate-100"
                       />
                     </div>
                   )}
@@ -723,8 +816,8 @@ export default function AdminFinanceClient({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="block text-slate-700 font-bold mb-1">
-                    খাত / ক্যাটাগরি নির্বাচন করুন *
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {t("finance.categoryLabel")}
                   </label>
                   <select
                     required
@@ -738,9 +831,9 @@ export default function AdminFinanceClient({
                         categoryName: cat ? cat.name : "",
                       });
                     }}
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl bg-white text-xs font-semibold text-[#0D47A1]"
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-xs font-semibold text-[#0D47A1] dark:text-slate-100"
                   >
-                    <option value="">খাত নির্বাচন করুন</option>
+                    <option value="">{t("finance.selectCategoryOption")}</option>
                     {categories
                       .filter((c) => c.type === entryType && c.isActive !== false)
                       .map((c) => (
@@ -752,8 +845,8 @@ export default function AdminFinanceClient({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">
-                    টাকার পরিমাণ (Amount) *
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {t("finance.amountLabel")}
                   </label>
                   <input
                     type="number"
@@ -761,50 +854,59 @@ export default function AdminFinanceClient({
                     required
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                    placeholder="যেমন: ৫০০০"
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl text-xs bg-[#E3F2FD]/10 font-bold text-slate-800"
+                    placeholder={t("placeholders.amount")}
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl text-xs bg-[#E3F2FD]/10 dark:bg-[#0B1730] font-bold text-slate-800 dark:text-white placeholder:text-slate-400"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">কারেন্সি</label>
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {t("finance.currencyLabel")}
+                  </label>
                   <select
                     value={formData.currency}
                     onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl bg-white text-xs"
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 text-xs"
                   >
-                    <option value="BDT">BDT (টাকা ৳)</option>
-                    <option value="USD">USD (ডলার $)</option>
+                    <option value="BDT">{t("finance.currencyBDT")}</option>
+                    <option value="USD">{t("finance.currencyUSD")}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">তারিখ *</label>
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {t("finance.dateLabel")}
+                  </label>
                   <input
                     type="date"
                     required
                     value={formData.date}
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl bg-white text-xs"
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">পেমেন্ট মাধ্যম</label>
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {t("finance.paymentMethodLabel")}
+                  </label>
                   <select
                     value={formData.paymentMethod}
                     onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl bg-white text-xs"
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 text-xs"
                   >
-                    <option value="ব্যাংক ট্রান্সফার">ব্যাংক ট্রান্সফার</option>
-                    <option value="স্ট্রাইপ / কার্ড">স্ট্রাইপ / ভিসা / মাস্টারকার্ড</option>
-                    <option value="ক্যাশ">ক্যাশ (Cash)</option>
+                    <option value="Bank Transfer">{t("finance.paymentMethodBank")}</option>
+                    <option value="Stripe / Card">{t("finance.paymentMethodCard")}</option>
+                    <option value="Mobile Banking">{t("finance.paymentMethodMobile")}</option>
+                    <option value="Cash">{t("finance.paymentMethodCash")}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">
-                    {entryType === "income" ? "প্রদানকারীর নাম (Received From)" : "গ্রহীতার নাম (Paid To)"}
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {entryType === "income"
+                      ? t("finance.receivedFromLabel")
+                      : t("finance.paidToLabel")}
                   </label>
                   <input
                     type="text"
@@ -815,52 +917,57 @@ export default function AdminFinanceClient({
                         [entryType === "income" ? "receivedFrom" : "paidTo"]: e.target.value,
                       })
                     }
-                    placeholder="নাম লিখুন..."
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl text-xs bg-[#E3F2FD]/10"
+                    placeholder={t("finance.personNamePlaceholder")}
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl text-xs bg-[#E3F2FD]/10 dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">রেফারেন্স / TrxID</label>
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {t("finance.referenceLabel")}
+                  </label>
                   <input
                     type="text"
+                    dir="ltr"
                     value={formData.reference}
                     onChange={(e) => setFormData({ ...formData, reference: e.target.value })}
-                    placeholder="যেমন: TRX9281734"
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl text-xs bg-[#E3F2FD]/10"
+                    placeholder={t("placeholders.transactionId")}
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl text-xs bg-[#E3F2FD]/10 dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                   />
                 </div>
 
                 <div className="col-span-2">
-                  <label className="block text-slate-700 font-bold mb-1">বিবরণ / নোট</label>
+                  <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
+                    {t("finance.noteLabel")}
+                  </label>
                   <textarea
                     rows={2}
                     value={formData.note}
                     onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-                    placeholder="লেনদেনের সংক্ষিপ্ত নোট বা বিস্তারিত..."
-                    className="w-full p-2.5 border border-[#90CAF9]/60 rounded-xl text-xs bg-[#E3F2FD]/10"
+                    placeholder={t("finance.notePlaceholder")}
+                    className="w-full p-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl text-xs bg-[#E3F2FD]/10 dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-[#1E3A6D]">
                 <button
                   type="button"
                   onClick={() => setEntryModalOpen(false)}
                   className="btn-outline py-2 px-4 text-xs"
                 >
-                  বাতিল
+                  {t("finance.cancelBtn")}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingEntry}
-                  className={`py-2 px-6 rounded-xl font-bold text-xs text-white shadow-xs transition ${
+                  className={`py-2 px-6 rounded-xl font-bold text-xs text-white shadow-xs transition cursor-pointer disabled:opacity-60 ${
                     entryType === "income"
                       ? "bg-emerald-600 hover:bg-emerald-700"
                       : "bg-rose-600 hover:bg-rose-700"
                   }`}
                 >
-                  {entryType === "income" ? "আয় সংরক্ষণ করুন" : "ব্যয় সংরক্ষণ করুন"}
+                  {entryType === "income" ? t("finance.saveIncomeBtn") : t("finance.saveExpenseBtn")}
                 </button>
               </div>
             </form>
@@ -870,46 +977,50 @@ export default function AdminFinanceClient({
 
       {/* PRINTABLE INSTITUTIONAL VOUCHER MODAL */}
       {viewingVoucher && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#90CAF9]/60 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] space-y-4 max-h-[92vh] overflow-y-auto">
             {/* Modal Controls */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 print:hidden">
-              <span className="text-xs font-bold text-[#0D47A1] flex items-center gap-1.5">
-                <Printer className="w-4 h-4 text-[#2196F3]" />
-                <span>অফিসিয়াল ক্যাশ/ব্যাংক ভাউচার রসিদ</span>
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E3A6D] pb-3 print:hidden">
+              <span className="text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
+                <Printer className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+                <span>{t("vouchers.modalTitle")}</span>
               </span>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={handlePrint}
                   className="btn-primary py-1.5 px-3.5 text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>প্রিন্ট করুন</span>
+                  <span>{t("vouchers.printVoucher")}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setViewingVoucher(null)}
-                  className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
+                  aria-label={t("vouchers.closeBtn")}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Printable Voucher Paper Layout */}
+            {/* Printable A4 Voucher Paper Layout — Always Crisp White Paper */}
             <div
               ref={voucherPrintRef}
-              className="p-6 bg-white border-2 border-slate-300 rounded-xl space-y-5 text-slate-800 print:border-none print:p-0"
+              dir={dir}
+              className="p-6 bg-white border-2 border-slate-300 rounded-xl space-y-5 text-slate-800 print:border-none print:rounded-none print:p-8 print:bg-white print:text-slate-900"
             >
               {/* Institution Header */}
               <div className="text-center space-y-1 border-b-2 border-slate-200 pb-4">
                 <h2 className="text-xl font-black text-[#0D47A1] tracking-tight">
-                  {siteConfig.documents.voucherHeaderEn}
+                  {voucherHeaderPrimary}
                 </h2>
                 <p className="text-xs font-bold text-slate-600">
-                  {siteConfig.documents.voucherHeaderBn}
+                  {voucherHeaderSecondary}
                 </p>
-                <p className="text-[10px] text-slate-400">
-                  {siteConfig.documents.voucherSubtitleBn}
+                <p className="text-[10px] text-slate-500">
+                  {voucherSubtitle}
                 </p>
                 <div className="pt-2">
                   <span
@@ -919,7 +1030,9 @@ export default function AdminFinanceClient({
                         : "bg-rose-50 text-rose-800 border-rose-300"
                     }`}
                   >
-                    {viewingVoucher.type === "income" ? "জমা ভাউচার (CREDIT VOUCHER)" : "খরচ ভাউচার (DEBIT VOUCHER)"}
+                    {viewingVoucher.type === "income"
+                      ? t("vouchers.creditVoucherBadge")
+                      : t("vouchers.debitVoucherBadge")}
                   </span>
                 </div>
               </div>
@@ -927,64 +1040,86 @@ export default function AdminFinanceClient({
               {/* Voucher Meta */}
               <div className="flex justify-between items-center text-xs">
                 <div>
-                  <span className="text-slate-400">ভাউচার নম্বর:</span>
-                  <p className="font-mono font-bold text-[#0D47A1] text-sm">
+                  <span className="text-slate-500">{t("vouchers.voucherNo")}:</span>
+                  <p dir="ltr" className="font-mono font-bold text-[#0D47A1] text-sm">
                     {viewingVoucher.voucherNo}
                   </p>
                 </div>
-                <div className="text-right">
-                  <span className="text-slate-400">তারিখ:</span>
-                  <p className="font-bold text-slate-800">{viewingVoucher.date}</p>
+                <div className="text-end">
+                  <span className="text-slate-500">{t("vouchers.date")}:</span>
+                  <p dir="ltr" className="font-bold text-slate-800">
+                    {viewingVoucher.date}
+                  </p>
                 </div>
               </div>
 
               {/* Transaction Particulars Table */}
               <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
-                <table className="w-full text-left">
+                <table className="w-full text-start">
                   <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold">
                     <tr>
-                      <th className="p-2.5">খাত ও বিবরণ</th>
-                      <th className="p-2.5">পেমেন্ট মাধ্যম</th>
-                      <th className="p-2.5 text-right">পরিমাণ</th>
+                      <th className="p-2.5 text-start">{t("vouchers.particularsHeader")}</th>
+                      <th className="p-2.5 text-start">{t("vouchers.paymentMethod")}</th>
+                      <th className="p-2.5 text-end">{t("vouchers.amount")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="p-2.5">
+                      <td className="p-2.5 align-top">
                         <p className="font-bold text-[#0D47A1]">{viewingVoucher.categoryName}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{viewingVoucher.note || "—"}</p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          {viewingVoucher.note || "—"}
+                        </p>
                         {viewingVoucher.receivedFrom && (
-                          <p className="text-[10px] text-slate-400 mt-0.5">
-                            প্রাপ্তি: {viewingVoucher.receivedFrom}
+                          <p className="text-[10px] text-slate-500 mt-0.5">
+                            {t("vouchers.receivedShort")}{" "}
+                            <span className="font-bold text-slate-700">
+                              {viewingVoucher.receivedFrom}
+                            </span>
                           </p>
                         )}
                         {viewingVoucher.paidTo && (
                           <p className="text-[10px] text-slate-500 mt-0.5">
-                            প্রদান: <span className="font-bold text-slate-700">{viewingVoucher.paidTo}</span>
-                            {viewingVoucher.teacherId ? ` (শিক্ষক আইডি: ${viewingVoucher.teacherId})` : ""}
+                            {t("vouchers.paidShort")}{" "}
+                            <span className="font-bold text-slate-700">{viewingVoucher.paidTo}</span>
+                            {viewingVoucher.teacherId ? (
+                              <>
+                                {" "}
+                                ({t("vouchers.teacherId")}:{" "}
+                                <span dir="ltr">{viewingVoucher.teacherId}</span>)
+                              </>
+                            ) : (
+                              ""
+                            )}
                           </p>
                         )}
                         {viewingVoucher.salaryMonth && (
                           <p className="text-[10px] text-[#0D47A1] font-semibold mt-0.5">
-                            বেতন/হাদিয়ার মাস: {viewingVoucher.salaryMonth}
+                            {t("vouchers.salaryMonthShort")}{" "}
+                            <span dir="ltr">{viewingVoucher.salaryMonth}</span>
                           </p>
                         )}
                         {viewingVoucher.studentId && (
                           <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">
-                            শিক্ষার্থী আইডি: {viewingVoucher.studentId}
+                            {t("vouchers.studentId")}:{" "}
+                            <span dir="ltr">{viewingVoucher.studentId}</span>
                           </p>
                         )}
                       </td>
-                      <td className="p-2.5">
-                        <span className="font-semibold">{viewingVoucher.paymentMethod}</span>
+                      <td className="p-2.5 align-top">
+                        <span className="font-semibold text-slate-800">
+                          {formatPaymentMethod(viewingVoucher.paymentMethod)}
+                        </span>
                         {viewingVoucher.reference && (
-                          <p className="text-[10px] text-slate-400 font-mono">
-                            Ref: {viewingVoucher.reference}
+                          <p dir="ltr" className="text-[10px] text-slate-500 font-mono mt-0.5">
+                            {t("finance.refPrefix")} {viewingVoucher.reference}
                           </p>
                         )}
                       </td>
-                      <td className="p-2.5 text-right font-black text-base text-[#0D47A1]">
-                        ৳{Number(viewingVoucher.amount).toLocaleString("bn-BD")}
+                      <td className="p-2.5 text-end align-top font-black text-base text-[#0D47A1]">
+                        <span dir="ltr">
+                          {formatMoney(viewingVoucher.amount, viewingVoucher.currency)}
+                        </span>
                       </td>
                     </tr>
                   </tbody>
@@ -994,42 +1129,49 @@ export default function AdminFinanceClient({
               {/* Signatures */}
               <div className="pt-8 grid grid-cols-3 gap-4 text-center text-[10px] text-slate-600">
                 <div className="border-t border-slate-300 pt-1.5">
-                  <p className="font-bold">প্রস্তুতকারী</p>
-                  <p className="text-slate-400">{viewingVoucher.createdBy || "অ্যাকাউন্ট্যান্ট"}</p>
+                  <p className="font-bold text-slate-800">{t("vouchers.preparedBy")}</p>
+                  <p className="text-slate-500">
+                    {viewingVoucher.createdBy || t("vouchers.preparedByRole")}
+                  </p>
                 </div>
                 <div className="border-t border-slate-300 pt-1.5">
-                  <p className="font-bold">যাচাইকারী</p>
-                  <p className="text-slate-400">হিসাবরক্ষণ কর্মকর্তা</p>
+                  <p className="font-bold text-slate-800">{t("vouchers.verifiedBy")}</p>
+                  <p className="text-slate-500">{t("vouchers.verifiedByRole")}</p>
                 </div>
                 <div className="border-t border-slate-300 pt-1.5">
-                  <p className="font-bold">অনুমোদনকারী</p>
-                  <p className="text-slate-400">পরিচালক / সুপার অ্যাডমিন</p>
+                  <p className="font-bold text-slate-800">{t("vouchers.approvedBy")}</p>
+                  <p className="text-slate-500">{t("vouchers.approvedByRole")}</p>
                 </div>
               </div>
+
+              <p className="text-center text-[9px] text-slate-400 pt-2 border-t border-slate-100">
+                {t("vouchers.footerNote")}
+              </p>
             </div>
 
             {/* Close Button */}
             <div className="flex justify-end pt-2 print:hidden">
               <button
+                type="button"
                 onClick={() => setViewingVoucher(null)}
                 className="btn-outline py-1.5 px-4 text-xs"
               >
-                বন্ধ করুন
+                {t("vouchers.closeBtn")}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* GMAIL-VERIFIED PERMANENT VOUCHER DELETE MODAL */}
+      {/* EMAIL-VERIFIED PERMANENT VOUCHER DELETE MODAL */}
       {deleteTargetTx && (
         <div
-          className="fixed inset-0 z-50 bg-[#072B66]/65 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#072B66]/70 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={closeDeleteModal}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-md w-full overflow-hidden border border-[#90CAF9]/80 shadow-[0_24px_60px_-15px_rgba(7,43,102,0.38)]"
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-md w-full overflow-hidden border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-[0_24px_60px_-15px_rgba(7,43,102,0.38)]"
           >
             {/* Dark Navy Warning Header */}
             <div className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] px-6 py-5 text-white">
@@ -1045,10 +1187,10 @@ export default function AdminFinanceClient({
                   <div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[10px] font-bold text-[#E3F2FD]">
                       <Lock className="w-3 h-3 text-[#90CAF9]" />
-                      <span>স্থায়ী ডিলিট সুরক্ষা যাচাই</span>
+                      <span>{t("finance.deleteSecurityBadge")}</span>
                     </span>
                     <h3 className="text-base font-extrabold text-white mt-1">
-                      ভাউচার মুছে ফেলার নিশ্চিতকরণ
+                      {t("finance.deleteModalTitle")}
                     </h3>
                   </div>
                 </div>
@@ -1057,7 +1199,7 @@ export default function AdminFinanceClient({
                   onClick={closeDeleteModal}
                   disabled={deletingTx}
                   className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer disabled:opacity-50"
-                  aria-label="বন্ধ করুন"
+                  aria-label={t("vouchers.closeBtn")}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1066,95 +1208,108 @@ export default function AdminFinanceClient({
 
             {/* Modal Body */}
             <form onSubmit={handleConfirmDeleteTransaction} className="p-6 space-y-4 text-xs">
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-rose-900 leading-relaxed">
-                <p className="font-extrabold text-rose-700 mb-1">
-                  সতর্কতা: এই ভাউচারটি স্থায়ীভাবে মুছে ফেলা হবে!
+              <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 p-3.5 text-rose-900 dark:text-rose-200 leading-relaxed">
+                <p className="font-extrabold text-rose-700 dark:text-rose-300 mb-1">
+                  {t("finance.deleteWarningTitle")}
                 </p>
-                <p className="text-[11px] text-rose-800/90">
-                  একবার মুছে ফেলা হলে এই আর্থিক লেনদেন এবং ভাউচার রেকর্ডটি আর পুনরুদ্ধার করা সম্ভব হবে না।
+                <p className="text-[11px] text-rose-800/90 dark:text-rose-200/85">
+                  {t("finance.deleteWarningDesc")}
                 </p>
               </div>
 
               {/* Target Voucher Summary */}
-              <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/70 p-3.5 grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] p-3.5 grid grid-cols-2 gap-2.5">
                 <div>
-                  <span className="text-[10px] font-bold text-slate-500 block">ভাউচার নম্বর</span>
-                  <span className="font-mono font-extrabold text-[#072B66]">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
+                    {t("vouchers.voucherNo")}
+                  </span>
+                  <span dir="ltr" className="font-mono font-extrabold text-[#072B66] dark:text-white inline-block">
                     {deleteTargetTx.voucherNo || "—"}
                   </span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-bold text-slate-500 block">টাকার পরিমাণ</span>
+                <div className="text-end">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
+                    {t("vouchers.amount")}
+                  </span>
                   <span
-                    className={`font-black text-sm ${
-                      deleteTargetTx.type === "income" ? "text-emerald-700" : "text-rose-700"
+                    dir="ltr"
+                    className={`font-black text-sm inline-block ${
+                      deleteTargetTx.type === "income"
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-rose-700 dark:text-rose-400"
                     }`}
                   >
-                    ৳{Number(deleteTargetTx.amount || 0).toLocaleString("bn-BD")}
+                    {formatMoney(deleteTargetTx.amount, deleteTargetTx.currency)}
                   </span>
                 </div>
-                <div className="col-span-2 pt-1.5 border-t border-[#90CAF9]/40 flex items-center justify-between gap-2 text-[11px] text-slate-600">
-                  <span className="font-bold text-[#0D47A1] truncate">
-                    {deleteTargetTx.categoryName || "লেনদেন"}
+                <div className="col-span-2 pt-1.5 border-t border-[#90CAF9]/40 dark:border-[#244785] flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                  <span className="font-bold text-[#0D47A1] dark:text-[#90CAF9] truncate">
+                    {deleteTargetTx.categoryName || t("finance.transactionFallback")}
                   </span>
-                  <span className="shrink-0">{deleteTargetTx.date || "—"}</span>
+                  <span dir="ltr" className="shrink-0">
+                    {deleteTargetTx.date || "—"}
+                  </span>
                 </div>
               </div>
 
-              {/* Logged-in User Gmail Verification Gate */}
+              {/* Logged-in User Email Verification Gate */}
               <div className="space-y-2">
-                <div className="rounded-2xl bg-[#E3F2FD]/65 border border-[#90CAF9]/80 px-3.5 py-2.5 flex items-center gap-2.5">
-                  <Mail className="w-4 h-4 text-[#0D47A1] shrink-0" />
+                <div className="rounded-2xl bg-[#E3F2FD]/65 dark:bg-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-2.5 flex items-center gap-2.5">
+                  <Mail className="w-4 h-4 text-[#0D47A1] dark:text-[#64B5F6] shrink-0" />
                   <div className="min-w-0">
-                    <span className="text-[10px] font-bold text-[#0D47A1] block">
-                      আপনার লগইনকৃত ইমেইল / Gmail আইডি
+                    <span className="text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] block">
+                      {t("finance.loggedInEmailLabel")}
                     </span>
-                    <span className="font-ubuntu-sans font-extrabold text-xs text-[#072B66] break-all">
-                      {activeUserEmail || "ইমেইল পাওয়া যায়নি"}
+                    <span
+                      dir="ltr"
+                      className="font-ubuntu-sans font-extrabold text-xs text-[#072B66] dark:text-white break-all inline-block"
+                    >
+                      {activeUserEmail || t("finance.emailNotFound")}
                     </span>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-[#072B66] mb-1.5">
-                    স্থায়ীভাবে মুছে ফেলতে নিচে আপনার সঠিক Gmail আইডিটি হুবহু লিখুন:
+                  <label className="block text-[11px] font-extrabold text-[#072B66] dark:text-slate-200 mb-1.5">
+                    {t("finance.confirmEmailPrompt")}
                   </label>
                   <input
                     type="email"
+                    dir="ltr"
                     value={deleteConfirmEmail}
                     onChange={(e) => setDeleteConfirmEmail(e.target.value)}
-                    placeholder={activeUserEmail || "yourname@gmail.com"}
+                    placeholder={activeUserEmail || t("placeholders.email")}
                     autoComplete="off"
                     spellCheck={false}
                     className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs font-ubuntu-sans focus:outline-none focus:ring-2 transition ${
                       isDeleteEmailMatched
-                        ? "border-emerald-400 bg-emerald-50/40 text-emerald-900 focus:ring-emerald-200"
-                        : "border-[#90CAF9] bg-white text-[#072B66] focus:border-[#2196F3] focus:ring-[#2196F3]/20"
+                        ? "border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 focus:ring-emerald-200"
+                        : "border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0B1730] text-[#072B66] dark:text-slate-100 focus:border-[#2196F3] focus:ring-[#2196F3]/20"
                     }`}
                   />
                   {deleteConfirmEmail.trim().length > 0 && !isDeleteEmailMatched && (
-                    <p className="text-[11px] text-rose-600 font-semibold mt-1">
-                      টাইপ করা ইমেইলটি আপনার লগইনকৃত Gmail আইডির সাথে মিলছে না।
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold mt-1">
+                      {t("finance.emailMismatchError")}
                     </p>
                   )}
                   {isDeleteEmailMatched && (
-                    <p className="text-[11px] text-emerald-700 font-bold mt-1 flex items-center gap-1">
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold mt-1 flex items-center gap-1">
                       <CheckCircle className="w-3.5 h-3.5" />
-                      <span>ইমেইল যাচাই সফল হয়েছে — এখন আপনি মুছে ফেলতে পারবেন।</span>
+                      <span>{t("finance.emailMatchedSuccess")}</span>
                     </p>
                   )}
                 </div>
               </div>
 
               {/* Action Footer — Final Delete Button Hidden Until Exact Match */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2.5">
+              <div className="pt-2 border-t border-slate-100 dark:border-[#1E3A6D] flex items-center justify-between gap-2.5">
                 <button
                   type="button"
                   onClick={closeDeleteModal}
                   disabled={deletingTx}
-                  className="px-4 py-2.5 rounded-xl border border-[#90CAF9] text-[#0D47A1] hover:bg-[#E3F2FD] font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#13264A] font-bold text-xs transition cursor-pointer disabled:opacity-50"
                 >
-                  বাতিল করুন
+                  {t("finance.cancelBtn")}
                 </button>
 
                 {isDeleteEmailMatched ? (
@@ -1168,12 +1323,12 @@ export default function AdminFinanceClient({
                     ) : (
                       <Trash2 className="w-3.5 h-3.5" />
                     )}
-                    <span>নিশ্চিত করুন / Delete Voucher</span>
+                    <span>{t("finance.confirmDeleteBtn")}</span>
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-400 font-bold text-[11px] select-none">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-[#13264A] text-slate-400 dark:text-slate-400 font-bold text-[11px] select-none">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Gmail মিলালে ডিলিট বোতাম চালু হবে</span>
+                    <span>{t("finance.matchEmailToUnlock")}</span>
                   </span>
                 )}
               </div>

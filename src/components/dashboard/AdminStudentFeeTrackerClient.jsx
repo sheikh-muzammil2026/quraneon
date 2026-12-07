@@ -28,16 +28,18 @@ import {
   Wallet,
   Sparkles,
   PlusCircle,
+  Bell,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
-
-const toBengaliNum = (num) => {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(num ?? 0).replace(/\d/g, (d) => digits[Number(d)]);
-};
+import { useLanguage } from "@/context/LanguageContext";
+import { useTheme } from "@/context/ThemeContext";
+import AdminStudentDispatcherModal from "@/components/dashboard/AdminStudentDispatcherModal";
 
 export default function AdminStudentFeeTrackerClient({ initialData }) {
+  const { t, formatNumber } = useLanguage();
+  const { isDark } = useTheme();
+
   const [month, setMonth] = useState(
     initialData?.month ||
       `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
@@ -67,6 +69,14 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
   const [remindedKeys, setRemindedKeys] = useState([]);
   const [bulkReminding, setBulkReminding] = useState(false);
   const [recordingKey, setRecordingKey] = useState(null);
+  const [dispatcherOpen, setDispatcherOpen] = useState(false);
+  const [dispatcherPreselect, setDispatcherPreselect] = useState(null);
+
+  const formatMoney = (amount, currency = "BDT") => {
+    const num = Number(amount || 0);
+    const symbol = String(currency || "BDT").toUpperCase() === "USD" ? "$" : "৳";
+    return `${symbol}${formatNumber(num)}`;
+  };
 
   const fetchFeeStatus = async (targetMonth = month) => {
     setLoading(true);
@@ -84,11 +94,11 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
           monthlyTrend: Array.isArray(json.monthlyTrend) ? json.monthlyTrend : [],
         });
       } else {
-        toast.error(json.message || "ফি তথ্য লোড করা যায়নি।");
+        toast.error(json.message || t("finance.feeLoadFailed"));
       }
     } catch (err) {
       console.error("Fetch student fee status error:", err);
-      toast.error("সার্ভার সংযোগে সমস্যা হয়েছে।");
+      toast.error(t("finance.serverError"));
     } finally {
       setLoading(false);
     }
@@ -128,7 +138,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
   const handleRemindSingle = async (student) => {
     const key = student.email || student.studentUserId || student.studentId;
     if (!student.guardianEmail) {
-      toast.error("এই শিক্ষার্থীর গার্ডিয়ানের ইমেইল পাওয়া যায়নি।");
+      toast.error(t("finance.feeNoGuardianEmail"));
       return;
     }
 
@@ -149,14 +159,14 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
-        toast.success(json.message || "গার্ডিয়ানকে রিমাইন্ডার মেইল পাঠানো হয়েছে!");
+        toast.success(json.message || t("finance.feeRemindSuccess"));
         setRemindedKeys((prev) => Array.from(new Set([...prev, key])));
       } else {
-        toast.error(json.message || "রিমাইন্ডার মেইল পাঠানো সম্ভব হয়নি।");
+        toast.error(json.message || t("finance.feeRemindFailed"));
       }
     } catch (err) {
       console.error("Remind guardian error:", err);
-      toast.error("সার্ভার সংযোগে ত্রুটি হয়েছে।");
+      toast.error(t("finance.serverError"));
     } finally {
       setRemindingKey(null);
     }
@@ -165,7 +175,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
   const handleBulkRemind = async () => {
     const eligible = unpaidStudents.filter((s) => s.guardianEmail && s.guardianEmail.includes("@"));
     if (eligible.length === 0) {
-      toast.info("এই মাসে বকেয়া কোনো শিক্ষার্থীর গার্ডিয়ান ইমেইল পাওয়া যায়নি।");
+      toast.info(t("finance.feeBulkNone"));
       return;
     }
 
@@ -188,7 +198,10 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
-        toast.success(json.message || `${json.sentCount} জন গার্ডিয়ানকে মেইল পাঠানো হয়েছে!`);
+        toast.success(
+          json.message ||
+            t("finance.feeBulkSuccess", { count: formatNumber(json.sentCount || eligible.length) })
+        );
         setRemindedKeys((prev) =>
           Array.from(
             new Set([
@@ -198,11 +211,11 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
           )
         );
       } else {
-        toast.error(json.message || "বাল্ক মেইল পাঠানো সম্ভব হয়নি।");
+        toast.error(json.message || t("finance.feeBulkFailed"));
       }
     } catch (err) {
       console.error("Bulk remind error:", err);
-      toast.error("সার্ভার সংযোগে ত্রুটি হয়েছে।");
+      toast.error(t("finance.serverError"));
     } finally {
       setBulkReminding(false);
     }
@@ -220,31 +233,36 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
         headers: buildClientAuthHeaders(),
         body: JSON.stringify({
           type: "income",
-          categoryName: "মাসিক টিউশন ফি (Monthly Tuition Fee)",
+          categoryName: t("finance.feeQuickCategory"),
           amount: Number(student.dueAmount || student.expectedFee || 2000),
           currency: student.currency || "BDT",
           date: paymentDate,
           salaryMonth: month,
-          paymentMethod: "ব্যাংক ট্রান্সফার",
+          paymentMethod: "Bank Transfer",
           receivedFrom: student.name,
           recipientUserId: student.studentUserId || "",
           recipientRole: "student",
           recipientEmail: student.email || "",
           studentId: student.studentId || "",
           courseTitle: student.courseTitle || "",
-          note: `${student.courseTitle || "কোর্স"} — মাসিক ফি (${month})`,
+          note: t("finance.feeQuickNote", {
+            course: student.courseTitle || t("finance.feeDefaultCourse"),
+            month,
+          }),
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
-        toast.success(`${student.name}-এর ${month} মাসের ফি পরিশোধিত হিসেবে লিপিবদ্ধ হয়েছে!`);
+        toast.success(
+          t("finance.feeQuickMarkSuccess", { name: student.name || "", month })
+        );
         await fetchFeeStatus(month);
       } else {
-        toast.error(json.message || "ফি লিপিবদ্ধ করা যায়নি।");
+        toast.error(json.message || t("finance.feeQuickMarkFailed"));
       }
     } catch (err) {
       console.error("Quick record fee error:", err);
-      toast.error("সার্ভার সংযোগে সমস্যা হয়েছে।");
+      toast.error(t("finance.serverError"));
     } finally {
       setRecordingKey(null);
     }
@@ -254,52 +272,65 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
   const trendData = Array.isArray(data.monthlyTrend) ? data.monthlyTrend : [];
 
   const renderBarChart = (height = 300) => (
-    <div style={{ width: "100%", height }}>
+    <div style={{ width: "100%", height }} dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={trendData}
           margin={{ top: 12, right: 16, left: 4, bottom: 8 }}
           barGap={8}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#E3F2FD" vertical={false} />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            stroke={isDark ? "#1E3A6D" : "#E3F2FD"}
+            vertical={false}
+          />
           <XAxis
             dataKey="label"
-            tick={{ fill: "#072B66", fontSize: 11, fontWeight: 700 }}
-            axisLine={{ stroke: "#90CAF9" }}
+            tick={{ fill: isDark ? "#CBD5E1" : "#072B66", fontSize: 11, fontWeight: 700 }}
+            axisLine={{ stroke: isDark ? "#244785" : "#90CAF9" }}
             tickLine={false}
           />
           <YAxis
-            tick={{ fill: "#475569", fontSize: 11 }}
+            tick={{ fill: isDark ? "#94A3B8" : "#475569", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
             contentStyle={{
+              backgroundColor: isDark ? "#0B1730" : "#FFFFFF",
               borderRadius: "16px",
-              border: "1px solid #90CAF9",
-              boxShadow: "0 12px 30px -10px rgba(13,71,161,0.2)",
+              border: isDark ? "1px solid #244785" : "1px solid #90CAF9",
+              boxShadow: "0 12px 30px -10px rgba(13,71,161,0.25)",
               fontSize: "12px",
+              color: isDark ? "#F8FAFC" : "#072B66",
             }}
+            labelStyle={{ color: isDark ? "#90CAF9" : "#072B66", fontWeight: 700 }}
             formatter={(value, name) => [
               chartMetric === "amount"
-                ? `৳${Number(value || 0).toLocaleString("bn-BD")}`
-                : `${toBengaliNum(value || 0)} জন`,
+                ? formatMoney(value, "BDT")
+                : t("finance.feeStudentsCount", { count: formatNumber(value || 0) }),
               name,
             ]}
           />
-          <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+          <Legend
+            wrapperStyle={{
+              fontSize: "12px",
+              paddingTop: "8px",
+              color: isDark ? "#CBD5E1" : "#334155",
+            }}
+          />
           {chartMetric === "amount" ? (
             <>
               <Bar
                 dataKey="collected"
-                name="আদায়কৃত ফি (৳)"
-                fill="#0D47A1"
+                name={t("finance.feeBarCollected")}
+                fill={isDark ? "#3B82F6" : "#0D47A1"}
                 radius={[8, 8, 0, 0]}
                 maxBarSize={38}
               />
               <Bar
                 dataKey="due"
-                name="বকেয়া ফি (৳)"
+                name={t("finance.feeBarDue")}
                 fill="#E11D48"
                 radius={[8, 8, 0, 0]}
                 maxBarSize={38}
@@ -309,14 +340,14 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
             <>
               <Bar
                 dataKey="paidCount"
-                name="পরিশোধিত শিক্ষার্থী"
+                name={t("finance.feeBarPaidCount")}
                 fill="#059669"
                 radius={[8, 8, 0, 0]}
                 maxBarSize={38}
               />
               <Bar
                 dataKey="unpaidCount"
-                name="বকেয়া শিক্ষার্থী"
+                name={t("finance.feeBarUnpaidCount")}
                 fill="#E11D48"
                 radius={[8, 8, 0, 0]}
                 maxBarSize={38}
@@ -340,14 +371,14 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
           <div className="space-y-2 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3.5 py-1 text-[11px] font-bold text-[#E3F2FD]">
               <Sparkles className="w-3.5 h-3.5 text-[#90CAF9]" />
-              <span>রিয়েল-টাইম শিক্ষার্থী ফি ট্র্যাকার ও গার্ডিয়ান নোটিফিকেশন</span>
+              <span>{t("finance.feeBadge")}</span>
             </span>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
               <BarChart3 className="w-7 h-7 text-[#90CAF9] shrink-0" />
-              <span>শিক্ষার্থী মাসিক ফি স্ট্যাটাস ও বার চার্ট</span>
+              <span>{t("finance.feeTitle")}</span>
             </h1>
             <p className="text-xs sm:text-sm text-[#E3F2FD]/85 leading-relaxed">
-              মাসভিত্তিক পরিশোধিত ও বকেয়া শিক্ষার্থীদের পূর্ণ তালিকা, ৬ মাসের রিয়েল-টাইম তুলনামূলক বার চার্ট এবং গার্ডিয়ানকে এক-ক্লিক ইমেইল অনুস্মারক।
+              {t("finance.feeSubtitle")}
             </p>
           </div>
 
@@ -368,7 +399,19 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3.5 py-2.5 text-xs font-bold text-white transition cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5 text-[#90CAF9]" />
-              <span>বড় চার্ট মডাল</span>
+              <span>{t("finance.feeExpandChartBtn")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDispatcherPreselect(null);
+                setDispatcherOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#072B66] px-4 py-2.5 text-xs font-extrabold shadow-md transition cursor-pointer"
+            >
+              <Bell className="w-4 h-4" />
+              <span>{t("finance.customDispatcher")}</span>
             </button>
 
             <button
@@ -382,7 +425,9 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
               ) : (
                 <Send className="w-4 h-4 text-[#2196F3]" />
               )}
-              <span>বকেয়া সকলকে মেইল ({toBengaliNum(unpaidStudents.length)})</span>
+              <span>
+                {t("finance.feeBulkRemindCount", { count: formatNumber(unpaidStudents.length) })}
+              </span>
             </button>
           </div>
         </div>
@@ -390,48 +435,54 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
 
       {/* 4 Asymmetric Bento Summary KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="rounded-3xl bg-white border border-emerald-200 p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] hover:-translate-y-1 transition-all duration-300 flex items-center justify-between">
+        <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-emerald-200 dark:border-emerald-800/60 p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] hover:-translate-y-1 transition-all duration-300 flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500">পরিশোধিত শিক্ষার্থী</span>
-            <h3 className="text-2xl font-black text-emerald-700 mt-1">
-              {toBengaliNum(summary.paidCount || 0)} জন
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-300">
+              {t("finance.feePaidStudents")}
+            </span>
+            <h3 className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">
+              {t("finance.feeStudentsCount", { count: formatNumber(summary.paidCount || 0) })}
             </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              মোট {toBengaliNum(summary.totalStudents || 0)} জনের মধ্যে
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {t("finance.feeOutOfTotal", { total: formatNumber(summary.totalStudents || 0) })}
             </p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="rounded-3xl bg-[#F4F9FF] border border-rose-200 p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] hover:-translate-y-1 transition-all duration-300 flex items-center justify-between">
+        <div className="rounded-3xl bg-[#F4F9FF] dark:bg-[#13264A] border border-rose-200 dark:border-rose-800/60 p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] hover:-translate-y-1 transition-all duration-300 flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500">বকেয়া শিক্ষার্থী</span>
-            <h3 className="text-2xl font-black text-rose-700 mt-1">
-              {toBengaliNum(summary.unpaidCount || 0)} জন
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-300">
+              {t("finance.feeDueStudents")}
+            </span>
+            <h3 className="text-2xl font-black text-rose-700 dark:text-rose-400 mt-1">
+              {t("finance.feeStudentsCount", { count: formatNumber(summary.unpaidCount || 0) })}
             </h3>
-            <p className="text-[11px] text-rose-600 font-semibold mt-0.5">
-              অনুস্মারক পাঠানোর যোগ্য
+            <p className="text-[11px] text-rose-600 dark:text-rose-300 font-semibold mt-0.5">
+              {t("finance.feeEligibleForReminder")}
             </p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
             <AlertCircle className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="rounded-3xl bg-white border border-[#90CAF9]/80 p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] hover:-translate-y-1 transition-all duration-300 flex items-center justify-between">
+        <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#1E3A6D] p-5 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] hover:-translate-y-1 transition-all duration-300 flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500">আদায়কৃত ফি ({month})</span>
-            <h3 className="text-2xl font-black text-[#0D47A1] mt-1">
-              ৳{Number(summary.totalCollected || 0).toLocaleString("bn-BD")}
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-300">
+              {t("finance.feeCollectedMonth", { month })}
+            </span>
+            <h3 dir="ltr" className="text-2xl font-black text-[#0D47A1] dark:text-[#90CAF9] mt-1 inline-block">
+              {formatMoney(summary.totalCollected, "BDT")}
             </h3>
-            <p className="text-[11px] text-emerald-700 font-bold mt-0.5">
-              আদায়ের হার: {toBengaliNum(summary.collectionRate || 0)}%
+            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">
+              {t("finance.feeCollectionRate", { rate: formatNumber(summary.collectionRate || 0) })}
             </p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center">
-            <Wallet className="w-6 h-6 text-[#2196F3]" />
+          <div className="w-12 h-12 rounded-2xl bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0">
+            <Wallet className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6]" />
           </div>
         </div>
 
@@ -441,50 +492,58 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
             className="pointer-events-none absolute inset-0 bg-lattice-dark opacity-70"
           />
           <div className="relative z-10">
-            <span className="text-xs font-bold text-[#90CAF9]">মোট বকেয়া পরিমাণ</span>
-            <h3 className="text-2xl font-black text-white mt-1">
-              ৳{Number(summary.totalDue || 0).toLocaleString("bn-BD")}
+            <span className="text-xs font-bold text-[#90CAF9]">
+              {t("finance.feeTotalDueAmount")}
+            </span>
+            <h3 dir="ltr" className="text-2xl font-black text-white mt-1 inline-block">
+              {formatMoney(summary.totalDue, "BDT")}
             </h3>
-            <p className="text-[11px] text-[#E3F2FD]/80 mt-0.5">মাস: {month}</p>
+            <p className="text-[11px] text-[#E3F2FD]/80 mt-0.5">
+              {t("finance.feeMonthLabel", { month })}
+            </p>
           </div>
-          <div className="relative z-10 w-12 h-12 rounded-2xl bg-white/15 text-[#90CAF9] flex items-center justify-center">
+          <div className="relative z-10 w-12 h-12 rounded-2xl bg-white/15 text-[#90CAF9] flex items-center justify-center shrink-0">
             <Users className="w-6 h-6" />
           </div>
         </div>
       </div>
 
       {/* Real-Time Interactive Bar Chart Card */}
-      <div className="rounded-3xl bg-white border border-[#90CAF9]/75 p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#90CAF9]/40">
+      <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
           <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-[#072B66] flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-[#2196F3]" />
-              <span>৬ মাসের রিয়েল-টাইম ফি আদায় ও বকেয়া তুলনামূলক বার চার্ট</span>
+            <h2 className="text-base sm:text-lg font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-[#2196F3] dark:text-[#64B5F6]" />
+              <span>{t("finance.feeChartTitle")}</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              ফি পরিশোধ রেকর্ড করার সাথে সাথে চার্ট ও পরিসংখ্যান তাৎক্ষণিক আপডেট হয়
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {t("finance.feeChartSubtitle")}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-[#F4F9FF] border border-[#90CAF9]/70 p-1">
+            <div className="inline-flex rounded-xl bg-[#F4F9FF] dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] p-1">
               <button
                 type="button"
                 onClick={() => setChartMetric("amount")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  chartMetric === "amount" ? "bg-[#0D47A1] text-white" : "text-[#072B66]"
+                  chartMetric === "amount"
+                    ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                    : "text-[#072B66] dark:text-slate-300"
                 }`}
               >
-                টাকার পরিমাণ (৳)
+                {t("finance.feeChartMetricAmount")}
               </button>
               <button
                 type="button"
                 onClick={() => setChartMetric("count")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  chartMetric === "count" ? "bg-[#0D47A1] text-white" : "text-[#072B66]"
+                  chartMetric === "count"
+                    ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                    : "text-[#072B66] dark:text-slate-300"
                 }`}
               >
-                শিক্ষার্থী সংখ্যা
+                {t("finance.feeChartMetricCount")}
               </button>
             </div>
 
@@ -492,8 +551,8 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
               type="button"
               onClick={() => fetchFeeStatus(month)}
               disabled={loading}
-              className="p-2 rounded-xl border border-[#90CAF9] bg-[#F4F9FF] hover:bg-[#E3F2FD] text-[#0D47A1] transition cursor-pointer disabled:opacity-60"
-              title="রিফ্রেশ করুন"
+              className="p-2 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF] dark:bg-[#13264A] hover:bg-[#E3F2FD] dark:hover:bg-[#1B3566] text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer disabled:opacity-60"
+              title={t("finance.repRefreshBtn")}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </button>
@@ -504,13 +563,19 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
       </div>
 
       {/* Paid vs Unpaid Detailed Student Table */}
-      <div className="rounded-3xl bg-white border border-[#90CAF9]/75 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] overflow-hidden">
-        <div className="p-5 bg-[#F4F9FF] border-b border-[#90CAF9]/50 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/75 dark:border-[#1E3A6D] shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] overflow-hidden">
+        <div className="p-5 bg-[#F4F9FF] dark:bg-[#13264A] border-b border-[#90CAF9]/50 dark:border-[#1E3A6D] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           <div className="flex flex-wrap items-center gap-2">
             {[
-              { id: "all", label: `সকল শিক্ষার্থী (${toBengaliNum(students.length)})` },
-              { id: "unpaid", label: `বকেয়া (${toBengaliNum(summary.unpaidCount || 0)})` },
-              { id: "paid", label: `পরিশোধিত (${toBengaliNum(summary.paidCount || 0)})` },
+              { id: "all", label: t("finance.feeTabAll", { count: formatNumber(students.length) }) },
+              {
+                id: "unpaid",
+                label: t("finance.feeTabUnpaid", { count: formatNumber(summary.unpaidCount || 0) }),
+              },
+              {
+                id: "paid",
+                label: t("finance.feeTabPaid", { count: formatNumber(summary.paidCount || 0) }),
+              },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -518,8 +583,8 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                 onClick={() => setStatusTab(tab.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                   statusTab === tab.id
-                    ? "bg-[#0D47A1] text-white shadow-xs"
-                    : "bg-white text-[#072B66] border border-[#90CAF9]/70 hover:bg-[#E3F2FD]"
+                    ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white shadow-xs"
+                    : "bg-white dark:bg-[#0B1730] text-[#072B66] dark:text-slate-200 border border-[#90CAF9]/70 dark:border-[#244785] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
                 }`}
               >
                 {tab.label}
@@ -533,44 +598,50 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="নাম, আইডি, কোর্স বা ইমেইল..."
-                className="w-full rounded-2xl border border-[#90CAF9] bg-white pl-9 pr-4 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                placeholder={t("placeholders.searchStudent")}
+                className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0B1730] ps-9 pe-4 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2196F3]"
               />
-              <Search className="w-4 h-4 text-[#2196F3] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6] absolute start-3 top-1/2 -translate-y-1/2" />
             </div>
             <Link
               href="/dashboard/admin/finance"
-              className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-[#90CAF9] bg-white hover:bg-[#E3F2FD] px-3 py-2 text-xs font-bold text-[#0D47A1] transition shrink-0"
+              className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#0B1730] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] px-3 py-2 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] transition shrink-0"
             >
-              <span>লেজার হাব</span>
+              <span>{t("finance.feeLedgerHubBtn")}</span>
             </Link>
           </div>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+          <div className="p-12 text-center text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-[#2196F3]" />
-            <span>মাসিক ফি তালিকা লোড হচ্ছে...</span>
+            <span>{t("finance.feeLoadingTable")}</span>
           </div>
         ) : filteredStudents.length === 0 ? (
-          <div className="p-12 text-center text-xs text-slate-500 space-y-2">
+          <div className="p-12 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
             <Users className="w-9 h-9 text-[#90CAF9] mx-auto" />
-            <p className="font-bold text-[#072B66]">এই ফিল্টারে কোনো শিক্ষার্থী পাওয়া যায়নি।</p>
+            <p className="font-bold text-[#072B66] dark:text-slate-200">
+              {t("finance.feeEmptyTable")}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-start border-collapse text-xs">
               <thead>
-                <tr className="bg-[#E3F2FD]/60 text-[#072B66] border-b border-[#90CAF9]/50">
-                  <th className="p-3.5 font-extrabold">শিক্ষার্থী ও আইডি</th>
-                  <th className="p-3.5 font-extrabold">কোর্স</th>
-                  <th className="p-3.5 font-extrabold">গার্ডিয়ান ইমেইল ও ফোন</th>
-                  <th className="p-3.5 font-extrabold">নির্ধারিত / পরিশোধিত</th>
-                  <th className="p-3.5 font-extrabold">অবস্থা</th>
-                  <th className="p-3.5 font-extrabold text-right">কার্যক্রম</th>
+                <tr className="bg-[#E3F2FD]/60 dark:bg-[#13264A] text-[#072B66] dark:text-[#90CAF9] border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
+                  <th className="p-3.5 font-extrabold text-start">{t("finance.feeColStudentId")}</th>
+                  <th className="p-3.5 font-extrabold text-start">{t("finance.feeColCourse")}</th>
+                  <th className="p-3.5 font-extrabold text-start">
+                    {t("finance.feeColGuardianContact")}
+                  </th>
+                  <th className="p-3.5 font-extrabold text-start">
+                    {t("finance.feeColFeeAmounts")}
+                  </th>
+                  <th className="p-3.5 font-extrabold text-start">{t("finance.feeColStatus")}</th>
+                  <th className="p-3.5 font-extrabold text-end">{t("finance.feeColActions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#1E3A6D]/70">
                 {filteredStudents.map((st, idx) => {
                   const key = st.email || st.studentUserId || st.studentId || String(idx);
                   const isPaid = st.status === "paid";
@@ -579,73 +650,137 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                   const isRecording = recordingKey === key;
 
                   return (
-                    <tr key={key} className="hover:bg-[#F4F9FF]/70 transition">
+                    <tr
+                      key={key}
+                      className="hover:bg-[#F4F9FF]/70 dark:hover:bg-[#13264A]/60 transition"
+                    >
                       <td className="p-3.5">
-                        <div className="font-extrabold text-[#072B66]">{st.name}</div>
-                        <span className="font-mono text-[10px] font-bold bg-[#E3F2FD] text-[#0D47A1] px-2 py-0.5 rounded-full inline-block mt-0.5">
+                        <div className="font-extrabold text-[#072B66] dark:text-white">
+                          {st.name}
+                        </div>
+                        <span
+                          dir="ltr"
+                          className="font-mono text-[10px] font-bold bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] px-2 py-0.5 rounded-full inline-block mt-0.5"
+                        >
                           ID: {st.studentId || "N/A"}
                         </span>
                       </td>
-                      <td className="p-3.5 font-semibold text-slate-700 max-w-[200px] truncate">
+                      <td className="p-3.5 font-semibold text-slate-700 dark:text-slate-300 max-w-[200px] truncate">
                         {st.courseTitle}
                       </td>
                       <td className="p-3.5">
-                        <div className="font-ubuntu-sans text-slate-700 break-all">
-                          {st.guardianEmail || "—"}
+                        <div className="font-ubuntu-sans text-slate-700 dark:text-slate-200 break-all">
+                          {st.hasGuardianEmail ? (
+                            <span className="inline-flex items-center gap-1 flex-wrap">
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 font-bornomala">
+                                {t("finance.feeGuardianBadge")}
+                              </span>
+                              <span dir="ltr">{st.rawGuardianEmail}</span>
+                            </span>
+                          ) : (
+                            <span dir="ltr">{st.guardianEmail || "—"}</span>
+                          )}
                         </div>
+                        {st.hasGuardianEmail && st.email && st.email !== st.rawGuardianEmail && (
+                          <div className="text-[10px] text-slate-400 font-ubuntu-sans break-all">
+                            {t("finance.feeStudentPrefix")} <span dir="ltr">{st.email}</span>
+                          </div>
+                        )}
                         {st.phone && (
-                          <div className="text-[10px] text-slate-500 font-ubuntu-sans">
+                          <div dir="ltr" className="text-[10px] text-slate-500 dark:text-slate-400 font-ubuntu-sans inline-block">
                             {st.phone}
                           </div>
                         )}
                       </td>
                       <td className="p-3.5">
-                        <div className="font-extrabold text-[#072B66]">
-                          নির্ধারিত: ৳{Number(st.expectedFee || 0).toLocaleString("bn-BD")}
+                        <div className="font-extrabold text-[#072B66] dark:text-white">
+                          {t("finance.expectedFee")}:{" "}
+                          <span dir="ltr">{formatMoney(st.expectedFee, st.currency)}</span>
                         </div>
                         {isPaid ? (
-                          <div className="text-[11px] font-bold text-emerald-700">
-                            পরিশোধিত: ৳{Number(st.paidAmount || 0).toLocaleString("bn-BD")}
+                          <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                            {t("finance.paidFee")}:{" "}
+                            <span dir="ltr">{formatMoney(st.paidAmount, st.currency)}</span>
                           </div>
                         ) : (
-                          <div className="text-[11px] font-bold text-rose-600">
-                            বকেয়া: ৳{Number(st.dueAmount || st.expectedFee || 0).toLocaleString("bn-BD")}
+                          <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                            {t("finance.dueFee")}:{" "}
+                            <span dir="ltr">
+                              {formatMoney(st.dueAmount || st.expectedFee, st.currency)}
+                            </span>
                           </div>
                         )}
                       </td>
                       <td className="p-3.5">
                         {isPaid ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>পরিশোধিত</span>
+                            <span>{t("finance.paidFee")}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-extrabold text-rose-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 px-2.5 py-1 text-[11px] font-extrabold text-rose-700 dark:text-rose-300">
                             <AlertCircle className="w-3.5 h-3.5" />
-                            <span>বকেয়া</span>
+                            <span>{t("finance.dueFee")}</span>
                           </span>
                         )}
                       </td>
-                      <td className="p-3.5 text-right">
+                      <td className="p-3.5 text-end">
                         {isPaid ? (
-                          <span className="text-[11px] font-semibold text-slate-500">
-                            {st.voucherNo ? `ভাউচার: ${st.voucherNo}` : st.lastPaymentDate || "সম্পন্ন"}
-                          </span>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              {st.voucherNo ? (
+                                <>
+                                  {t("finance.feeVoucherPrefix")}{" "}
+                                  <span dir="ltr">{st.voucherNo}</span>
+                                </>
+                              ) : (
+                                st.lastPaymentDate || t("finance.feeCompleted")
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDispatcherPreselect(
+                                  String(st.studentUserId || st.email || st.studentId || "")
+                                );
+                                setDispatcherOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] dark:hover:bg-[#2196F3] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                              title={t("finance.feeSendCustomTitle")}
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>{t("finance.feeMsgBtn")}</span>
+                            </button>
+                          </div>
                         ) : (
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDispatcherPreselect(
+                                  String(st.studentUserId || st.email || st.studentId || "")
+                                );
+                                setDispatcherOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] dark:hover:bg-[#2196F3] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                              title={t("finance.feeSendCustomTitle")}
+                            >
+                              <Bell className="w-3.5 h-3.5" />
+                              <span>{t("finance.feeCustomMsgBtn")}</span>
+                            </button>
                             <button
                               type="button"
                               disabled={isRecording}
                               onClick={() => handleQuickMarkPaid(st)}
                               className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-60"
-                              title="এই মাসের ফি পরিশোধিত হিসেবে লিপিবদ্ধ করুন"
+                              title={t("finance.feeQuickRecordTitle")}
                             >
                               {isRecording ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                               ) : (
                                 <PlusCircle className="w-3.5 h-3.5" />
                               )}
-                              <span>পরিশোধ রেকর্ড</span>
+                              <span>{t("finance.recordPayment")}</span>
                             </button>
                             <button
                               type="button"
@@ -653,7 +788,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                               onClick={() => handleRemindSingle(st)}
                               className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${
                                 alreadySent
-                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
                                   : "bg-[#0D47A1] hover:bg-[#2196F3] text-white shadow-2xs"
                               }`}
                             >
@@ -662,7 +797,9 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                               ) : (
                                 <Mail className="w-3.5 h-3.5" />
                               )}
-                              <span>{alreadySent ? "মেইল পাঠানো হয়েছে" : "গার্ডিয়ানকে মেইল পাঠান"}</span>
+                              <span>
+                                {alreadySent ? t("finance.mailSent") : t("finance.remindGuardian")}
+                              </span>
                             </button>
                           </div>
                         )}
@@ -684,7 +821,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto border border-[#90CAF9]/80 shadow-2xl"
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-2xl"
           >
             <div className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] px-6 py-5 text-white flex items-center justify-between gap-3">
               <div
@@ -693,16 +830,17 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
               />
               <div className="relative z-10">
                 <span className="text-[10px] font-bold text-[#90CAF9] uppercase tracking-wider">
-                  মাসিক বিশ্লেষণ মডাল • {month}
+                  {t("finance.feeModalBadge", { month })}
                 </span>
                 <h3 className="text-lg font-extrabold text-white">
-                  রিয়েল-টাইম শিক্ষার্থী ফি আদায় ও বকেয়া বার চার্ট
+                  {t("finance.feeModalTitle")}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setChartModalOpen(false)}
                 className="relative z-10 p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+                aria-label={t("vouchers.closeBtn")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -710,28 +848,38 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
 
             <div className="p-6 space-y-5">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/70 p-3.5">
-                  <span className="text-slate-500 block text-[11px]">পরিশোধিত</span>
-                  <strong className="text-lg font-black text-emerald-700">
-                    {toBengaliNum(summary.paidCount || 0)} জন
+                <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] p-3.5">
+                  <span className="text-slate-500 dark:text-slate-300 block text-[11px]">
+                    {t("finance.paidFee")}
+                  </span>
+                  <strong className="text-lg font-black text-emerald-700 dark:text-emerald-400">
+                    {t("finance.feeStudentsCount", { count: formatNumber(summary.paidCount || 0) })}
                   </strong>
                 </div>
-                <div className="rounded-2xl bg-rose-50/70 border border-rose-200 p-3.5">
-                  <span className="text-slate-500 block text-[11px]">বকেয়া</span>
-                  <strong className="text-lg font-black text-rose-700">
-                    {toBengaliNum(summary.unpaidCount || 0)} জন
+                <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 p-3.5">
+                  <span className="text-slate-500 dark:text-slate-300 block text-[11px]">
+                    {t("finance.dueFee")}
+                  </span>
+                  <strong className="text-lg font-black text-rose-700 dark:text-rose-400">
+                    {t("finance.feeStudentsCount", {
+                      count: formatNumber(summary.unpaidCount || 0),
+                    })}
                   </strong>
                 </div>
-                <div className="rounded-2xl bg-[#E3F2FD]/60 border border-[#90CAF9]/70 p-3.5">
-                  <span className="text-slate-500 block text-[11px]">আদায়কৃত</span>
-                  <strong className="text-lg font-black text-[#0D47A1]">
-                    ৳{Number(summary.totalCollected || 0).toLocaleString("bn-BD")}
+                <div className="rounded-2xl bg-[#E3F2FD]/60 dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] p-3.5">
+                  <span className="text-slate-500 dark:text-slate-300 block text-[11px]">
+                    {t("finance.feeCollectedShort")}
+                  </span>
+                  <strong dir="ltr" className="text-lg font-black text-[#0D47A1] dark:text-[#90CAF9] inline-block">
+                    {formatMoney(summary.totalCollected, "BDT")}
                   </strong>
                 </div>
-                <div className="rounded-2xl bg-amber-50/70 border border-amber-200 p-3.5">
-                  <span className="text-slate-500 block text-[11px]">আদায়ের হার</span>
-                  <strong className="text-lg font-black text-amber-800">
-                    {toBengaliNum(summary.collectionRate || 0)}%
+                <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-3.5">
+                  <span className="text-slate-500 dark:text-slate-300 block text-[11px]">
+                    {t("finance.feeRateShort")}
+                  </span>
+                  <strong dir="ltr" className="text-lg font-black text-amber-800 dark:text-amber-300 inline-block">
+                    {formatNumber(summary.collectionRate || 0)}%
                   </strong>
                 </div>
               </div>
@@ -741,6 +889,20 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
           </div>
         </div>
       )}
+
+      {/* CUSTOM BULK & INDIVIDUAL STUDENT EMAIL + NOTICE DISPATCHER MODAL */}
+      <AdminStudentDispatcherModal
+        key={dispatcherPreselect || (dispatcherOpen ? "open" : "closed")}
+        isOpen={dispatcherOpen}
+        onClose={() => {
+          setDispatcherOpen(false);
+          setDispatcherPreselect(null);
+        }}
+        students={students}
+        month={month}
+        initialStatusFilter={dispatcherPreselect ? "all" : "unpaid"}
+        preselectedKey={dispatcherPreselect}
+      />
     </div>
   );
 }

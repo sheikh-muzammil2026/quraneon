@@ -5,49 +5,53 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BookOpen, Menu, X, LogIn, LayoutDashboard, LogOut } from "lucide-react";
 import { getCurrentUser, logoutUser, initStore } from "@/lib/store";
-import { siteConfig } from "@/config/siteConfig";
+import { useLanguage } from "@/context/LanguageContext";
+import ThemeLangControls from "@/components/shared/ThemeLangControls";
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
-  const [lang, setLang] = useState("bn");
   const [isScrolled, setIsScrolled] = useState(false);
   const [user, setUser] = useState(null);
 
-  const checkUser = () => {
-    initStore();
-    const u = getCurrentUser();
-    setUser(u);
-  };
-
   useEffect(() => {
-    checkUser();
+    let active = true;
+    const syncUser = () => {
+      if (!active) return;
+      initStore();
+      setUser(getCurrentUser());
+    };
+    Promise.resolve().then(syncUser);
+
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 15);
     };
     window.addEventListener("scroll", handleScroll);
-    window.addEventListener("storage", checkUser);
+    window.addEventListener("storage", syncUser);
     return () => {
+      active = false;
       window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("storage", checkUser);
+      window.removeEventListener("storage", syncUser);
     };
   }, []);
 
   const navLinks = [
-    { name: "কোর্সসমূহ", href: "/courses" },
-    { name: "ই-বুক", href: "/ebooks" },
-    { name: "পরিচিতি", href: "/about" },
-    { name: "শিক্ষক আবেদন", href: "/career" },
-    { name: "সাদাকাহ", href: "/donation" },
-    { name: "যোগাযোগ", href: "/contact" },
+    { key: "courses", name: t("nav.courses"), href: "/courses" },
+    { key: "ebooks", name: t("nav.ebooks"), href: "/ebooks" },
+    { key: "about", name: t("nav.about"), href: "/about" },
+    { key: "career", name: t("nav.career"), href: "/career" },
+    { key: "donation", name: t("nav.donation"), href: "/donation" },
+    { key: "contact", name: t("nav.contact"), href: "/contact" },
   ];
 
   const userRole = user?.role?.toLowerCase() || "student";
 
   const getDashboardLink = () => {
-    if (userRole === "teacher") return "/dashboard/teacher";
+    if (userRole === "super_admin") return "/dashboard/super-admin";
     if (userRole === "admin") return "/dashboard/admin";
+    if (userRole === "teacher") return "/dashboard/teacher";
     return "/dashboard/student";
   };
 
@@ -60,67 +64,58 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-[#90CAF9]/50 transition-all duration-200 ${isScrolled ? "shadow-sm py-2" : "py-3"
-        }`}
+      className={`sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0B1730]/95 backdrop-blur-md border-b border-[#90CAF9]/50 dark:border-[#90CAF9]/20 transition-all duration-200 ${
+        isScrolled ? "shadow-sm dark:shadow-black/40 py-2" : "py-3"
+      }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           {/* Logo & Institute Title */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-full bg-[#E3F2FD] border border-[#90CAF9] flex items-center justify-center text-[#2196F3] group-hover:bg-[#0D47A1] group-hover:text-white transition-all shadow-xs">
+          <Link href="/" className="flex items-center gap-3 group shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[#E3F2FD] dark:bg-[#132544] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#2196F3] dark:text-[#64B5F6] group-hover:bg-[#0D47A1] group-hover:text-white transition-all shadow-xs">
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="flex flex-col">
-              <span className="font-extrabold text-sm sm:text-base text-[#0D47A1] tracking-tight leading-tight">
-                {siteConfig.identity.name.shortBn}
+              <span className="font-extrabold text-sm sm:text-base text-[#0D47A1] dark:text-[#90CAF9] tracking-tight leading-tight">
+                {t("brand.short")}
               </span>
-              <span className="text-[10px] font-semibold text-[#2196F3] tracking-wide hidden sm:block">
-                {siteConfig.identity.name.shortEn} • {siteConfig.presence.serviceArea}
+              <span className="text-[10px] font-semibold text-[#2196F3] dark:text-sky-400 tracking-wide hidden sm:block">
+                {t("brand.mode")} • {t("brand.serviceArea")}
               </span>
             </div>
           </Link>
 
           {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-6">
+          <div className="hidden lg:flex items-center gap-5 xl:gap-6">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link
-                  key={link.name}
+                  key={link.key}
                   href={link.href}
-                  className={`text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 ${isActive
-                      ? "text-[#2196F3]"
-                      : "text-[#0D47A1] hover:text-[#2196F3]"
-                    }`}
+                  className={`text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 whitespace-nowrap ${
+                    isActive
+                      ? "text-[#2196F3] dark:text-sky-400"
+                      : "text-[#0D47A1] dark:text-slate-200 hover:text-[#2196F3] dark:hover:text-sky-300"
+                  }`}
                 >
                   {link.name}
                   {isActive && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#2196F3] rounded-full" />
+                    <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#2196F3] dark:bg-sky-400 rounded-full" />
                   )}
                 </Link>
               );
             })}
           </div>
 
-          {/* Right Controls */}
-          <div className="hidden lg:flex items-center gap-3.5">
-            {/* Language Switcher Pill */}
-            <button
-              onClick={() => setLang(lang === "bn" ? "en" : "bn")}
-              className="flex items-center bg-[#E3F2FD] border border-[#90CAF9] rounded-full px-3 py-1 text-xs font-bold text-[#0D47A1] hover:bg-[#90CAF9]/30 transition cursor-pointer"
-            >
-              <span className={lang === "bn" ? "text-[#0D47A1]" : "text-slate-400"}>বাং</span>
-              <span className="mx-1 text-[#90CAF9]">/</span>
-              <span className={lang === "en" ? "text-[#0D47A1]" : "text-slate-400"}>EN</span>
-            </button>
+          {/* Right Controls (Desktop) */}
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            <ThemeLangControls compact />
 
             {/* Auth Button */}
             {user ? (
               <div className="flex items-center gap-2">
-                <Link
-                  href={getDashboardLink()}
-                  className="btn-primary"
-                >
+                <Link href={getDashboardLink()} className="btn-primary py-2 px-3.5">
                   {user?.image ? (
                     <img
                       src={user.image}
@@ -130,41 +125,39 @@ export default function Navbar() {
                   ) : (
                     <LayoutDashboard className="w-3.5 h-3.5" />
                   )}
-                  <span>ড্যাশবোর্ড</span>
+                  <span>{t("nav.dashboard")}</span>
                 </Link>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  title="লগআউট"
-                  className="p-2 border border-[#90CAF9] text-slate-500 hover:text-red-600 hover:border-red-300 rounded-lg transition cursor-pointer"
+                  title={t("nav.logout")}
+                  aria-label={t("nav.logout")}
+                  className="p-2 border border-[#90CAF9] dark:border-[#90CAF9]/30 text-slate-500 dark:text-slate-300 hover:text-red-600 dark:hover:text-rose-400 hover:border-red-300 rounded-lg transition cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <Link
-                  href="/login"
-                  className="btn-primary"
-                >
+                <Link href="/login" className="btn-primary py-2 px-3.5">
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>লগইন</span>
+                  <span>{t("nav.login")}</span>
                 </Link>
-                <Link
-                  href="/register"
-                  className="btn-outline"
-                >
-                  রেজিস্টার
+                <Link href="/register" className="btn-outline py-2 px-3.5">
+                  {t("nav.register")}
                 </Link>
               </div>
             )}
           </div>
 
-          {/* Mobile Menu Button */}
+          {/* Mobile / Tablet Controls */}
           <div className="flex items-center gap-2 lg:hidden">
+            <ThemeLangControls compact className="hidden sm:inline-flex" />
+
             {user ? (
               <Link
                 href={getDashboardLink()}
-                className="bg-[#0D47A1] text-white text-xs font-bold px-3 py-1.5 rounded-md flex items-center gap-1.5"
+                className="bg-[#0D47A1] dark:bg-[#1976D2] text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
               >
                 {user?.image && (
                   <img
@@ -173,21 +166,22 @@ export default function Navbar() {
                     className="w-4 h-4 rounded-full object-cover border border-white/60 shrink-0"
                   />
                 )}
-                <span>ড্যাশবোর্ড</span>
+                <span>{t("nav.dashboard")}</span>
               </Link>
             ) : (
               <Link
                 href="/login"
-                className="bg-[#0D47A1] text-white text-xs font-bold px-3 py-1.5 rounded-md"
+                className="bg-[#0D47A1] dark:bg-[#1976D2] text-white text-xs font-bold px-3 py-1.5 rounded-lg"
               >
-                লগইন
+                {t("nav.login")}
               </Link>
             )}
 
             <button
+              type="button"
               onClick={() => setIsOpen(!isOpen)}
-              className="p-2 text-[#0D47A1] hover:text-[#2196F3] focus:outline-hidden"
-              aria-label="Toggle menu"
+              className="p-2 text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] focus:outline-hidden cursor-pointer"
+              aria-label={t("nav.menu")}
             >
               {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -196,35 +190,42 @@ export default function Navbar() {
 
         {/* Mobile Dropdown Menu */}
         {isOpen && (
-          <div className="lg:hidden border-t border-[#90CAF9]/50 mt-3 pt-3 pb-4 space-y-2">
+          <div className="lg:hidden border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 mt-3 pt-3 pb-4 space-y-2">
             {navLinks.map((link) => (
               <Link
-                key={link.name}
+                key={link.key}
                 href={link.href}
                 onClick={() => setIsOpen(false)}
-                className={`block px-3 py-2 rounded-lg text-sm font-bold ${pathname === link.href
-                    ? "bg-[#E3F2FD] text-[#2196F3]"
-                    : "text-[#0D47A1] hover:bg-[#E3F2FD]/50"
-                  }`}
+                className={`block px-3 py-2 rounded-lg text-sm font-bold transition ${
+                  pathname === link.href
+                    ? "bg-[#E3F2FD] dark:bg-[#132544] text-[#2196F3] dark:text-sky-300"
+                    : "text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD]/50 dark:hover:bg-[#132544]/70"
+                }`}
               >
                 {link.name}
               </Link>
             ))}
-            <div className="pt-2 border-t border-[#90CAF9]/50 flex items-center justify-between px-3">
-              <button
-                onClick={() => setLang(lang === "bn" ? "en" : "bn")}
-                className="text-xs font-bold text-[#0D47A1] bg-[#E3F2FD] border border-[#90CAF9] px-3 py-1 rounded-full"
-              >
-                ভাষা: {lang === "bn" ? "বাংলা" : "English"}
-              </button>
-              {user && (
+
+            <div className="pt-3 border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 flex flex-wrap items-center justify-between gap-3 px-2">
+              <ThemeLangControls compact />
+
+              {user ? (
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="text-xs font-bold text-red-600 flex items-center gap-1"
+                  className="text-xs font-bold text-red-600 dark:text-rose-400 flex items-center gap-1 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>লগআউট</span>
+                  <span>{t("nav.logout")}</span>
                 </button>
+              ) : (
+                <Link
+                  href="/register"
+                  onClick={() => setIsOpen(false)}
+                  className="btn-outline py-1.5 px-3 text-xs"
+                >
+                  {t("nav.register")}
+                </Link>
               )}
             </div>
           </div>

@@ -4,18 +4,28 @@ import {
   fetchTeacherApplicationsServer,
   fetchTeacherDailyAttendanceServer,
   fetchTeacherLeavesServer,
+  fetchLeavePolicyServer,
+  getServerSessionUser,
 } from "@/lib/express-server";
 
 export default async function AdminTeachersSectionLoader({ section = "directory" }) {
   const todayIso = new Date().toISOString().split("T")[0];
 
-  const [initialTeachers, initialApplications, attendanceData, initialLeaves] =
-    await Promise.all([
-      fetchUsersServer({ role: "teacher" }),
-      fetchTeacherApplicationsServer(),
-      fetchTeacherDailyAttendanceServer({ date: todayIso }),
-      fetchTeacherLeavesServer(),
-    ]);
+  const [
+    sessionUser,
+    initialTeachers,
+    initialApplications,
+    attendanceData,
+    initialLeaves,
+    initialLeavePolicy,
+  ] = await Promise.all([
+    getServerSessionUser(),
+    fetchUsersServer({ role: "teacher" }),
+    fetchTeacherApplicationsServer(),
+    fetchTeacherDailyAttendanceServer({ date: todayIso }),
+    fetchTeacherLeavesServer(),
+    fetchLeavePolicyServer(),
+  ]);
 
   const leaveList = Array.isArray(initialLeaves) ? initialLeaves : [];
   const initialLeaveStats = {
@@ -35,6 +45,8 @@ export default async function AdminTeachersSectionLoader({ section = "directory"
       initialAttendanceStats={attendanceData?.stats || {}}
       initialLeaves={leaveList}
       initialLeaveStats={initialLeaveStats}
+      initialLeavePolicy={initialLeavePolicy}
+      sessionUser={sessionUser}
     />
   );
 }

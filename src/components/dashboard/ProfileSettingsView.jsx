@@ -8,18 +8,15 @@ import {
   Lock,
   Camera,
   CheckCircle2,
-  AlertCircle,
   Shield,
   KeyRound,
   Loader2,
   Phone,
   MapPin,
   Sparkles,
-  GraduationCap,
   Briefcase,
   X,
   Send,
-  RefreshCw,
   Eye,
   EyeOff,
   Landmark,
@@ -29,12 +26,14 @@ import {
 import { setCurrentUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function ProfileSettingsView({
   section = "general",
   sessionUser = null,
   initialProfile = null,
 }) {
+  const { lang, t, formatNumber, formatDate } = useLanguage();
   const seedUser = initialProfile || sessionUser || null;
   const [currentUserData, setCurrentUserData] = useState(seedUser);
   const loadingProfile = false;
@@ -49,6 +48,8 @@ export default function ProfileSettingsView({
     designation: seedUser?.designation || "",
     address: seedUser?.address || "",
     gender: seedUser?.gender || "",
+    guardianEmail: seedUser?.guardianEmail || "",
+    guardianEmailRouting: seedUser?.guardianEmailRouting || "both",
   });
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -106,32 +107,6 @@ export default function ProfileSettingsView({
   const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
   const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
 
-  // Refresh User Data from Express API on demand
-  const fetchUserProfile = async (userEmail) => {
-    try {
-      const res = await fetch(
-        buildApiUrl(`/api/users/profile?email=${encodeURIComponent(userEmail)}`),
-        { headers: buildClientAuthHeaders() }
-      );
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success && data.user) {
-        setCurrentUserData(data.user);
-        setFormData({
-          name: data.user.name || "",
-          phone: data.user.phone || "",
-          bio: data.user.bio || "",
-          designation: data.user.designation || "",
-          address: data.user.address || "",
-          gender: data.user.gender || "",
-        });
-        setAvatarPreview(data.user.image || null);
-        setCurrentUser({ ...data.user });
-      }
-    } catch (err) {
-      console.error("Error loading user profile:", err);
-    }
-  };
-
   // Handler: Avatar Upload to Cloudinary & Update DB
   const handleAvatarSelect = async (e) => {
     const file = e.target.files?.[0];
@@ -139,11 +114,11 @@ export default function ProfileSettingsView({
 
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/jpg"];
     if (!allowed.includes(file.type)) {
-      toast.error("শুধুমাত্র JPG, PNG বা WebP ফরম্যাটের ছবি আপলোড করা যাবে।");
+      toast.error(t("profile.errAvatarType"));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("ছবির আকার সর্বোচ্চ ৫ মেগাবাইট হতে পারবে।");
+      toast.error(t("profile.errAvatarSize"));
       return;
     }
 
@@ -155,7 +130,7 @@ export default function ProfileSettingsView({
       const fileData = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-        reader.onerror = () => reject(new Error("ছবি পড়তে সমস্যা হয়েছে।"));
+        reader.onerror = () => reject(new Error(t("profile.errAvatarRead")));
         reader.readAsDataURL(file);
       });
 
@@ -171,12 +146,11 @@ export default function ProfileSettingsView({
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
-        throw new Error(data.message || "ছবি আপলোড করতে ব্যর্থ হয়েছে।");
+        throw new Error(data.message || t("profile.errAvatarUpload"));
       }
 
       const imageUrl = data.url;
 
-      // Update Profile DB with new image
       const updateRes = await fetch(buildApiUrl("/api/users/profile"), {
         method: "PUT",
         headers: buildClientAuthHeaders(),
@@ -188,16 +162,16 @@ export default function ProfileSettingsView({
       const updateData = await updateRes.json().catch(() => ({}));
 
       if (!updateRes.ok || !updateData.success) {
-        throw new Error(updateData.message || "প্রোফাইল ছবি ডাটাবেজে সংরক্ষণ করা যায়নি।");
+        throw new Error(updateData.message || t("profile.errAvatarSaveDb"));
       }
 
       setAvatarPreview(imageUrl);
       setCurrentUserData(updateData.user);
       setCurrentUser(updateData.user);
-      toast.success("প্রোফাইল ছবি সফলভাবে আপডেট করা হয়েছে!");
+      toast.success(t("profile.avatarUpdatedToast"));
     } catch (err) {
       console.error("Avatar update error:", err);
-      toast.error(err.message || "ছবি আপডেট করতে সমস্যা হয়েছে।");
+      toast.error(err.message || t("profile.errAvatarUpload"));
       setAvatarPreview(currentUserData?.image || null);
     } finally {
       setUploadingAvatar(false);
@@ -208,7 +182,7 @@ export default function ProfileSettingsView({
   const handleSaveGeneral = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
-      toast.error("আপনার পুরো নাম আবশ্যক।");
+      toast.error(t("profile.errNameRequired"));
       return;
     }
 
@@ -225,6 +199,8 @@ export default function ProfileSettingsView({
           designation: formData.designation.trim(),
           address: formData.address.trim(),
           gender: formData.gender,
+          guardianEmail: formData.guardianEmail.trim().toLowerCase(),
+          guardianEmailRouting: formData.guardianEmailRouting || "both",
         }),
       });
 
@@ -233,13 +209,13 @@ export default function ProfileSettingsView({
       if (res.ok && data.success) {
         setCurrentUserData(data.user);
         setCurrentUser(data.user);
-        toast.success(data.message || "প্রোফাইল তথ্য সফলভাবে আপডেট হয়েছে!");
+        toast.success(t("profile.profileUpdatedToast"));
       } else {
-        toast.error(data.message || "প্রোফাইল আপডেট করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("profile.errProfileUpdate"));
       }
     } catch (err) {
       console.error("Save profile error:", err);
-      toast.error("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSavingProfile(false);
     }
@@ -249,7 +225,7 @@ export default function ProfileSettingsView({
   const handleSavePaymentDetails = async (e) => {
     e.preventDefault();
     if (!currentUserData?.email) {
-      toast.error("ব্যবহারকারীর ইমেইল পাওয়া যায়নি।");
+      toast.error(t("profile.errUserEmailMissing"));
       return;
     }
 
@@ -270,13 +246,13 @@ export default function ProfileSettingsView({
           ...(data.user || {}),
           paymentDetails: data.user?.paymentDetails || paymentDetails,
         }));
-        toast.success("পেমেন্ট রিসিভিং তথ্য সফলভাবে সংরক্ষণ করা হয়েছে!");
+        toast.success(t("profile.paymentSavedToast"));
       } else {
-        toast.error(data.message || "পেমেন্ট তথ্য সংরক্ষণ করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("profile.errPaymentSave"));
       }
     } catch (err) {
       console.error("Save payment details error:", err);
-      toast.error("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSavingPaymentDetails(false);
     }
@@ -286,15 +262,15 @@ export default function ProfileSettingsView({
   const handleChangePassword = async (e) => {
     e.preventDefault();
     if (!passwordForm.currentPassword || !passwordForm.newPassword) {
-      toast.error("বর্তমান ও নতুন পাসওয়ার্ড পূরণ করুন।");
+      toast.error(t("profile.errCurrNewPassReq"));
       return;
     }
     if (passwordForm.newPassword.length < 6) {
-      toast.error("নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");
+      toast.error(t("profile.errPassMinLen"));
       return;
     }
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      toast.error("নতুন পাসওয়ার্ড দুটি মেলেনি।");
+      toast.error(t("profile.errPassMismatch"));
       return;
     }
 
@@ -313,14 +289,14 @@ export default function ProfileSettingsView({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || "পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!");
+        toast.success(t("profile.passwordChangedToast"));
         setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
       } else {
-        toast.error(data.message || "পাসওয়ার্ড পরিবর্তন করতে ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("profile.errPasswordChange"));
       }
     } catch (err) {
       console.error("Password update error:", err);
-      toast.error("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSavingPassword(false);
     }
@@ -330,7 +306,7 @@ export default function ProfileSettingsView({
   const handleRequestEmailOtp = async (e) => {
     e.preventDefault();
     if (!emailForm.newEmail.trim() || !emailForm.currentPassword) {
-      toast.error("নতুন ইমেইল ঠিকানা ও বর্তমান পাসওয়ার্ড প্রদান করুন।");
+      toast.error(t("profile.errNewEmailPassReq"));
       return;
     }
 
@@ -349,14 +325,14 @@ export default function ProfileSettingsView({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || "ভেরিফিকেশন ওটিপি পাঠানো হয়েছে!");
+        toast.success(t("profile.emailOtpSentToast"));
         setEmailStep(2);
       } else {
-        toast.error(data.message || "ওটিপি পাঠাতে ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("profile.errOtpSend"));
       }
     } catch (err) {
       console.error("Email OTP request error:", err);
-      toast.error("সার্ভারের সাথে যোগাযোগ করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setSendingEmailOtp(false);
     }
@@ -366,7 +342,7 @@ export default function ProfileSettingsView({
   const handleVerifyEmailOtp = async (e) => {
     e.preventDefault();
     if (!emailOtp.trim() || emailOtp.trim().length !== 6) {
-      toast.error("সঠিক ৬ ডিজিটের ওটিপি কোড লিখুন।");
+      toast.error(t("profile.errOtpSixDigits"));
       return;
     }
 
@@ -385,18 +361,18 @@ export default function ProfileSettingsView({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || "ইমেইল সফলভাবে পরিবর্তন করা হয়েছে!");
+        toast.success(t("profile.emailChangedToast"));
         setCurrentUserData(data.user);
         setCurrentUser(data.user);
         setEmailStep(1);
         setEmailForm({ newEmail: "", currentPassword: "" });
         setEmailOtp("");
       } else {
-        toast.error(data.message || "ভেরিফিকেশন সম্পন্ন হয়নি।");
+        toast.error(data.message || t("profile.errVerifyFailed"));
       }
     } catch (err) {
       console.error("Email OTP verification error:", err);
-      toast.error("সার্ভারের সাথে যোগাযোগ করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setVerifyingEmailOtp(false);
     }
@@ -413,14 +389,14 @@ export default function ProfileSettingsView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "পাসওয়ার্ড রিসেট ওটিপি আপনার ইমেইলে পাঠানো হয়েছে।");
+        toast.success(t("profile.resetOtpSentToast"));
         setForgotStep(2);
       } else {
-        toast.error(data.message || "ওটিপি পাঠাতে ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("profile.errOtpSend"));
       }
     } catch (err) {
       console.error("Forgot OTP error:", err);
-      toast.error("সার্ভারের সাথে যোগাযোগ করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setForgotLoading(false);
     }
@@ -429,11 +405,11 @@ export default function ProfileSettingsView({
   const handleResetPasswordWithOtp = async (e) => {
     e.preventDefault();
     if (!forgotOtp.trim() || forgotOtp.trim().length !== 6) {
-      toast.error("৬ ডিজিটের ওটিপি কোড লিখুন।");
+      toast.error(t("profile.errOtpSixDigits"));
       return;
     }
     if (!forgotNewPass || forgotNewPass.length < 6) {
-      toast.error("নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");
+      toast.error(t("profile.errPassMinLen"));
       return;
     }
 
@@ -450,17 +426,17 @@ export default function ProfileSettingsView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || "পাসওয়ার্ড সফলভাবে রিসেট করা হয়েছে!");
+        toast.success(t("profile.passwordResetToast"));
         setForgotModalOpen(false);
         setForgotStep(1);
         setForgotOtp("");
         setForgotNewPass("");
       } else {
-        toast.error(data.message || "পাসওয়ার্ড রিসেট করা যায়নি।");
+        toast.error(data.message || t("profile.errPasswordReset"));
       }
     } catch (err) {
       console.error("Reset pass with OTP error:", err);
-      toast.error("সার্ভারের সাথে যোগাযোগ করা যায়নি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setForgotLoading(false);
     }
@@ -469,52 +445,61 @@ export default function ProfileSettingsView({
   if (loadingProfile) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-3">
-        <Loader2 className="w-8 h-8 text-[#0D47A1] animate-spin" />
-        <p className="text-xs text-slate-600 font-medium">প্রোফাইল তথ্য লোড হচ্ছে...</p>
+        <Loader2 className="w-8 h-8 text-[#0D47A1] dark:text-[#64B5F6] animate-spin" />
+        <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+          {t("profile.loadingProfile")}
+        </p>
       </div>
     );
   }
 
   const roleMeta = siteConfig.roleLabels?.[currentUserData?.role] || {
-    bn: "শিক্ষার্থী",
+    bn: t("common.student"),
     en: "Student",
+    ar: "طالب",
     badgeClass: "badge-success",
   };
+  const roleLabel =
+    lang === "ar"
+      ? roleMeta.ar || roleMeta.en
+      : lang === "en"
+        ? roleMeta.en || roleMeta.bn
+        : roleMeta.bn || roleMeta.en;
 
   return (
     <div className="space-y-6 pb-12">
       {/* 1. Header Hero Card with Profile Picture */}
-      <div className="bg-white rounded-2xl border border-[#90CAF9]/60 shadow-soft p-6 sm:p-8 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-[#E3F2FD] to-transparent rounded-bl-full pointer-events-none opacity-60" />
+      <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-soft p-6 sm:p-8 relative overflow-hidden">
+        <div className="absolute top-0 end-0 w-64 h-64 bg-gradient-to-bl from-[#E3F2FD] dark:from-[#162C54] to-transparent rounded-es-full pointer-events-none opacity-60" />
 
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 relative z-10">
           {/* Avatar Manager */}
           <div className="relative group shrink-0">
-            <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white shadow-md bg-[#E3F2FD] flex items-center justify-center">
+            <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-[#1E3A6D] shadow-md bg-[#E3F2FD] dark:bg-[#13264A] flex items-center justify-center">
               {avatarPreview ? (
                 <img
                   src={avatarPreview}
-                  alt={currentUserData?.name || "Profile"}
+                  alt={currentUserData?.name || t("profile.defaultUserName")}
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="text-3xl font-black text-[#0D47A1]">
-                  {currentUserData?.name ? currentUserData.name.charAt(0) : "U"}
+                <span className="text-3xl font-black text-[#0D47A1] dark:text-[#90CAF9]">
+                  {currentUserData?.name ? currentUserData.name.charAt(0).toUpperCase() : "U"}
                 </span>
               )}
 
               {uploadingAvatar && (
                 <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center text-white">
                   <Loader2 className="w-6 h-6 animate-spin mb-1" />
-                  <span className="text-[10px] font-bold">আপলোড হচ্ছে...</span>
+                  <span className="text-[10px] font-bold">{t("profile.uploadingAvatar")}</span>
                 </div>
               )}
             </div>
 
             <label
               htmlFor="profile-avatar-upload"
-              className="absolute bottom-0 right-0 p-2 bg-[#0D47A1] hover:bg-[#2196F3] text-white rounded-full shadow-md cursor-pointer transition transform hover:scale-110"
-              title="নতুন ছবি আপলোড করুন"
+              className="absolute bottom-0 end-0 p-2 bg-[#0D47A1] hover:bg-[#2196F3] text-white rounded-full shadow-md cursor-pointer transition transform hover:scale-110"
+              title={t("profile.uploadNewPhotoTitle")}
             >
               <Camera className="w-4 h-4" />
             </label>
@@ -529,70 +514,68 @@ export default function ProfileSettingsView({
           </div>
 
           {/* User Details & Badges */}
-          <div className="flex-1 text-center sm:text-left space-y-2">
+          <div className="flex-1 text-center sm:text-start space-y-2">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1]">
-                {currentUserData?.name || "সম্মানিত ব্যবহারকারী"}
+              <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] dark:text-white">
+                {currentUserData?.name || t("profile.defaultUserName")}
               </h1>
               <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${roleMeta.badgeClass}`}>
-                {roleMeta.bn}
+                {roleLabel}
               </span>
               {currentUserData?.studentId && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9]">
-                  আইডি: {currentUserData.studentId}
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785]">
+                  {t("profile.studentIdBadge", { id: currentUserData.studentId })}
                 </span>
               )}
               {currentUserData?.teacherId && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E3F2FD] text-[#0D47A1] border border-[#90CAF9]">
-                  শিক্ষক আইডি: {currentUserData.teacherId}
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785]">
+                  {t("profile.teacherIdBadge", { id: currentUserData.teacherId })}
                 </span>
               )}
             </div>
 
-            <p className="text-xs text-slate-600 flex items-center justify-center sm:justify-start gap-1.5">
+            <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
               <Mail className="w-3.5 h-3.5 text-[#2196F3]" />
-              <span>{currentUserData?.email}</span>
-              <span className="text-[10px] text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded font-bold">
-                ভেরিফাইড
+              <span dir="ltr">{currentUserData?.email}</span>
+              <span className="text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                {t("common.verified")}
               </span>
             </p>
 
             {currentUserData?.bio && (
-              <p className="text-xs text-slate-700 bg-[#E3F2FD]/40 p-2.5 rounded-xl border border-[#90CAF9]/40 max-w-2xl leading-relaxed">
+              <p className="text-xs text-slate-700 dark:text-slate-200 bg-[#E3F2FD]/40 dark:bg-[#13264A] p-2.5 rounded-xl border border-[#90CAF9]/40 dark:border-[#1E3A6D] max-w-2xl leading-relaxed">
                 {currentUserData.bio}
               </p>
             )}
 
-            <p className="text-[11px] text-slate-400">
-              {siteConfig.identity.name.bn} • সদস্য হিসেবে যুক্ত:{" "}
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {t("brand.name")} &bull; {t("profile.memberSince")}:{" "}
               {currentUserData?.createdAt
-                ? new Date(currentUserData.createdAt).toLocaleDateString("bn-BD")
-                : "সম্প্রতি"}
+                ? formatDate(currentUserData.createdAt)
+                : t("profile.recentlyJoined")}
             </p>
           </div>
         </div>
       </div>
 
-      {/* 3. Section Contents (Driven by Dedicated Sidebar Submenus) */}
-
       {/* TAB 1: General Information */}
       {activeTab === "general" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 shadow-soft p-6 sm:p-8">
-          <div className="border-b border-[#90CAF9]/40 pb-4 mb-6">
-            <h2 className="text-base font-bold text-[#0D47A1] flex items-center gap-2">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-soft p-6 sm:p-8">
+          <div className="border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-4 mb-6">
+            <h2 className="text-base font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
               <User className="w-4 h-4 text-[#2196F3]" />
-              <span>ব্যক্তিগত ও প্রাতিষ্ঠানিক তথ্য হালনাগাদ</span>
+              <span>{t("profile.updateInfoHeading")}</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              আপনার নাম, যোগাযোগের নম্বর ও অন্যান্য বিবরণ পরিবর্তন করে নিচে সংরক্ষণ করুন।
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {t("profile.updateInfoSub")}
             </p>
           </div>
 
           <form onSubmit={handleSaveGeneral} className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
-                <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                  পুরো নাম *
+                <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                  {t("profile.fullName")} *
                 </label>
                 <div className="relative">
                   <input
@@ -600,87 +583,132 @@ export default function ProfileSettingsView({
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="আপনার নাম লিখুন"
-                    className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                    placeholder={t("placeholders.fullName")}
+                    className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                   />
-                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <User className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                  ফোন / হোয়াটসঅ্যাপ নম্বর
+                <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                  {t("profile.phone")}
                 </label>
                 <div className="relative">
                   <input
                     type="tel"
+                    dir="ltr"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="+880 1XXXXXXXXX"
-                    className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                    placeholder={t("placeholders.phone")}
+                    className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                   />
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <Phone className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                  পদবি / শিক্ষাগত যোগ্যতা
+                <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                  {t("profile.designation")}
                 </label>
                 <div className="relative">
                   <input
                     type="text"
                     value={formData.designation}
                     onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                    placeholder="যেমন: হাফেজে কুরআন / দাওরায়ে হাদিস / শিক্ষার্থী"
-                    className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                    placeholder={t("profile.designationPlaceholder")}
+                    className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                   />
-                  <Briefcase className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <Briefcase className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                  লিঙ্গ নির্বাচন
+                <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                  {t("profile.gender")}
                 </label>
                 <select
                   value={formData.gender}
                   onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                  className="w-full px-3 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  className="w-full px-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 >
-                  <option value="">নির্বাচন করুন</option>
-                  <option value="male">পুরুষ (Brother)</option>
-                  <option value="female">মহিলা (Sister)</option>
+                  <option value="">{t("profile.selectGender")}</option>
+                  <option value="male">{t("profile.genderMale")}</option>
+                  <option value="female">{t("profile.genderFemale")}</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                ঠিকানা / শহর / দেশ
+              <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                {t("profile.address")}
               </label>
               <div className="relative">
                 <input
                   type="text"
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  placeholder="যেমন: ঢাকা, বাংলাদেশ / লন্ডন, যুক্তরাজ্য"
-                  className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  placeholder={t("placeholders.address")}
+                  className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 />
-                <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <MapPin className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
               </div>
             </div>
 
+            {/* Guardian Email & Financial Notification Routing (Students) */}
+            {String(currentUserData?.role || "student").toLowerCase() === "student" && (
+              <div className="p-4 rounded-2xl bg-[#E3F2FD]/40 dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                    {t("profile.guardianEmail")}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="email"
+                      dir="ltr"
+                      value={formData.guardianEmail}
+                      onChange={(e) =>
+                        setFormData({ ...formData, guardianEmail: e.target.value })
+                      }
+                      placeholder={t("placeholders.guardianEmail")}
+                      className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-xs text-slate-800 dark:text-white font-ubuntu-sans focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                    />
+                    <Mail className="w-4 h-4 text-[#2196F3] absolute start-3 top-3" />
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    {t("profile.guardianEmailHint")}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                    {t("profile.emailRouting")}
+                  </label>
+                  <select
+                    value={formData.guardianEmailRouting}
+                    onChange={(e) =>
+                      setFormData({ ...formData, guardianEmailRouting: e.target.value })
+                    }
+                    className="w-full px-3 py-2.5 border border-[#90CAF9]/70 dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  >
+                    <option value="both">{t("profile.routingBoth")}</option>
+                    <option value="guardian_only">{t("profile.routingGuardianOnly")}</option>
+                    <option value="student_only">{t("profile.routingStudentOnly")}</option>
+                  </select>
+                </div>
+              </div>
+            )}
+
             <div>
-              <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                সংক্ষিপ্ত পরিচিতি (Bio)
+              <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                {t("profile.bio")}
               </label>
               <textarea
                 rows={3}
                 value={formData.bio}
                 onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                placeholder="আপনার ইসলামিক শিক্ষা সফর বা নিজের সম্পর্কে সংক্ষিপ্ত কিছু লিখুন..."
-                className="w-full p-3 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                placeholder={t("placeholders.bio")}
+                className="w-full p-3 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
               />
             </div>
 
@@ -693,12 +721,12 @@ export default function ProfileSettingsView({
                 {savingProfile ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>সংরক্ষণ হচ্ছে...</span>
+                    <span>{t("common.saving")}</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>তথ্য সংরক্ষণ করুন</span>
+                    <span>{t("profile.saveInfoBtn")}</span>
                   </>
                 )}
               </button>
@@ -709,7 +737,7 @@ export default function ProfileSettingsView({
           {isStaffPaymentRole && (
             <form
               onSubmit={handleSavePaymentDetails}
-              className="mt-6 rounded-3xl bg-white border border-[#90CAF9]/80 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] overflow-hidden"
+              className="mt-6 rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] overflow-hidden"
             >
               <div className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] px-6 py-5 text-white">
                 <div
@@ -720,32 +748,34 @@ export default function ProfileSettingsView({
                   <div>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-0.5 text-[10px] font-bold text-[#E3F2FD]">
                       <Wallet className="w-3 h-3 text-[#90CAF9]" />
-                      <span>বেতন ও হাদিয়া গ্রহণের মাধ্যম</span>
+                      <span>{t("profile.paymentBadge")}</span>
                     </span>
                     <h3 className="text-base sm:text-lg font-extrabold text-white mt-1 flex items-center gap-2">
                       <Landmark className="w-5 h-5 text-[#90CAF9]" />
-                      <span>পেমেন্ট রিসিভিং তথ্য (Payment Receiving Details)</span>
+                      <span>{t("profile.paymentDetailsHeading")}</span>
                     </h3>
                   </div>
                   <span className="text-[11px] font-semibold text-[#E3F2FD]/85">
-                    শুধুমাত্র সুপার অ্যাডমিনের জন্য দৃশ্যমান
+                    {t("profile.paymentVisibilityNote")}
                   </span>
                 </div>
               </div>
 
               <div className="p-6 space-y-5 text-xs">
                 {/* 01. Bank Account Details */}
-                <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/70 p-4 space-y-3.5">
-                  <h4 className="font-extrabold text-[#072B66] flex items-center gap-2 text-xs sm:text-sm">
+                <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-4 space-y-3.5">
+                  <h4 className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-2 text-xs sm:text-sm">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#0D47A1] text-[11px] font-extrabold text-white">
-                      ০১
+                      {formatNumber(1)}
                     </span>
-                    <span>ব্যাংক অ্যাকাউন্ট তথ্য (Bank Account Details)</span>
+                    <span>{t("profile.bankSectionTitle")}</span>
                   </h4>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block font-bold text-[#0D47A1] mb-1">ব্যাংকের নাম (Bank Name)</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.bankNameLabel")}
+                      </label>
                       <input
                         type="text"
                         value={paymentDetails.bank.bankName}
@@ -755,12 +785,14 @@ export default function ProfileSettingsView({
                             bank: { ...prev.bank, bankName: e.target.value },
                           }))
                         }
-                        placeholder="যেমন: Islami Bank Bangladesh / The City Bank"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                        placeholder={t("profile.bankNamePlaceholder")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-[#0D47A1] mb-1">শাখার নাম (Branch Name)</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.branchNameLabel")}
+                      </label>
                       <input
                         type="text"
                         value={paymentDetails.bank.branchName}
@@ -770,12 +802,14 @@ export default function ProfileSettingsView({
                             bank: { ...prev.bank, branchName: e.target.value },
                           }))
                         }
-                        placeholder="যেমন: মতিঝিল / সিলেট শাখা"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                        placeholder={t("profile.branchNamePlaceholder")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-[#0D47A1] mb-1">হিসাবধারীর নাম (Account Holder)</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.accountHolderLabel")}
+                      </label>
                       <input
                         type="text"
                         value={paymentDetails.bank.accountHolderName}
@@ -785,14 +819,17 @@ export default function ProfileSettingsView({
                             bank: { ...prev.bank, accountHolderName: e.target.value },
                           }))
                         }
-                        placeholder="ব্যাংক হিসাবের পূর্ণ নাম"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                        placeholder={t("profile.accountHolderPlaceholder")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-[#0D47A1] mb-1">হিসাব নম্বর (Account Number)</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.accountNumberLabel")}
+                      </label>
                       <input
                         type="text"
+                        dir="ltr"
                         value={paymentDetails.bank.accountNumber}
                         onChange={(e) =>
                           setPaymentDetails((prev) => ({
@@ -800,14 +837,17 @@ export default function ProfileSettingsView({
                             bank: { ...prev.bank, accountNumber: e.target.value },
                           }))
                         }
-                        placeholder="যেমন: 2050XXXXXXXXX"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white font-mono text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                        placeholder={t("profile.accountNumberPlaceholder")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] font-mono text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block font-bold text-[#0D47A1] mb-1">রাউটিং নম্বর (Routing Number — ঐচ্ছিক)</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.routingNumberLabel")}
+                      </label>
                       <input
                         type="text"
+                        dir="ltr"
                         value={paymentDetails.bank.routingNumber}
                         onChange={(e) =>
                           setPaymentDetails((prev) => ({
@@ -815,28 +855,31 @@ export default function ProfileSettingsView({
                             bank: { ...prev.bank, routingNumber: e.target.value },
                           }))
                         }
-                        placeholder="৯ ডিজিটের ব্যাংক রাউটিং নম্বর"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white font-mono text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                        placeholder={t("profile.routingNumberPlaceholder")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] font-mono text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* 02. Mobile Banking / MFS (For Staff Salary Receiving) */}
-                <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/70 p-4 space-y-3.5">
-                  <h4 className="font-extrabold text-[#072B66] flex items-center gap-2 text-xs sm:text-sm">
+                {/* 02. Mobile Wallet / MFS */}
+                <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-4 space-y-3.5">
+                  <h4 className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-2 text-xs sm:text-sm">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#0D47A1] text-[11px] font-extrabold text-white">
-                      ০২
+                      {formatNumber(2)}
                     </span>
-                    <span>মোবাইল ব্যাংকিং / MFS (বেতন গ্রহণের নম্বর)</span>
+                    <span>{t("profile.mfsSectionTitle")}</span>
                   </h4>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block font-bold text-[#0D47A1] mb-1">bKash নম্বর ও ধরন</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.bkashLabel")}
+                      </label>
                       <div className="flex gap-2">
                         <input
                           type="text"
+                          dir="ltr"
                           value={paymentDetails.mfs.bkash}
                           onChange={(e) =>
                             setPaymentDetails((prev) => ({
@@ -844,8 +887,8 @@ export default function ProfileSettingsView({
                               mfs: { ...prev.mfs, bkash: e.target.value },
                             }))
                           }
-                          placeholder="01XXXXXXXXX"
-                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white font-mono text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                          placeholder={t("profile.walletPlaceholder")}
+                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] font-mono text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                         />
                         <select
                           value={paymentDetails.mfs.bkashType}
@@ -855,18 +898,21 @@ export default function ProfileSettingsView({
                               mfs: { ...prev.mfs, bkashType: e.target.value },
                             }))
                           }
-                          className="px-2.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white font-bold text-[#072B66] focus:outline-none focus:border-[#2196F3]"
+                          className="px-2.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] font-bold text-[#072B66] dark:text-white focus:outline-none focus:border-[#2196F3]"
                         >
-                          <option value="Personal">Personal</option>
-                          <option value="Agent">Agent</option>
+                          <option value="Personal">{t("profile.walletTypePersonal")}</option>
+                          <option value="Agent">{t("profile.walletTypeAgent")}</option>
                         </select>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block font-bold text-[#0D47A1] mb-1">Nagad নম্বর</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.nagadLabel")}
+                      </label>
                       <input
                         type="text"
+                        dir="ltr"
                         value={paymentDetails.mfs.nagad}
                         onChange={(e) =>
                           setPaymentDetails((prev) => ({
@@ -874,15 +920,18 @@ export default function ProfileSettingsView({
                             mfs: { ...prev.mfs, nagad: e.target.value },
                           }))
                         }
-                        placeholder="01XXXXXXXXX"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white font-mono text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                        placeholder={t("profile.walletPlaceholder")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] font-mono text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                       />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block font-bold text-[#0D47A1] mb-1">Rocket নম্বর</label>
+                      <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                        {t("profile.rocketLabel")}
+                      </label>
                       <input
                         type="text"
+                        dir="ltr"
                         value={paymentDetails.mfs.rocket}
                         onChange={(e) =>
                           setPaymentDetails((prev) => ({
@@ -890,21 +939,21 @@ export default function ProfileSettingsView({
                             mfs: { ...prev.mfs, rocket: e.target.value },
                           }))
                         }
-                        placeholder="01XXXXXXXXX-X"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 bg-white font-mono text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                        placeholder={t("profile.walletPlaceholder")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] font-mono text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* 03. Other Payment Gateway / International Details */}
-                <div className="rounded-2xl bg-[#F4F9FF] border border-[#90CAF9]/70 p-4 space-y-2.5">
-                  <h4 className="font-extrabold text-[#072B66] flex items-center gap-2 text-xs sm:text-sm">
+                <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-4 space-y-2.5">
+                  <h4 className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-2 text-xs sm:text-sm">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#0D47A1] text-[11px] font-extrabold text-white">
-                      ০৩
+                      {formatNumber(3)}
                     </span>
                     <CreditCard className="w-4 h-4 text-[#2196F3]" />
-                    <span>অন্যান্য পেমেন্ট গেটওয়ে / আন্তর্জাতিক তথ্য (ঐচ্ছিক)</span>
+                    <span>{t("profile.otherGatewayTitle")}</span>
                   </h4>
                   <textarea
                     rows={2}
@@ -915,8 +964,8 @@ export default function ProfileSettingsView({
                         otherGateway: e.target.value,
                       }))
                     }
-                    placeholder="যেমন: Payoneer Email, Wise Tag, SWIFT / IBAN অথবা প্রবাসী ব্যাংক তথ্য..."
-                    className="w-full p-3 rounded-xl border border-[#90CAF9]/80 bg-white text-slate-800 focus:outline-none focus:border-[#2196F3]"
+                    placeholder={t("profile.otherGatewayPlaceholder")}
+                    className="w-full p-3 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                   />
                 </div>
 
@@ -929,12 +978,12 @@ export default function ProfileSettingsView({
                     {savingPaymentDetails ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>সংরক্ষণ হচ্ছে...</span>
+                        <span>{t("common.saving")}</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>পেমেন্ট তথ্য সংরক্ষণ করুন</span>
+                        <span>{t("profile.savePaymentBtn")}</span>
                       </>
                     )}
                   </button>
@@ -947,30 +996,30 @@ export default function ProfileSettingsView({
 
       {/* TAB 2: Change Password */}
       {activeTab === "security" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 shadow-soft p-6 sm:p-8">
-          <div className="border-b border-[#90CAF9]/40 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-soft p-6 sm:p-8">
+          <div className="border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-[#0D47A1] flex items-center gap-2">
+              <h2 className="text-base font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
                 <Lock className="w-4 h-4 text-[#2196F3]" />
-                <span>পাসওয়ার্ড পরিবর্তন ও নিরাপত্তা</span>
+                <span>{t("profile.securityHeading")}</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                আপনার অ্যাকাউন্ট নিরাপদ রাখতে নিয়মিত পাসওয়ার্ড পরিবর্তন করুন।
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {t("profile.securitySub")}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setForgotModalOpen(true)}
-              className="text-xs font-bold text-[#2196F3] hover:underline self-start sm:self-auto cursor-pointer"
+              className="text-xs font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline self-start sm:self-auto cursor-pointer"
             >
-              পাসওয়ার্ড ভুলে গেছেন? ইমেইলে রিসেট করুন
+              {t("profile.forgotResetLink")}
             </button>
           </div>
 
           <form onSubmit={handleChangePassword} className="max-w-xl space-y-4">
             <div>
-              <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                বর্তমান পাসওয়ার্ড *
+              <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                {t("profile.currentPassword")} *
               </label>
               <div className="relative">
                 <input
@@ -981,13 +1030,14 @@ export default function ProfileSettingsView({
                     setPasswordForm({ ...passwordForm, currentPassword: e.target.value })
                   }
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-10 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  className="w-full ps-9 pe-10 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 />
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <Lock className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 <button
                   type="button"
                   onClick={() => setShowCurrentPass(!showCurrentPass)}
-                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label={showCurrentPass ? t("auth.hidePassword") : t("auth.showPassword")}
+                  className="absolute end-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
                 >
                   {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -995,8 +1045,8 @@ export default function ProfileSettingsView({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *
+              <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                {t("profile.newPasswordMin")} *
               </label>
               <div className="relative">
                 <input
@@ -1007,13 +1057,14 @@ export default function ProfileSettingsView({
                     setPasswordForm({ ...passwordForm, newPassword: e.target.value })
                   }
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-10 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  className="w-full ps-9 pe-10 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 />
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <KeyRound className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 <button
                   type="button"
                   onClick={() => setShowNewPass(!showNewPass)}
-                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label={showNewPass ? t("auth.hidePassword") : t("auth.showPassword")}
+                  className="absolute end-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
                 >
                   {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -1021,8 +1072,8 @@ export default function ProfileSettingsView({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                নতুন পাসওয়ার্ড নিশ্চিত করুন *
+              <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                {t("profile.confirmNewPassword")} *
               </label>
               <div className="relative">
                 <input
@@ -1033,13 +1084,14 @@ export default function ProfileSettingsView({
                     setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })
                   }
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-10 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  className="w-full ps-9 pe-10 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                 />
-                <CheckCircle2 className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <CheckCircle2 className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPass(!showConfirmPass)}
-                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label={showConfirmPass ? t("auth.hidePassword") : t("auth.showPassword")}
+                  className="absolute end-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
                 >
                   {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -1055,12 +1107,12 @@ export default function ProfileSettingsView({
                 {savingPassword ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>আপডেট হচ্ছে...</span>
+                    <span>{t("profile.updating")}</span>
                   </>
                 ) : (
                   <>
                     <Shield className="w-4 h-4" />
-                    <span>পাসওয়ার্ড আপডেট করুন</span>
+                    <span>{t("profile.changePasswordBtn")}</span>
                   </>
                 )}
               </button>
@@ -1071,26 +1123,30 @@ export default function ProfileSettingsView({
 
       {/* TAB 3: Email Change (OTP System via Nodemailer) */}
       {activeTab === "email" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 shadow-soft p-6 sm:p-8">
-          <div className="border-b border-[#90CAF9]/40 pb-4 mb-6">
-            <h2 className="text-base font-bold text-[#0D47A1] flex items-center gap-2">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-soft p-6 sm:p-8">
+          <div className="border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-4 mb-6">
+            <h2 className="text-base font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
               <Mail className="w-4 h-4 text-[#2196F3]" />
-              <span>ইমেইল ঠিকানা পরিবর্তন ও ভেরিফিকেশন (OTP)</span>
+              <span>{t("profile.emailHeading")}</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              নিরাপত্তা রক্ষার্থে নতুন ইমেইলে ৬ ডিজিটের ওটিপি কোড পাঠানো হবে। কোড নিশ্চিত করলেই নতুন ইমেইল কার্যকর হবে।
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {t("profile.emailSub")}
             </p>
           </div>
 
           <div className="max-w-xl space-y-6">
             {/* Current Email Display */}
-            <div className="p-4 rounded-xl bg-[#E3F2FD]/40 border border-[#90CAF9]/60 flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-[#E3F2FD]/40 dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-semibold text-[#0D47A1]">বর্তমান সক্রিয় ইমেইল</p>
-                <p className="text-sm font-bold text-slate-800">{currentUserData?.email}</p>
+                <p className="text-[11px] font-semibold text-[#0D47A1] dark:text-[#90CAF9]">
+                  {t("profile.activeEmailLabel")}
+                </p>
+                <p className="text-sm font-bold text-slate-800 dark:text-white" dir="ltr">
+                  {currentUserData?.email}
+                </p>
               </div>
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-full">
-                সক্রিয় ও ভেরিফাইড
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 px-2.5 py-1 rounded-full">
+                {t("profile.activeVerifiedBadge")}
               </span>
             </div>
 
@@ -1098,25 +1154,26 @@ export default function ProfileSettingsView({
             {emailStep === 1 && (
               <form onSubmit={handleRequestEmailOtp} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                    নতুন ইমেইল ঠিকানা *
+                  <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                    {t("profile.newEmailAddress")} *
                   </label>
                   <div className="relative">
                     <input
                       type="email"
+                      dir="ltr"
                       required
                       value={emailForm.newEmail}
                       onChange={(e) => setEmailForm({ ...emailForm, newEmail: e.target.value })}
-                      placeholder="newemail@example.com"
-                      className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                      placeholder={t("profile.newEmailPlaceholder")}
+                      className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                     />
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <Mail className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                    নিরাপত্তার জন্য আপনার বর্তমান পাসওয়ার্ড দিন *
+                  <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                    {t("profile.currentPassSecurityLabel")} *
                   </label>
                   <div className="relative">
                     <input
@@ -1127,9 +1184,9 @@ export default function ProfileSettingsView({
                         setEmailForm({ ...emailForm, currentPassword: e.target.value })
                       }
                       placeholder="••••••••"
-                      className="w-full pl-9 pr-3 py-2.5 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs text-slate-800 focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                      className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
                     />
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <Lock className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                   </div>
                 </div>
 
@@ -1142,12 +1199,12 @@ export default function ProfileSettingsView({
                     {sendingEmailOtp ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>ওটিপি পাঠানো হচ্ছে...</span>
+                        <span>{t("profile.sendingOtp")}</span>
                       </>
                     ) : (
                       <>
-                        <Send className="w-4 h-4" />
-                        <span>ভেরিফিকেশন ওটিপি পাঠান</span>
+                        <Send className="w-4 h-4 rtl:rotate-180" />
+                        <span>{t("profile.requestOtpBtn")}</span>
                       </>
                     )}
                   </button>
@@ -1158,27 +1215,29 @@ export default function ProfileSettingsView({
             {/* Step 2: Enter & Verify OTP */}
             {emailStep === 2 && (
               <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
-                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-[#0D47A1] space-y-1">
+                <div className="p-3 bg-blue-50 dark:bg-[#13264A] border border-blue-200 dark:border-[#244785] rounded-xl text-xs text-[#0D47A1] dark:text-[#90CAF9] space-y-1">
                   <p className="font-bold">
-                    ভেরিফিকেশন ওটিপি পাঠানো হয়েছে: {emailForm.newEmail}
+                    {t("profile.otpSentTo", { email: emailForm.newEmail })}
                   </p>
-                  <p className="text-[11px] text-slate-600">
-                    আপনার নতুন ইনবক্স বা স্প্যাম ফোল্ডার চেক করে ৬ ডিজিটের কোডটি লিখুন (মেয়াদ: ১৫ মিনিট)।
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    {t("profile.otpInboxHint")}
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#0D47A1] mb-1.5">
-                    ৬ ডিজিটের ওটিপি কোড (OTP) *
+                  <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                    {t("profile.otpCodeLabel")} *
                   </label>
                   <input
                     type="text"
+                    dir="ltr"
+                    inputMode="numeric"
                     maxLength={6}
                     required
                     value={emailOtp}
                     onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ""))}
                     placeholder="123456"
-                    className="w-full tracking-widest text-center text-lg font-black py-3 border-2 border-[#2196F3] rounded-xl bg-[#E3F2FD]/30 text-[#0D47A1] focus:outline-hidden focus:ring-2 focus:ring-[#90CAF9]"
+                    className="w-full tracking-widest text-center text-lg font-black py-3 border-2 border-[#2196F3] rounded-xl bg-[#E3F2FD]/30 dark:bg-[#0B1730] text-[#0D47A1] dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#90CAF9]"
                   />
                 </div>
 
@@ -1191,12 +1250,12 @@ export default function ProfileSettingsView({
                     {verifyingEmailOtp ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>যাচাই হচ্ছে...</span>
+                        <span>{t("profile.verifying")}</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>ইমেইল পরিবর্তন নিশ্চিত করুন</span>
+                        <span>{t("profile.confirmEmailChangeBtn")}</span>
                       </>
                     )}
                   </button>
@@ -1206,7 +1265,7 @@ export default function ProfileSettingsView({
                     onClick={() => setEmailStep(1)}
                     className="btn-outline py-2.5 px-4 text-xs font-bold"
                   >
-                    ফিরে যান
+                    {t("profile.goBack")}
                   </button>
                 </div>
               </form>
@@ -1218,15 +1277,17 @@ export default function ProfileSettingsView({
       {/* 4. Forgot Password Modal via Mailer */}
       {forgotModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full border border-[#90CAF9] shadow-2xl p-6 space-y-5 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 pb-3">
-              <h3 className="text-base font-bold text-[#0D47A1] flex items-center gap-2">
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-md w-full border border-[#90CAF9] dark:border-[#244785] shadow-2xl p-6 space-y-5 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-3">
+              <h3 className="text-base font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#2196F3]" />
-                <span>ইমেইলের মাধ্যমে পাসওয়ার্ড রিসেট</span>
+                <span>{t("profile.forgotModalTitle")}</span>
               </h3>
               <button
+                type="button"
                 onClick={() => setForgotModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                aria-label={t("common.close")}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1234,10 +1295,8 @@ export default function ProfileSettingsView({
 
             {forgotStep === 1 && (
               <div className="space-y-4">
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  আপনার নিবন্ধিত ইমেইল{" "}
-                  <strong className="text-[#0D47A1]">{currentUserData?.email}</strong>-এ একটি ৬ ডিজিটের
-                  রিসেট ওটিপি কোড পাঠানো হবে।
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {t("profile.forgotModalDesc", { email: currentUserData?.email || "" })}
                 </p>
 
                 <div className="pt-2 flex justify-end gap-2">
@@ -1246,7 +1305,7 @@ export default function ProfileSettingsView({
                     onClick={() => setForgotModalOpen(false)}
                     className="btn-outline text-xs"
                   >
-                    বাতিল
+                    {t("common.cancel")}
                   </button>
                   <button
                     type="button"
@@ -1257,12 +1316,12 @@ export default function ProfileSettingsView({
                     {forgotLoading ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>ওটিপি পাঠানো হচ্ছে...</span>
+                        <span>{t("profile.sendingOtp")}</span>
                       </>
                     ) : (
                       <>
-                        <Send className="w-4 h-4" />
-                        <span>ওটিপি পাঠান</span>
+                        <Send className="w-4 h-4 rtl:rotate-180" />
+                        <span>{t("profile.sendOtpBtn")}</span>
                       </>
                     )}
                   </button>
@@ -1272,31 +1331,33 @@ export default function ProfileSettingsView({
 
             {forgotStep === 2 && (
               <form onSubmit={handleResetPasswordWithOtp} className="space-y-4">
-                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-[#0D47A1]">
-                  <p className="font-bold">ওটিপি পাঠানো হয়েছে!</p>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
-                    আপনার ইমেইল চেক করে ৬ ডিজিটের কোডটি এবং কাঙ্ক্ষিত নতুন পাসওয়ার্ড নিচে লিখুন।
+                <div className="p-3 bg-blue-50 dark:bg-[#13264A] border border-blue-200 dark:border-[#244785] rounded-xl text-xs text-[#0D47A1] dark:text-[#90CAF9]">
+                  <p className="font-bold">{t("profile.otpSentTitle")}</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                    {t("profile.otpSentDesc")}
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#0D47A1] mb-1">
-                    ৬ ডিজিটের ওটিপি কোড *
+                  <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                    {t("profile.otpCodeLabel")} *
                   </label>
                   <input
                     type="text"
+                    dir="ltr"
+                    inputMode="numeric"
                     maxLength={6}
                     required
                     value={forgotOtp}
                     onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ""))}
                     placeholder="123456"
-                    className="w-full tracking-widest text-center text-base font-black py-2.5 border-2 border-[#2196F3] rounded-xl bg-[#E3F2FD]/30 text-[#0D47A1]"
+                    className="w-full tracking-widest text-center text-base font-black py-2.5 border-2 border-[#2196F3] rounded-xl bg-[#E3F2FD]/30 dark:bg-[#0B1730] text-[#0D47A1] dark:text-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#0D47A1] mb-1">
-                    নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *
+                  <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                    {t("profile.newPasswordMin")} *
                   </label>
                   <input
                     type="password"
@@ -1304,7 +1365,7 @@ export default function ProfileSettingsView({
                     value={forgotNewPass}
                     onChange={(e) => setForgotNewPass(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs"
+                    className="w-full px-3 py-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white"
                   />
                 </div>
 
@@ -1314,7 +1375,7 @@ export default function ProfileSettingsView({
                     onClick={() => setForgotStep(1)}
                     className="btn-outline text-xs"
                   >
-                    পুনরায় পাঠান
+                    {t("profile.resendBtn")}
                   </button>
                   <button
                     type="submit"
@@ -1324,12 +1385,12 @@ export default function ProfileSettingsView({
                     {forgotLoading ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>রিসেট হচ্ছে...</span>
+                        <span>{t("profile.resetting")}</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>পাসওয়ার্ড সেট করুন</span>
+                        <span>{t("profile.setPasswordBtn")}</span>
                       </>
                     )}
                   </button>

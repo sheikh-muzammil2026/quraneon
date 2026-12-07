@@ -1,11 +1,11 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useState } from "react";
 import Link from "next/link";
 import {
   GraduationCap,
   Users,
-  BookOpen,
   CalendarCheck2,
   FileText,
   Search,
@@ -17,53 +17,28 @@ import {
   Check,
   X,
   RefreshCw,
-  AlertCircle,
-  User,
   Globe2,
   MessageSquare,
-  ShieldCheck,
-  ChevronRight,
   UserCheck,
   UserX,
-  Calendar,
-  Sparkles,
   Award,
-  Layers,
   ArrowUpRight,
+  Mail,
+  Pencil,
+  Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { siteConfig } from "@/config/siteConfig";
-import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import StudentDetailsModal from "./StudentDetailsModal";
 import AdminBatchesManager from "./AdminBatchesManager";
+import { useLanguage } from "@/context/LanguageContext";
 
-const STUDENT_SECTION_META = {
-  directory: {
-    tab: "students",
-    title: "সকল শিক্ষার্থী ডিরেক্টরি",
-    subtitle: "নিবন্ধিত সকল শিক্ষার্থীর তালিকা, আইডি ও অ্যাকাউন্ট স্ট্যাটাস ব্যবস্থাপনা",
-  },
-  admissions: {
-    tab: "admissions",
-    title: "নতুন ভর্তি আবেদনসমূহ",
-    subtitle: "শিক্ষার্থীদের কোর্স ভর্তি আবেদন পর্যালোচনা, অনুমোদন ও শিক্ষার্থী আইডি (0401+) প্রদান",
-  },
-  batches: {
-    tab: "batches",
-    title: "ব্যাচ ও শ্রেণি বণ্টন",
-    subtitle: "কোর্সভিত্তিক অনুমোদিত শিক্ষার্থী ও ব্যাচ ব্যবস্থাপনা",
-  },
-  attendance: {
-    tab: "attendance",
-    title: "শিক্ষার্থীদের হাজিরা",
-    subtitle: "ক্লাসভিত্তিক শিক্ষার্থীদের দৈনিক উপস্থিতির লগ ও পরিসংখ্যান",
-  },
-  reports: {
-    tab: "reports",
-    title: "ফলাফল ও মাসিক রিপোর্ট",
-    subtitle: "শিক্ষার্থীদের মাসিক অগ্রগতি, তাজবীদ ও হিফজ মূল্যায়ন রিপোর্ট",
-  },
+const STUDENT_SECTION_MAP = {
+  directory: { tab: "students", titleKey: "studentsMgmt.dirTitle", subKey: "studentsMgmt.dirSubtitle" },
+  admissions: { tab: "admissions", titleKey: "studentsMgmt.admTitle", subKey: "studentsMgmt.admSubtitle" },
+  batches: { tab: "batches", titleKey: "studentsMgmt.batchTitle", subKey: "studentsMgmt.batchSubtitle" },
+  attendance: { tab: "attendance", titleKey: "studentsMgmt.attTitle", subKey: "studentsMgmt.attSubtitle" },
+  reports: { tab: "reports", titleKey: "studentsMgmt.repTitle", subKey: "studentsMgmt.repSubtitle" },
 };
 
 export default function StudentsManagementView({
@@ -76,7 +51,8 @@ export default function StudentsManagementView({
   initialAssignments = [],
   initialCourses = [],
 }) {
-  const sectionMeta = STUDENT_SECTION_META[section] || STUDENT_SECTION_META.directory;
+  const { t, formatNumber, formatDate } = useLanguage();
+  const sectionMeta = STUDENT_SECTION_MAP[section] || STUDENT_SECTION_MAP.directory;
   const activeTab = sectionMeta.tab;
 
   // Tab 1: Students Directory State
@@ -85,6 +61,69 @@ export default function StudentsManagementView({
   const [studentSearch, setStudentSearch] = useState("");
   const [togglingStatusId, setTogglingStatusId] = useState(null);
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [editingStudentContact, setEditingStudentContact] = useState(null);
+  const [contactForm, setContactForm] = useState({
+    guardianEmail: "",
+    guardianEmailRouting: "both",
+    phone: "",
+    whatsapp: "",
+    monthlyFee: "",
+  });
+  const [savingStudentContact, setSavingStudentContact] = useState(false);
+
+  const openEditContactModal = (st) => {
+    setEditingStudentContact(st);
+    setContactForm({
+      guardianEmail: st.guardianEmail || "",
+      guardianEmailRouting: st.guardianEmailRouting || "both",
+      phone: st.phone || "",
+      whatsapp: st.whatsapp || st.phone || "",
+      monthlyFee: st.monthlyFee ?? "",
+    });
+  };
+
+  const handleSaveStudentContact = async (e) => {
+    e.preventDefault();
+    if (!editingStudentContact) return;
+    const stId = editingStudentContact._id || editingStudentContact.id;
+    setSavingStudentContact(true);
+    try {
+      const res = await fetch(buildApiUrl(`/api/users/users/${stId}/contact`), {
+        method: "PATCH",
+        headers: buildClientAuthHeaders(),
+        body: JSON.stringify({
+          guardianEmail: contactForm.guardianEmail.trim().toLowerCase(),
+          guardianEmailRouting: contactForm.guardianEmailRouting,
+          phone: contactForm.phone.trim(),
+          whatsapp: contactForm.whatsapp.trim(),
+          monthlyFee: contactForm.monthlyFee === "" ? undefined : Number(contactForm.monthlyFee),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        toast.success(data.message || t("studentsMgmt.contactUpdatedToast"));
+        setStudents((prev) =>
+          prev.map((s) =>
+            String(s._id || s.id) === String(stId)
+              ? {
+                  ...s,
+                  ...(data.user || {}),
+                  guardianEmail: contactForm.guardianEmail.trim().toLowerCase(),
+                  guardianEmailRouting: contactForm.guardianEmailRouting,
+                }
+              : s
+          )
+        );
+        setEditingStudentContact(null);
+      } else {
+        toast.error(data.message || t("studentsMgmt.errContactUpdate"));
+      }
+    } catch {
+      toast.error(t("toasts.networkError"));
+    } finally {
+      setSavingStudentContact(false);
+    }
+  };
 
   // Tab 2: Admissions / Enrollments State
   const [enrollments, setEnrollments] = useState(initialEnrollments);
@@ -104,7 +143,6 @@ export default function StudentsManagementView({
   const [reports, setReports] = useState(initialReports);
   const [loadingReports, setLoadingReports] = useState(false);
 
-  // 1. Fetch Students (manual refresh / post-mutation)
   const fetchStudents = async () => {
     setLoadingStudents(true);
     try {
@@ -117,13 +155,12 @@ export default function StudentsManagementView({
       }
     } catch (err) {
       console.error("Failed to fetch students:", err);
-      toast.error("শিক্ষার্থী তালিকা লোড করতে সমস্যা হয়েছে।");
+      toast.error(t("studentsMgmt.errLoadStudents"));
     } finally {
       setLoadingStudents(false);
     }
   };
 
-  // 2. Fetch Enrollments
   const fetchEnrollments = async () => {
     setLoadingEnrollments(true);
     try {
@@ -136,13 +173,12 @@ export default function StudentsManagementView({
       }
     } catch (err) {
       console.error("Failed to fetch enrollments:", err);
-      toast.error("ভর্তি আবেদন তালিকা লোড করা যায়নি।");
+      toast.error(t("studentsMgmt.errLoadAdm"));
     } finally {
       setLoadingEnrollments(false);
     }
   };
 
-  // 3. Fetch Attendance
   const fetchAttendance = async () => {
     setLoadingAttendance(true);
     try {
@@ -160,7 +196,6 @@ export default function StudentsManagementView({
     }
   };
 
-  // 4. Fetch Monthly Reports
   const fetchReports = async () => {
     setLoadingReports(true);
     try {
@@ -178,7 +213,6 @@ export default function StudentsManagementView({
     }
   };
 
-  // Student Status Toggle Handler
   const handleToggleStudentStatus = async (studentId, currentStatus) => {
     const nextStatus = currentStatus === "active" ? "inactive" : "active";
     setTogglingStatusId(studentId);
@@ -191,26 +225,27 @@ export default function StudentsManagementView({
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         if (nextStatus === "inactive") {
-          toast.info("শিক্ষার্থী নিষ্ক্রিয় করা হয়েছে এবং সক্রিয় তালিকা থেকে সরানো হয়েছে। পুনরায় সক্রিয় করতে 'শিক্ষার্থী সক্রিয়/নিষ্ক্রিয়' পাতায় যান।");
+          toast.info(t("studentsMgmt.studentDeactivatedToast"));
           setStudents((prev) => prev.filter((s) => s._id !== studentId && s.id !== studentId));
         } else {
-          toast.success("শিক্ষার্থীর অ্যাকাউন্ট সফলভাবে সক্রিয় করা হয়েছে।");
+          toast.success(t("studentsMgmt.studentActivatedToast"));
           setStudents((prev) =>
-            prev.map((s) => (s._id === studentId || s.id === studentId ? { ...s, status: nextStatus } : s))
+            prev.map((s) =>
+              s._id === studentId || s.id === studentId ? { ...s, status: nextStatus } : s
+            )
           );
         }
       } else {
-        toast.error(data.message || "স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে।");
+        toast.error(data.message || t("studentsMgmt.errStatusToggle"));
       }
     } catch (err) {
       console.error("Toggle student status error:", err);
-      toast.error("সার্ভার সংযোগে ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setTogglingStatusId(null);
     }
   };
 
-  // Enrollment Actions
   const handleApproveEnrollment = async (enrollId) => {
     setProcessingEnrollId(enrollId);
     try {
@@ -221,7 +256,7 @@ export default function StudentsManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(`ভর্তি আবেদন অনুমোদিত! শিক্ষার্থী আইডি: ${data.studentId}`);
+        toast.success(t("studentsMgmt.admApprovedToast", { id: data.studentId }));
         setEnrollments((prev) =>
           prev.map((e) =>
             e._id === enrollId || e.id === enrollId
@@ -229,7 +264,10 @@ export default function StudentsManagementView({
               : e
           )
         );
-        if (selectedEnrollment && (selectedEnrollment._id === enrollId || selectedEnrollment.id === enrollId)) {
+        if (
+          selectedEnrollment &&
+          (selectedEnrollment._id === enrollId || selectedEnrollment.id === enrollId)
+        ) {
           setSelectedEnrollment((prev) => ({
             ...prev,
             status: "approved",
@@ -238,11 +276,11 @@ export default function StudentsManagementView({
         }
         fetchStudents();
       } else {
-        toast.error(data.message || "অনুমোদনে সমস্যা হয়েছে।");
+        toast.error(data.message || t("studentsMgmt.errApprove"));
       }
     } catch (err) {
       console.error("Approve error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setProcessingEnrollId(null);
     }
@@ -250,9 +288,7 @@ export default function StudentsManagementView({
 
   const openRejectModal = (enrollment) => {
     setRejectingItem(enrollment);
-    setRejectFeedback(
-      "আবেদন পর্যালোচনায় তথ্যের ঘাটতি থাকায় এই মুহূর্তে আবেদনটি গ্রহণ করা সম্ভব হয়নি। অনুগ্রহ করে বিস্তারিত তথ্যসহ পুনরায় আবেদন করুন।"
-    );
+    setRejectFeedback(t("studentsMgmt.defaultRejectFeedback"));
   };
 
   const submitRejectEnrollment = async () => {
@@ -270,7 +306,7 @@ export default function StudentsManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.info("ভর্তি আবেদন বাতিল করা হয়েছে এবং শিক্ষার্থীকে কারণ জানানো হয়েছে।");
+        toast.info(t("studentsMgmt.admRejectedToast"));
         setEnrollments((prev) =>
           prev.map((e) =>
             e._id === enrollId || e.id === enrollId
@@ -278,7 +314,10 @@ export default function StudentsManagementView({
               : e
           )
         );
-        if (selectedEnrollment && (selectedEnrollment._id === enrollId || selectedEnrollment.id === enrollId)) {
+        if (
+          selectedEnrollment &&
+          (selectedEnrollment._id === enrollId || selectedEnrollment.id === enrollId)
+        ) {
           setSelectedEnrollment((prev) => ({
             ...prev,
             status: "rejected",
@@ -288,18 +327,18 @@ export default function StudentsManagementView({
         setRejectingItem(null);
         setRejectFeedback("");
       } else {
-        toast.error(data.message || "বাতিল করতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("studentsMgmt.errReject"));
       }
     } catch (err) {
       console.error("Reject error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setProcessingEnrollId(null);
     }
   };
 
   const handleDeleteEnrollment = async (enrollId) => {
-    if (!confirm("আপনি কি নিশ্চিতভাবে এই ভর্তি আবেদনটি মুছে ফেলতে চান?")) return;
+    if (!confirm(t("studentsMgmt.confirmDeleteAdm"))) return;
     setProcessingEnrollId(enrollId);
     try {
       const res = await fetch(buildApiUrl(`/api/course-enrollments/${enrollId}`), {
@@ -308,23 +347,25 @@ export default function StudentsManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success("আবেদন সফলভাবে মুছে ফেলা হয়েছে।");
+        toast.success(t("studentsMgmt.admDeletedToast"));
         setEnrollments((prev) => prev.filter((e) => e._id !== enrollId && e.id !== enrollId));
-        if (selectedEnrollment && (selectedEnrollment._id === enrollId || selectedEnrollment.id === enrollId)) {
+        if (
+          selectedEnrollment &&
+          (selectedEnrollment._id === enrollId || selectedEnrollment.id === enrollId)
+        ) {
           setSelectedEnrollment(null);
         }
       } else {
-        toast.error(data.message || "মুছতে সমস্যা হয়েছে।");
+        toast.error(data.message || t("studentsMgmt.errDeleteAdm"));
       }
     } catch (err) {
       console.error("Delete enrollment error:", err);
-      toast.error("সার্ভার ত্রুটি।");
+      toast.error(t("toasts.networkError"));
     } finally {
       setProcessingEnrollId(null);
     }
   };
 
-  // Filtered Active Students Only (inactive students are managed solely on /students-management/status)
   const filteredStudents = students.filter((s) => {
     const isActive = (s.status || "active") === "active";
     if (!isActive) return false;
@@ -337,7 +378,6 @@ export default function StudentsManagementView({
     );
   });
 
-  // Filtered Enrollments
   const filteredEnrollments = enrollments.filter((e) => {
     const matchesSearch =
       (e.userName || "").toLowerCase().includes(enrollmentSearch.toLowerCase()) ||
@@ -350,32 +390,37 @@ export default function StudentsManagementView({
     return matchesSearch && matchesStatus;
   });
 
-  // Stats Counters
   const pendingEnrollmentsCount = enrollments.filter((e) => e.status === "pending").length;
   const activeStudentsCount = students.filter((s) => (s.status || "active") === "active").length;
 
   return (
-    <div className="space-y-6 font-bornomala pb-10">
+    <div className="space-y-6 pb-10">
       {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-[#90CAF9]/60 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-2xs">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400 mb-1">
-            <Link href="/dashboard/admin/overview" className="text-[#2196F3] hover:underline">
-              অ্যাডমিন ড্যাশবোর্ড
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400 dark:text-slate-500 mb-1">
+            <Link
+              href="/dashboard/admin/overview"
+              className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
+            >
+              {t("sidebar.adminDashboard")}
             </Link>
             <span>/</span>
-            <Link href="/dashboard/admin/students-management/directory" className="text-[#2196F3] hover:underline">
-              শিক্ষার্থী ব্যবস্থাপনা
+            <Link
+              href="/dashboard/admin/students-management/directory"
+              className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
+            >
+              {t("sidebar.studentsMgmt")}
             </Link>
             <span>/</span>
-            <span className="text-[#0D47A1]">{sectionMeta.title}</span>
+            <span className="text-[#0D47A1] dark:text-[#90CAF9]">{t(sectionMeta.titleKey)}</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] flex items-center gap-2">
-            <GraduationCap className="w-6 h-6 text-[#2196F3] shrink-0" />
-            <span>{sectionMeta.title}</span>
+          <h1 className="text-xl sm:text-2xl font-black text-[#0D47A1] dark:text-white flex items-center gap-2">
+            <GraduationCap className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6] shrink-0" />
+            <span>{t(sectionMeta.titleKey)}</span>
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            {sectionMeta.subtitle}
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+            {t(sectionMeta.subKey)}
           </p>
         </div>
 
@@ -386,116 +431,139 @@ export default function StudentsManagementView({
               fetchEnrollments();
               fetchAttendance();
               fetchReports();
-              toast.info("ডাটা রিফ্রেশ করা হয়েছে।");
+              toast.info(t("studentsMgmt.dataRefreshedToast"));
             }}
             className="btn-outline py-2 px-3 text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            title="রিফ্রেশ করুন"
+            title={t("common.refresh")}
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#2196F3]" />
-            <span>রিফ্রেশ</span>
+            <RefreshCw className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+            <span>{t("common.refresh")}</span>
           </button>
         </div>
       </div>
 
       {/* Quick Overview Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-[#90CAF9]/60 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5 text-[#2196F3]" />
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5 text-[#2196F3] dark:text-[#64B5F6]" />
           </div>
           <div>
-            <p className="text-[11px] text-slate-500 font-bold">মোট শিক্ষার্থী</p>
-            <h3 className="text-lg font-black text-[#0D47A1]">{students.length} জন</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentsMgmt.kpiTotalStudents")}
+            </p>
+            <h3 className="text-lg font-black text-[#0D47A1] dark:text-white">
+              {formatNumber(students.length)}
+            </h3>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <CheckCircle className="w-5 h-5 text-emerald-600" />
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <CheckCircle className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] text-slate-500 font-bold">সক্রিয় শিক্ষার্থী</p>
-            <h3 className="text-lg font-black text-emerald-700">{activeStudentsCount} জন</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentsMgmt.kpiActiveStudents")}
+            </p>
+            <h3 className="text-lg font-black text-emerald-700 dark:text-emerald-400">
+              {formatNumber(activeStudentsCount)}
+            </h3>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-amber-200 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5 text-amber-600" />
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] text-slate-500 font-bold">অপেক্ষমাণ ভর্তি আবেদন</p>
-            <h3 className="text-lg font-black text-amber-700">{pendingEnrollmentsCount}টি</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentsMgmt.kpiPendingAdm")}
+            </p>
+            <h3 className="text-lg font-black text-amber-700 dark:text-amber-400">
+              {formatNumber(pendingEnrollmentsCount)}
+            </h3>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-[#90CAF9]/60 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center shrink-0">
-            <Award className="w-5 h-5 text-[#2196F3]" />
+        <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0">
+            <Award className="w-5 h-5 text-[#2196F3] dark:text-[#64B5F6]" />
           </div>
           <div>
-            <p className="text-[11px] text-slate-500 font-bold">মাসিক অগ্রগতি রিপোর্ট</p>
-            <h3 className="text-lg font-black text-[#0D47A1]">{reports.length}টি</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentsMgmt.kpiMonthlyReports")}
+            </p>
+            <h3 className="text-lg font-black text-[#0D47A1] dark:text-white">
+              {formatNumber(reports.length)}
+            </h3>
           </div>
         </div>
       </div>
 
-      {/* ================= TAB 1: সকল শিক্ষার্থী (Student Directory) ================= */}
+      {/* ================= TAB 1: Student Directory ================= */}
       {activeTab === "students" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <input
                 type="text"
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
-                placeholder="শিক্ষার্থীর নাম, ইমেইল, আইডি বা দেশ দিয়ে খুঁজুন..."
-                className="w-full pl-9 pr-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs focus:outline-hidden focus:border-[#2196F3]"
+                placeholder={t("studentsMgmt.searchDirPlaceholder")}
+                className="w-full ps-9 pe-3 py-2 border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#0B1730] text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:border-[#2196F3]"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-bold">
                 <UserCheck className="w-3.5 h-3.5" />
-                <span>শুধুমাত্র সক্রিয় শিক্ষার্থী ({filteredStudents.length})</span>
+                <span>
+                  {t("studentsMgmt.activeOnlyBadge", {
+                    count: formatNumber(filteredStudents.length),
+                  })}
+                </span>
               </span>
               <Link
                 href="/dashboard/admin/students-management/status"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3F2FD] hover:bg-[#0D47A1] text-[#0D47A1] hover:text-white text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] dark:hover:bg-[#2196F3] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white text-xs font-bold transition"
               >
                 <UserX className="w-3.5 h-3.5" />
-                <span>সক্রিয় / নিষ্ক্রিয় ব্যবস্থাপনা</span>
+                <span>{t("studentsMgmt.statusMgmtBtn")}</span>
               </Link>
             </div>
           </div>
 
           {loadingStudents ? (
-            <div className="py-12 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>শিক্ষার্থী তালিকা লোড হচ্ছে...</span>
+              <span>{t("studentsMgmt.loadingStudents")}</span>
             </div>
           ) : filteredStudents.length > 0 ? (
             <>
               {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+              <div className="hidden md:block overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+                <table className="w-full text-start text-xs">
+                  <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                     <tr>
-                      <th className="p-3">শিক্ষার্থী</th>
-                      <th className="p-3">আইডি / তথ্য</th>
-                      <th className="p-3">যোগাযোগ</th>
-                      <th className="p-3">দেশ</th>
-                      <th className="p-3">স্ট্যাটাস</th>
-                      <th className="p-3 text-right">অ্যাকশন</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colStudent")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colIdInfo")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colContact")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colCountry")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colStatus")}</th>
+                      <th className="p-3 text-end">{t("studentsMgmt.colAction")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#90CAF9]/20">
+                  <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
                     {filteredStudents.map((st) => {
                       const stId = st._id || st.id;
                       const isActive = (st.status || "active") === "active";
                       return (
-                        <tr key={stId} className="hover:bg-[#F8FAFD] transition">
+                        <tr
+                          key={stId}
+                          className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A] transition"
+                        >
                           <td className="p-3">
                             <div className="flex items-center gap-2.5">
                               {st.image ? (
@@ -505,75 +573,120 @@ export default function StudentsManagementView({
                                   className="w-8 h-8 rounded-full object-cover border border-[#90CAF9]"
                                 />
                               ) : (
-                                <div className="w-8 h-8 rounded-full bg-[#E3F2FD] text-[#0D47A1] font-bold flex items-center justify-center border border-[#90CAF9]">
+                                <div className="w-8 h-8 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785]">
                                   {st.name ? st.name.charAt(0).toUpperCase() : "S"}
                                 </div>
                               )}
                               <div>
-                                <p className="font-bold text-[#0D47A1]">{st.name}</p>
-                                <p className="text-[10px] text-slate-400">{st.email}</p>
+                                <p className="font-bold text-[#0D47A1] dark:text-white">
+                                  {st.name}
+                                </p>
+                                <p className="text-[10px] text-slate-400" dir="ltr">
+                                  {st.email}
+                                </p>
+                                {st.guardianEmail ? (
+                                  <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 mt-0.5">
+                                    <Mail className="w-2.5 h-2.5 shrink-0" />
+                                    <span>
+                                      {t("studentsMgmt.guardianPrefix")}{" "}
+                                      <span dir="ltr">{st.guardianEmail}</span>
+                                    </span>
+                                  </p>
+                                ) : (
+                                  <p className="text-[10px] text-amber-600/90 dark:text-amber-400 mt-0.5">
+                                    {t("studentsMgmt.noGuardianEmail")}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </td>
                           <td className="p-3">
-                            <span className="font-mono font-bold text-[#0D47A1] bg-[#E3F2FD] px-2 py-0.5 rounded-md border border-[#90CAF9]/40">
+                            <span
+                              className="font-mono font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] px-2 py-0.5 rounded-md border border-[#90CAF9]/40 dark:border-[#244785]"
+                              dir="ltr"
+                            >
                               {st.studentId || "0400+"}
                             </span>
                           </td>
-                          <td className="p-3 text-slate-600">
-                            {st.phone || "তথ্য নেই"}
+                          <td className="p-3 text-slate-600 dark:text-slate-300" dir="ltr">
+                            {st.phone || t("studentsMgmt.noInfo")}
                           </td>
                           <td className="p-3">
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600">
-                              <Globe2 className="w-3 h-3 text-[#2196F3]" />
-                              <span>{st.country || "বাংলাদেশ"}</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                              <span>{st.country || t("studentsMgmt.noInfo")}</span>
                             </span>
                           </td>
                           <td className="p-3">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-red-100 text-red-800"
-                                }`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isActive
+                                  ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"
+                                  : "bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300"
+                              }`}
                             >
                               <span
-                                className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-red-500"
-                                  }`}
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isActive ? "bg-emerald-500" : "bg-red-500"
+                                }`}
                               />
-                              <span>{isActive ? "সক্রিয়" : "নিষ্ক্রিয়"}</span>
+                              <span>
+                                {isActive
+                                  ? t("studentsMgmt.statusActive")
+                                  : t("studentsMgmt.statusInactive")}
+                              </span>
                             </span>
                           </td>
-                          <td className="p-3 text-right">
+                          <td className="p-3 text-end">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setSelectedStudent(st)}
-                                className="p-1.5 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition cursor-pointer"
-                                title="পূর্ণাঙ্গ প্রোফাইল দেখুন"
-                                aria-label="পূর্ণাঙ্গ প্রোফাইল দেখুন"
+                                className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                                title={t("studentsMgmt.viewProfileTitle")}
+                                aria-label={t("studentsMgmt.viewProfileTitle")}
                               >
                                 <Eye className="w-4 h-4" />
                               </button>
 
                               <button
                                 type="button"
+                                onClick={() => openEditContactModal(st)}
+                                className="p-1.5 text-[#2196F3] dark:text-[#64B5F6] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                                title={t("studentsMgmt.editContactTitle")}
+                                aria-label={t("studentsMgmt.editContactTitle")}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
                                 onClick={() => handleToggleStudentStatus(stId, st.status || "active")}
                                 disabled={togglingStatusId === stId}
-                                className={`p-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${isActive
-                                    ? "text-amber-600 hover:bg-amber-50"
-                                    : "text-emerald-600 hover:bg-emerald-50"
-                                  }`}
-                                title={isActive ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}
+                                className={`p-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
+                                  isActive
+                                    ? "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                                    : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                }`}
+                                title={
+                                  isActive
+                                    ? t("studentsMgmt.deactivateTitle")
+                                    : t("studentsMgmt.activateTitle")
+                                }
                               >
-                                {isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                                {isActive ? (
+                                  <UserX className="w-3.5 h-3.5" />
+                                ) : (
+                                  <UserCheck className="w-3.5 h-3.5" />
+                                )}
                               </button>
 
                               <Link
                                 href="/dashboard/messages"
-                                className="p-1.5 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition"
-                                title="সরাসরি বার্তা পাঠান"
+                                className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition"
+                                title={t("studentsMgmt.directMsgTitle")}
                               >
-                                <MessageSquare className="w-3.5 h-3.5 text-[#2196F3]" />
+                                <MessageSquare className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
                               </Link>
                             </div>
                           </td>
@@ -592,7 +705,7 @@ export default function StudentsManagementView({
                   return (
                     <div
                       key={stId}
-                      className="rounded-xl border border-[#90CAF9]/50 bg-[#F8FBFF]/60 p-3.5 space-y-3"
+                      className="rounded-xl border border-[#90CAF9]/50 dark:border-[#1E3A6D] bg-[#F8FBFF]/60 dark:bg-[#13264A] p-3.5 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -603,40 +716,63 @@ export default function StudentsManagementView({
                               className="w-10 h-10 rounded-full object-cover border border-[#90CAF9] shrink-0"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-full bg-[#E3F2FD] text-[#0D47A1] font-bold flex items-center justify-center border border-[#90CAF9] shrink-0">
+                            <div className="w-10 h-10 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785] shrink-0">
                               {st.name ? st.name.charAt(0).toUpperCase() : "S"}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="font-bold text-sm text-[#0D47A1] truncate">{st.name}</p>
-                            <p className="text-[11px] text-slate-500 truncate">{st.email}</p>
+                            <p className="font-bold text-sm text-[#0D47A1] dark:text-white truncate">
+                              {st.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                              {st.email}
+                            </p>
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-red-100 text-red-800"
-                            }`}
+                          className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isActive
+                              ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"
+                              : "bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300"
+                          }`}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-red-500"}`} />
-                          <span>{isActive ? "সক্রিয়" : "নিষ্ক্রিয়"}</span>
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isActive ? "bg-emerald-500" : "bg-red-500"
+                            }`}
+                          />
+                          <span>
+                            {isActive
+                              ? t("studentsMgmt.statusActive")
+                              : t("studentsMgmt.statusInactive")}
+                          </span>
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 bg-white rounded-lg p-2.5 border border-[#90CAF9]/30">
+                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-[#0B1730] rounded-lg p-2.5 border border-[#90CAF9]/30 dark:border-[#1E3A6D]">
                         <div>
-                          <span className="text-slate-400 block text-[10px]">শিক্ষার্থী আইডি</span>
-                          <span className="font-mono font-bold text-[#0D47A1]">{st.studentId || "0400+"}</span>
+                          <span className="text-slate-400 block text-[10px]">
+                            {t("studentsMgmt.colIdInfo")}
+                          </span>
+                          <span className="font-mono font-bold text-[#0D47A1] dark:text-[#90CAF9]" dir="ltr">
+                            {st.studentId || "0400+"}
+                          </span>
                         </div>
                         <div>
-                          <span className="text-slate-400 block text-[10px]">যোগাযোগ</span>
-                          <span className="font-semibold">{st.phone || "তথ্য নেই"}</span>
+                          <span className="text-slate-400 block text-[10px]">
+                            {t("studentsMgmt.colContact")}
+                          </span>
+                          <span className="font-semibold" dir="ltr">
+                            {st.phone || t("studentsMgmt.noInfo")}
+                          </span>
                         </div>
                         <div className="col-span-2">
-                          <span className="text-slate-400 block text-[10px]">দেশ</span>
+                          <span className="text-slate-400 block text-[10px]">
+                            {t("studentsMgmt.colCountry")}
+                          </span>
                           <span className="inline-flex items-center gap-1 font-semibold">
-                            <Globe2 className="w-3 h-3 text-[#2196F3]" />
-                            <span>{st.country || "বাংলাদেশ"}</span>
+                            <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                            <span>{st.country || t("studentsMgmt.noInfo")}</span>
                           </span>
                         </div>
                       </div>
@@ -645,29 +781,46 @@ export default function StudentsManagementView({
                         <button
                           type="button"
                           onClick={() => setSelectedStudent(st)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#2196F3] hover:text-white text-xs font-bold transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#2196F3] hover:text-white text-xs font-bold transition cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>বিস্তারিত</span>
+                          <span>{t("studentsMgmt.detailsBtn")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditContactModal(st)}
+                          className="p-1.5 rounded-lg text-[#2196F3] dark:text-[#64B5F6] border border-[#90CAF9]/50 dark:border-[#244785] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
+                          title={t("studentsMgmt.editContactTitle")}
+                        >
+                          <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleToggleStudentStatus(stId, st.status || "active")}
                           disabled={togglingStatusId === stId}
-                          className={`p-1.5 rounded-lg text-xs font-bold transition cursor-pointer border ${isActive
-                              ? "text-amber-600 border-amber-200 hover:bg-amber-50"
-                              : "text-emerald-600 border-emerald-200 hover:bg-emerald-50"
-                            }`}
-                          title={isActive ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}
+                          className={`p-1.5 rounded-lg text-xs font-bold transition cursor-pointer border ${
+                            isActive
+                              ? "text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800/60 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                              : "text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                          }`}
+                          title={
+                            isActive
+                              ? t("studentsMgmt.deactivateTitle")
+                              : t("studentsMgmt.activateTitle")
+                          }
                         >
-                          {isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                          {isActive ? (
+                            <UserX className="w-4 h-4" />
+                          ) : (
+                            <UserCheck className="w-4 h-4" />
+                          )}
                         </button>
                         <Link
                           href="/dashboard/messages"
-                          className="p-1.5 text-[#0D47A1] border border-[#90CAF9]/50 hover:bg-[#E3F2FD] rounded-lg transition"
-                          title="সরাসরি বার্তা পাঠান"
+                          className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/50 dark:border-[#244785] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition"
+                          title={t("studentsMgmt.directMsgTitle")}
                         >
-                          <MessageSquare className="w-4 h-4 text-[#2196F3]" />
+                          <MessageSquare className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
                         </Link>
                       </div>
                     </div>
@@ -676,43 +829,46 @@ export default function StudentsManagementView({
               </div>
             </>
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              কোনো শিক্ষার্থী পাওয়া যায়নি।
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t("studentsMgmt.noStudentsFound")}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= TAB 2: নতুন ভর্তি আবেদনসমূহ (Admissions) ================= */}
+      {/* ================= TAB 2: Admissions ================= */}
       {activeTab === "admissions" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <input
                 type="text"
                 value={enrollmentSearch}
                 onChange={(e) => setEnrollmentSearch(e.target.value)}
-                placeholder="নাম, ইমেইল, কোর্স, ট্রানজেকশন আইডি দিয়ে খুঁজুন..."
-                className="w-full pl-9 pr-3 py-2 border border-[#90CAF9]/60 rounded-xl bg-[#E3F2FD]/20 text-xs focus:outline-hidden focus:border-[#2196F3]"
+                placeholder={t("studentsMgmt.searchAdmPlaceholder")}
+                className="w-full ps-9 pe-3 py-2 border border-[#90CAF9]/60 dark:border-[#1E3A6D] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#0B1730] text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:border-[#2196F3]"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-              <span className="text-xs text-slate-500 font-bold shrink-0">স্ট্যাটাস:</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-bold shrink-0">
+                {t("studentsMgmt.statusFilterLabel")}
+              </span>
               {[
-                { id: "all", label: "সকল" },
-                { id: "pending", label: "অপেক্ষমাণ" },
-                { id: "approved", label: "অনুমোদিত" },
-                { id: "rejected", label: "বাতিলকৃত" },
+                { id: "all", label: t("studentsMgmt.filterAll") },
+                { id: "pending", label: t("studentsMgmt.filterPending") },
+                { id: "approved", label: t("studentsMgmt.filterApproved") },
+                { id: "rejected", label: t("studentsMgmt.filterRejected") },
               ].map((st) => (
                 <button
                   key={st.id}
                   onClick={() => setEnrollmentStatusFilter(st.id)}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap ${enrollmentStatusFilter === st.id
-                      ? "bg-[#0D47A1] text-white"
-                      : "bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#90CAF9]/40"
-                    }`}
+                  className={`px-3 py-1 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap ${
+                    enrollmentStatusFilter === st.id
+                      ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white"
+                      : "bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#90CAF9]/40 dark:hover:bg-[#162C54]"
+                  }`}
                 >
                   {st.label}
                 </button>
@@ -721,26 +877,26 @@ export default function StudentsManagementView({
           </div>
 
           {loadingEnrollments ? (
-            <div className="py-12 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>ভর্তি আবেদন তালিকা লোড হচ্ছে...</span>
+              <span>{t("studentsMgmt.loadingAdm")}</span>
             </div>
           ) : filteredEnrollments.length > 0 ? (
             <>
               {/* Desktop Admissions Table */}
-              <div className="hidden md:block overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+              <div className="hidden md:block overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+                <table className="w-full text-start text-xs">
+                  <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                     <tr>
-                      <th className="p-3">আবেদনকারী</th>
-                      <th className="p-3">কোর্স</th>
-                      <th className="p-3">আইডি / দেশ</th>
-                      <th className="p-3">তারিখ</th>
-                      <th className="p-3">স্ট্যাটাস</th>
-                      <th className="p-3 text-right">পদক্ষেপ</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colApplicant")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colCourse")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colIdCountry")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colDate")}</th>
+                      <th className="p-3 text-start">{t("studentsMgmt.colStatus")}</th>
+                      <th className="p-3 text-end">{t("studentsMgmt.colSteps")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#90CAF9]/20">
+                  <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
                     {filteredEnrollments.map((item) => {
                       const eId = item._id || item.id;
                       const isPending = item.status === "pending" || !item.status;
@@ -748,66 +904,80 @@ export default function StudentsManagementView({
                       const isRejected = item.status === "rejected";
 
                       return (
-                        <tr key={eId} className="hover:bg-[#F8FAFD] transition">
+                        <tr
+                          key={eId}
+                          className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A] transition"
+                        >
                           <td className="p-3">
-                            <p className="font-bold text-[#0D47A1]">{item.userName || "নাম প্রকাশহীন"}</p>
-                            <p className="text-[10px] text-slate-500">{item.userEmail}</p>
-                            <p className="text-[10px] text-slate-400">{item.phone}</p>
+                            <p className="font-bold text-[#0D47A1] dark:text-white">
+                              {item.userName || t("studentsMgmt.unnamedApplicant")}
+                            </p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400" dir="ltr">
+                              {item.userEmail}
+                            </p>
+                            <p className="text-[10px] text-slate-400" dir="ltr">
+                              {item.phone}
+                            </p>
                           </td>
                           <td className="p-3">
-                            <span className="font-semibold text-slate-700 block max-w-xs truncate">
+                            <span className="font-semibold text-slate-700 dark:text-slate-200 block max-w-xs truncate">
                               {item.courseTitle || item.courseSlug}
                             </span>
                             <span className="text-[10px] text-slate-400">
-                              ফি: {item.fee || "$63/USD"}
+                              {t("studentsMgmt.feePrefix")} {item.fee || "$63/USD"}
                             </span>
                           </td>
                           <td className="p-3">
                             {item.studentId ? (
-                              <span className="font-mono font-bold text-xs text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                              <span
+                                className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/60"
+                                dir="ltr"
+                              >
                                 {item.studentId}
                               </span>
                             ) : (
-                              <span className="text-[10px] text-slate-400">নির্ধারিত হয়নি</span>
+                              <span className="text-[10px] text-slate-400">
+                                {t("studentsMgmt.unassignedId")}
+                              </span>
                             )}
-                            <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
-                              <Globe2 className="w-3 h-3 text-[#2196F3]" />
-                              <span>{item.country || "বাংলাদেশ"}</span>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                              <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                              <span>{item.country || t("studentsMgmt.noInfo")}</span>
                             </div>
                           </td>
-                          <td className="p-3 text-slate-500 text-[11px]">
+                          <td className="p-3 text-slate-500 dark:text-slate-400 text-[11px]">
                             {item.appliedAt
-                              ? new Date(item.appliedAt).toLocaleDateString("bn-BD")
-                              : "তথ্য নেই"}
+                              ? formatDate(item.appliedAt)
+                              : t("studentsMgmt.noInfo")}
                           </td>
                           <td className="p-3">
                             {isPending && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300">
                                 <Clock className="w-3 h-3" />
-                                <span>অপেক্ষমাণ</span>
+                                <span>{t("studentsMgmt.filterPending")}</span>
                               </span>
                             )}
                             {isApproved && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300">
                                 <CheckCircle className="w-3 h-3" />
-                                <span>অনুমোদিত</span>
+                                <span>{t("studentsMgmt.filterApproved")}</span>
                               </span>
                             )}
                             {isRejected && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300">
                                 <XCircle className="w-3 h-3" />
-                                <span>বাতিলকৃত</span>
+                                <span>{t("studentsMgmt.filterRejected")}</span>
                               </span>
                             )}
                           </td>
-                          <td className="p-3 text-right">
+                          <td className="p-3 text-end">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setSelectedEnrollment(item)}
-                                className="p-1.5 text-[#0D47A1] hover:bg-[#E3F2FD] rounded-lg transition cursor-pointer"
-                                title="সম্পূর্ণ আবেদন দেখুন"
-                                aria-label="সম্পূর্ণ আবেদন দেখুন"
+                                className="p-1.5 text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                                title={t("studentsMgmt.viewFullAppTitle")}
+                                aria-label={t("studentsMgmt.viewFullAppTitle")}
                               >
                                 <Eye className="w-4 h-4" />
                               </button>
@@ -818,8 +988,8 @@ export default function StudentsManagementView({
                                     type="button"
                                     onClick={() => handleApproveEnrollment(eId)}
                                     disabled={processingEnrollId === eId}
-                                    className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
-                                    title="অনুমোদন করুন (আইডি বরাদ্দ)"
+                                    className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition cursor-pointer"
+                                    title={t("studentsMgmt.approveIssueIdTitle")}
                                   >
                                     <Check className="w-4 h-4" />
                                   </button>
@@ -827,8 +997,8 @@ export default function StudentsManagementView({
                                     type="button"
                                     onClick={() => openRejectModal(item)}
                                     disabled={processingEnrollId === eId}
-                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                                    title="বাতিল করুন"
+                                    className="p-1.5 text-red-600 dark:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                                    title={t("studentsMgmt.rejectAppTitle")}
                                   >
                                     <X className="w-4 h-4" />
                                   </button>
@@ -839,8 +1009,8 @@ export default function StudentsManagementView({
                                 type="button"
                                 onClick={() => handleDeleteEnrollment(eId)}
                                 disabled={processingEnrollId === eId}
-                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                                title="মুছে ফেলুন"
+                                className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                                title={t("studentsMgmt.deleteTitle")}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -864,49 +1034,61 @@ export default function StudentsManagementView({
                   return (
                     <div
                       key={eId}
-                      className="rounded-xl border border-[#90CAF9]/50 bg-[#F8FBFF]/60 p-3.5 space-y-3"
+                      className="rounded-xl border border-[#90CAF9]/50 dark:border-[#1E3A6D] bg-[#F8FBFF]/60 dark:bg-[#13264A] p-3.5 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-bold text-sm text-[#0D47A1] truncate">
-                            {item.userName || "নাম প্রকাশহীন"}
+                          <p className="font-bold text-sm text-[#0D47A1] dark:text-white truncate">
+                            {item.userName || t("studentsMgmt.unnamedApplicant")}
                           </p>
-                          <p className="text-[11px] text-slate-500 truncate">{item.userEmail}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                            {item.userEmail}
+                          </p>
                         </div>
                         {isPending && (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300">
                             <Clock className="w-3 h-3" />
-                            <span>অপেক্ষমাণ</span>
+                            <span>{t("studentsMgmt.filterPending")}</span>
                           </span>
                         )}
                         {isApproved && (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300">
                             <CheckCircle className="w-3 h-3" />
-                            <span>অনুমোদিত</span>
+                            <span>{t("studentsMgmt.filterApproved")}</span>
                           </span>
                         )}
                         {isRejected && (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300">
                             <XCircle className="w-3 h-3" />
-                            <span>বাতিলকৃত</span>
+                            <span>{t("studentsMgmt.filterRejected")}</span>
                           </span>
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 bg-white rounded-lg p-2.5 border border-[#90CAF9]/30">
+                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-[#0B1730] rounded-lg p-2.5 border border-[#90CAF9]/30 dark:border-[#1E3A6D]">
                         <div className="col-span-2">
-                          <span className="text-slate-400 block text-[10px]">কোর্স</span>
-                          <span className="font-bold text-[#072B66]">
+                          <span className="text-slate-400 block text-[10px]">
+                            {t("studentsMgmt.colCourse")}
+                          </span>
+                          <span className="font-bold text-[#072B66] dark:text-white">
                             {item.courseTitle || item.courseSlug}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-400 block text-[10px]">ফোন</span>
-                          <span className="font-semibold">{item.phone || "তথ্য নেই"}</span>
+                          <span className="text-slate-400 block text-[10px]">
+                            {t("studentsMgmt.phoneLabel")}
+                          </span>
+                          <span className="font-semibold" dir="ltr">
+                            {item.phone || t("studentsMgmt.noInfo")}
+                          </span>
                         </div>
                         <div>
-                          <span className="text-slate-400 block text-[10px]">দেশ</span>
-                          <span className="font-semibold">{item.country || "বাংলাদেশ"}</span>
+                          <span className="text-slate-400 block text-[10px]">
+                            {t("studentsMgmt.colCountry")}
+                          </span>
+                          <span className="font-semibold">
+                            {item.country || t("studentsMgmt.noInfo")}
+                          </span>
                         </div>
                       </div>
 
@@ -914,10 +1096,10 @@ export default function StudentsManagementView({
                         <button
                           type="button"
                           onClick={() => setSelectedEnrollment(item)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3F2FD] text-[#0D47A1] hover:bg-[#2196F3] hover:text-white text-xs font-bold transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#2196F3] hover:text-white text-xs font-bold transition cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>বিস্তারিত</span>
+                          <span>{t("studentsMgmt.detailsBtn")}</span>
                         </button>
                         {isPending && (
                           <>
@@ -928,7 +1110,7 @@ export default function StudentsManagementView({
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
-                              <span>অনুমোদন</span>
+                              <span>{t("admin.approveShort")}</span>
                             </button>
                             <button
                               type="button"
@@ -937,7 +1119,7 @@ export default function StudentsManagementView({
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
-                              <span>বাতিল</span>
+                              <span>{t("admin.rejectShort")}</span>
                             </button>
                           </>
                         )}
@@ -945,8 +1127,8 @@ export default function StudentsManagementView({
                           type="button"
                           onClick={() => handleDeleteEnrollment(eId)}
                           disabled={processingEnrollId === eId}
-                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg border border-slate-200 transition cursor-pointer"
-                          title="মুছে ফেলুন"
+                          className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-950/40 rounded-lg border border-slate-200 dark:border-[#1E3A6D] transition cursor-pointer"
+                          title={t("studentsMgmt.deleteTitle")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -957,14 +1139,14 @@ export default function StudentsManagementView({
               </div>
             </>
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              কোনো ভর্তি আবেদন পাওয়া যায়নি।
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t("studentsMgmt.noAdmFound")}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= TAB 3: ব্যাচ ও শ্রেণি বণ্টন (Batches & 1-to-1 Pairings) ================= */}
+      {/* ================= TAB 3: Batches & 1-to-1 Pairings ================= */}
       {activeTab === "batches" && (
         <AdminBatchesManager
           initialTeachers={initialTeachers}
@@ -974,60 +1156,63 @@ export default function StudentsManagementView({
         />
       )}
 
-      {/* ================= TAB 4: শিক্ষার্থীদের হাজিরা পর্যবেক্ষণ (Attendance) ================= */}
+      {/* ================= TAB 4: Attendance ================= */}
       {activeTab === "attendance" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#0D47A1] flex items-center gap-2">
-              <CalendarCheck2 className="w-4 h-4 text-[#2196F3]" />
-              <span>সাম্প্রতিক ক্লাসে শিক্ষার্থীদের উপস্থিতি রেকর্ড</span>
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
+              <CalendarCheck2 className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+              <span>{t("studentsMgmt.recentAttendanceHeading")}</span>
             </h3>
-            <span className="text-xs text-slate-500 font-bold">
-              মোট রেকর্ড: {attendanceRecords.length}টি
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentsMgmt.totalRecordsLabel", { count: formatNumber(attendanceRecords.length) })}
             </span>
           </div>
 
           {loadingAttendance ? (
-            <div className="py-12 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>হাজিরা ডাটা লোড হচ্ছে...</span>
+              <span>{t("studentsMgmt.loadingAttendance")}</span>
             </div>
           ) : attendanceRecords.length > 0 ? (
-            <div className="overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+            <div className="overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                   <tr>
-                    <th className="p-3">শিক্ষার্থী</th>
-                    <th className="p-3">কোর্স / ক্লাস</th>
-                    <th className="p-3">তারিখ</th>
-                    <th className="p-3">স্ট্যাটাস</th>
-                    <th className="p-3">শিক্ষকের মন্তব্য</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colStudent")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colCourseClass")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colDate")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colStatus")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colTeacherRemarks")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#90CAF9]/20">
+                <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
                   {attendanceRecords.slice(0, 15).map((att, idx) => (
-                    <tr key={att._id || att.id || idx} className="hover:bg-[#F8FAFD]">
-                      <td className="p-3 font-bold text-[#0D47A1]">
-                        {att.studentName || att.userName || "শিক্ষার্থী"}
+                    <tr key={att._id || att.id || idx} className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A]">
+                      <td className="p-3 font-bold text-[#0D47A1] dark:text-white">
+                        {att.studentName || att.userName || t("studentsMgmt.defaultStudent")}
                       </td>
-                      <td className="p-3 text-slate-600">
-                        {att.courseTitle || att.courseName || "কুরআন ক্লাস"}
+                      <td className="p-3 text-slate-600 dark:text-slate-300">
+                        {att.courseTitle || att.courseName || t("studentsMgmt.defaultCourse")}
                       </td>
-                      <td className="p-3 text-slate-500 text-[11px]">
-                        {att.date ? new Date(att.date).toLocaleDateString("bn-BD") : "আজ"}
+                      <td className="p-3 text-slate-500 dark:text-slate-400 text-[11px]">
+                        {att.date ? formatDate(att.date) : t("studentsMgmt.todayLabel")}
                       </td>
                       <td className="p-3">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${att.status === "present" || !att.status
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-red-100 text-red-800"
-                            }`}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            att.status === "present" || !att.status
+                              ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"
+                              : "bg-red-100 dark:bg-rose-950/50 text-red-800 dark:text-rose-300"
+                          }`}
                         >
-                          {att.status === "present" || !att.status ? "উপস্থিত" : "অনুপস্থিত"}
+                          {att.status === "present" || !att.status
+                            ? t("admin.statusPresent")
+                            : t("admin.statusAbsent")}
                         </span>
                       </td>
-                      <td className="p-3 text-slate-500 text-[11px]">
-                        {att.remarks || att.note || "নিয়মিত উপস্থিতি"}
+                      <td className="p-3 text-slate-500 dark:text-slate-400 text-[11px]">
+                        {att.remarks || att.note || t("studentsMgmt.regularAttendanceDefault")}
                       </td>
                     </tr>
                   ))}
@@ -1035,73 +1220,82 @@ export default function StudentsManagementView({
               </table>
             </div>
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              বর্তমানে কোনো হাজিরা রেকর্ড সংরক্ষিত নেই। শিক্ষকরা ক্লাস নেওয়ার সময় হাজিরা গ্রহণ করলে এখানে দৃশ্যমান হবে।
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t("studentsMgmt.noAttendance")}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= TAB 5: ফলাফল ও মাসিক অগ্রগতি রিপোর্ট (Monthly Reports) ================= */}
+      {/* ================= TAB 5: Monthly Reports ================= */}
       {activeTab === "reports" && (
-        <div className="bg-white rounded-2xl border border-[#90CAF9]/60 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#0D47A1] flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[#2196F3]" />
-              <span>শিক্ষার্থীদের মাসিক মূল্যায়ন ও অগ্রগতি রিপোর্ট</span>
+        <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-5 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#0D47A1] dark:text-white flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
+              <span>{t("studentsMgmt.reportsHeading")}</span>
             </h3>
-            <span className="text-xs text-slate-500 font-bold">মোট রিপোর্ট: {reports.length}টি</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+              {t("studentsMgmt.totalReportsLabel", { count: formatNumber(reports.length) })}
+            </span>
           </div>
 
           {loadingReports ? (
-            <div className="py-12 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               <RefreshCw className="w-5 h-5 text-[#2196F3] animate-spin mx-auto mb-2" />
-              <span>অগ্রগতি রিপোর্ট লোড হচ্ছে...</span>
+              <span>{t("studentsMgmt.loadingReports")}</span>
             </div>
           ) : reports.length > 0 ? (
-            <div className="overflow-x-auto border border-[#90CAF9]/40 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold border-b border-[#90CAF9]/40">
+            <div className="overflow-x-auto border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold border-b border-[#90CAF9]/40 dark:border-[#1E3A6D]">
                   <tr>
-                    <th className="p-3">শিক্ষার্থী</th>
-                    <th className="p-3">মাস ও বছর</th>
-                    <th className="p-3">ক্লাস উপস্থিতি</th>
-                    <th className="p-3">তাজবীদ ও সবক</th>
-                    <th className="p-3">গ্রেড / পারফরম্যান্স</th>
-                    <th className="p-3 text-right">সার্টিফিকেট / রিপোর্ট</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colStudent")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colMonthYear")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colClassAttendance")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colTajweedLesson")}</th>
+                    <th className="p-3 text-start">{t("studentsMgmt.colGradePerf")}</th>
+                    <th className="p-3 text-end">{t("studentsMgmt.colVerifyReport")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#90CAF9]/20">
+                <tbody className="divide-y divide-[#90CAF9]/20 dark:divide-[#1E3A6D]">
                   {reports.map((rep, idx) => {
                     const repId = rep._id || rep.id || idx;
                     return (
-                      <tr key={repId} className="hover:bg-[#F8FAFD]">
+                      <tr key={repId} className="hover:bg-[#F8FAFD] dark:hover:bg-[#13264A]">
                         <td className="p-3">
-                          <p className="font-bold text-[#0D47A1]">{rep.studentName || "শিক্ষার্থী"}</p>
-                          <p className="text-[10px] text-slate-400 font-mono">{rep.studentId || "0401+"}</p>
+                          <p className="font-bold text-[#0D47A1] dark:text-white">
+                            {rep.studentName || t("studentsMgmt.defaultStudent")}
+                          </p>
+                          <p className="text-[10px] text-slate-400 font-mono" dir="ltr">
+                            {rep.studentId || "0401+"}
+                          </p>
                         </td>
-                        <td className="p-3 text-slate-600 font-medium">
-                          {rep.month || "নভেম্বর २०२६"}
+                        <td className="p-3 text-slate-600 dark:text-slate-300 font-medium">
+                          {rep.month || "—"}
                         </td>
-                        <td className="p-3 text-slate-600">
-                          {rep.attendedClasses || "12"}/{rep.totalClasses || "12"} দিন
+                        <td className="p-3 text-slate-600 dark:text-slate-300">
+                          {t("studentsMgmt.daysSuffix", {
+                            attended: formatNumber(rep.attendedClasses || 12),
+                            total: formatNumber(rep.totalClasses || 12),
+                          })}
                         </td>
                         <td className="p-3">
-                          <span className="text-emerald-700 font-bold">
-                            {rep.tajweedScore || "৯৫%"}
+                          <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                            {rep.tajweedScore || "95%"}
                           </span>
                         </td>
                         <td className="p-3">
-                          <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-black">
-                            {rep.grade || "A+ (চমৎকার)"}
+                          <span className="bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-black">
+                            {rep.grade || "A+"}
                           </span>
                         </td>
-                        <td className="p-3 text-right">
+                        <td className="p-3 text-end">
                           <Link
                             href={`/verify-report/${repId}`}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] hover:underline"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline"
                           >
-                            <span>রিপোর্ট ভেরিফাই</span>
+                            <span>{t("studentsMgmt.verifyReportBtn")}</span>
                             <ArrowUpRight className="w-3 h-3" />
                           </Link>
                         </td>
@@ -1112,14 +1306,14 @@ export default function StudentsManagementView({
               </table>
             </div>
           ) : (
-            <div className="py-12 text-center text-xs text-slate-500">
-              কোনো মাসিক রিপোর্ট পাওয়া যায়নি। শিক্ষক কর্তৃক রিপোর্ট প্রস্তুত করার পর এখানে প্রদর্শিত হবে।
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t("studentsMgmt.noReports")}
             </div>
           )}
         </div>
       )}
 
-      {/* MODAL: Full Student Profile / Academic Record (Directory) */}
+      {/* MODAL: Full Student Profile */}
       <StudentDetailsModal
         mode="student"
         student={selectedStudent}
@@ -1139,7 +1333,7 @@ export default function StudentsManagementView({
         onClose={() => setSelectedStudent(null)}
       />
 
-      {/* MODAL: Full Admission Application Details (Admissions) */}
+      {/* MODAL: Full Admission Application Details */}
       <StudentDetailsModal
         mode="admission"
         enrollment={selectedEnrollment}
@@ -1150,30 +1344,162 @@ export default function StudentsManagementView({
         processingId={processingEnrollId}
       />
 
+      {/* MODAL: Edit Student Guardian Email & Contact */}
+      {editingStudentContact && (
+        <div
+          className="fixed inset-0 z-[60] bg-[#072B66]/65 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !savingStudentContact && setEditingStudentContact(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-md w-full border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-2xl overflow-hidden"
+          >
+            <div className="bg-gradient-to-r from-[#072B66] to-[#0D47A1] px-5 py-4 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-extrabold">{t("admin.editStudentContact")}</h3>
+                <p className="text-[11px] text-[#E3F2FD]/85">
+                  {editingStudentContact.name} (
+                  <span dir="ltr">
+                    {editingStudentContact.studentId || editingStudentContact.email}
+                  </span>
+                  )
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStudentContact(null)}
+                className="p-1 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveStudentContact} className="p-5 space-y-3.5 text-xs">
+              <div>
+                <label className="form-label">{t("admin.studentLoginEmail")}</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  readOnly
+                  value={editingStudentContact.email || ""}
+                  className="form-input bg-slate-100 dark:bg-[#0B1730]/70 text-slate-500 dark:text-slate-400 font-ubuntu-sans cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label className="form-label">{t("studentsMgmt.guardianEmailLabel")}</label>
+                <input
+                  type="email"
+                  dir="ltr"
+                  value={contactForm.guardianEmail}
+                  onChange={(e) =>
+                    setContactForm({ ...contactForm, guardianEmail: e.target.value })
+                  }
+                  placeholder={t("placeholders.guardianEmail")}
+                  className="form-input font-ubuntu-sans"
+                />
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                  {t("studentsMgmt.guardianEmailHint")}
+                </p>
+              </div>
+
+              <div>
+                <label className="form-label">{t("studentsMgmt.routingLabel")}</label>
+                <select
+                  value={contactForm.guardianEmailRouting}
+                  onChange={(e) =>
+                    setContactForm({ ...contactForm, guardianEmailRouting: e.target.value })
+                  }
+                  className="form-select"
+                >
+                  <option value="both">{t("studentsMgmt.routingBoth")}</option>
+                  <option value="guardian_only">{t("studentsMgmt.routingGuardianOnly")}</option>
+                  <option value="student_only">{t("studentsMgmt.routingStudentOnly")}</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">{t("studentsMgmt.phoneWhatsappLabel")}</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={contactForm.whatsapp}
+                    onChange={(e) =>
+                      setContactForm({
+                        ...contactForm,
+                        whatsapp: e.target.value,
+                        phone: e.target.value,
+                      })
+                    }
+                    placeholder={t("placeholders.phone")}
+                    className="form-input"
+                  />
+                </div>
+                <div>
+                  <label className="form-label">{t("admin.monthlyFeeAmount")}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={contactForm.monthlyFee}
+                    onChange={(e) =>
+                      setContactForm({ ...contactForm, monthlyFee: e.target.value })
+                    }
+                    placeholder={t("placeholders.amount")}
+                    className="form-input font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-[#1E3A6D] flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudentContact(null)}
+                  disabled={savingStudentContact}
+                  className="btn-outline py-2 px-3.5 text-xs"
+                >
+                  {t("common.cancel")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingStudentContact}
+                  className="btn-primary py-2 px-4 text-xs flex items-center gap-1.5"
+                >
+                  {savingStudentContact && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{t("common.save")}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: Reject Reason */}
       {rejectingItem && (
         <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-red-200 space-y-3">
-            <h3 className="font-bold text-sm text-red-600">ভর্তি আবেদন বাতিলের কারণ</h3>
+          <div className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-sm w-full p-5 shadow-xl border border-red-200 dark:border-rose-800/60 space-y-3">
+            <h3 className="font-bold text-sm text-red-600 dark:text-rose-400">
+              {t("studentsMgmt.rejectModalTitle")}
+            </h3>
             <textarea
               rows={3}
               value={rejectFeedback}
               onChange={(e) => setRejectFeedback(e.target.value)}
-              className="w-full p-2.5 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-red-500"
-              placeholder="শিক্ষার্থীকে বাতিলের কারণ জানান..."
+              className="w-full p-2.5 border border-slate-200 dark:border-[#1E3A6D] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 rounded-xl text-xs focus:outline-hidden focus:border-red-500"
+              placeholder={t("studentsMgmt.rejectPlaceholder")}
             />
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setRejectingItem(null)}
                 className="btn-outline py-1.5 px-3 text-xs"
               >
-                বাতিল
+                {t("common.cancel")}
               </button>
               <button
                 onClick={submitRejectEnrollment}
-                className="bg-red-600 hover:bg-red-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition"
+                className="bg-red-600 hover:bg-red-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition cursor-pointer"
               >
-                বাতিল নিশ্চিত করুন
+                {t("studentsMgmt.confirmRejectBtn")}
               </button>
             </div>
           </div>
