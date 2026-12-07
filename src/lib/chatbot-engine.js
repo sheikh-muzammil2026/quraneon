@@ -56,7 +56,7 @@ export function checkRateLimit(clientKey) {
 function isEnglishQuery(text) {
   const bengaliChars = (text.match(/[\u0980-\u09FF]/g) || []).length;
   const latinChars = (text.match(/[A-Za-z]/g) || []).length;
-  return latinChars > bengaliChars * 2;
+  return bengaliChars === 0 || latinChars > bengaliChars * 2;
 }
 
 /**

@@ -34,11 +34,10 @@ const PRE_HYDRATION_INIT_SCRIPT = `
       html.style.colorScheme = "light";
     }
     var lang = window.localStorage.getItem("qn_lang");
-    if (lang === "en" || lang === "bn" || lang === "ar") {
-      html.lang = lang;
-      html.dir = lang === "ar" ? "rtl" : "ltr";
-      html.setAttribute("data-lang", lang);
-    }
+    var resolvedLang = (lang === "en" || lang === "bn" || lang === "ar") ? lang : "en";
+    html.lang = resolvedLang;
+    html.dir = resolvedLang === "ar" ? "rtl" : "ltr";
+    html.setAttribute("data-lang", resolvedLang);
   } catch (e) {}
 })();
 `;
@@ -58,7 +57,7 @@ export default function RootLayout({ children }) {
     <html
       lang="en"
       dir="ltr"
-      data-lang="bn"
+      data-lang="en"
       className="h-full antialiased light"
       suppressHydrationWarning
     >

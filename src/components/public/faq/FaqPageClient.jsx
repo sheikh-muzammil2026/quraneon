@@ -15,21 +15,21 @@ export default function FAQPage() {
       q:
         lang === "ar"
           ? item.qAr || item.qEn || item.q
-          : lang === "en"
-          ? item.qEn || item.q
-          : item.q,
+          : lang === "bn"
+          ? item.q || item.qEn
+          : item.qEn || item.q,
       a:
         lang === "ar"
           ? item.aAr || item.aEn || item.a
-          : lang === "en"
-          ? item.aEn || item.a
-          : item.a,
+          : lang === "bn"
+          ? item.a || item.aEn
+          : item.aEn || item.a,
       category:
         lang === "ar"
           ? item.categoryAr || item.categoryEn || item.category
-          : lang === "en"
-          ? item.categoryEn || item.category
-          : item.category,
+          : lang === "bn"
+          ? item.category || item.categoryEn
+          : item.categoryEn || item.category,
     }));
   }, [lang]);
 

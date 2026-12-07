@@ -462,9 +462,9 @@ export default function ProfileSettingsView({
   const roleLabel =
     lang === "ar"
       ? roleMeta.ar || roleMeta.en
-      : lang === "en"
-        ? roleMeta.en || roleMeta.bn
-        : roleMeta.bn || roleMeta.en;
+      : lang === "bn"
+        ? roleMeta.bn || roleMeta.en
+        : roleMeta.en || roleMeta.bn;
 
   return (
     <div className="space-y-6 pb-12">

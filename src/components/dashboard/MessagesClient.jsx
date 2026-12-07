@@ -52,8 +52,8 @@ export default function MessagesClient({
     const meta = siteConfig.roleLabels?.[roleKey];
     if (!meta) return roleKey || t("messages.defaultUser");
     if (lang === "ar") return meta.ar || meta.en || meta.bn;
-    if (lang === "en") return meta.en || meta.bn;
-    return meta.bn || meta.en;
+    if (lang === "bn") return meta.bn || meta.en;
+    return meta.en || meta.bn;
   };
 
   const quickPhrases = useMemo(

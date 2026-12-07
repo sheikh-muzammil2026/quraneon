@@ -2,7 +2,7 @@ import en from "./en";
 import bn from "./bn";
 import ar from "./ar";
 
-export const DEFAULT_LANG = "bn";
+export const DEFAULT_LANG = "en";
 
 export const SUPPORTED_LANGUAGES = [
   { code: "en", label: "EN", nativeName: "English", dir: "ltr", locale: "en-US" },

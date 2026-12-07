@@ -61,7 +61,10 @@ export function LanguageProvider({ children }) {
   const lang = useSyncExternalStore(subscribeLang, readStoredLang, () => DEFAULT_LANG);
 
   const langMeta = useMemo(
-    () => SUPPORTED_LANGUAGES.find((item) => item.code === lang) || SUPPORTED_LANGUAGES[1],
+    () =>
+      SUPPORTED_LANGUAGES.find((item) => item.code === lang) ||
+      SUPPORTED_LANGUAGES.find((item) => item.code === DEFAULT_LANG) ||
+      SUPPORTED_LANGUAGES[0],
     [lang]
   );
 
