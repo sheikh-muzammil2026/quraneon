@@ -64,9 +64,8 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0B1730]/95 backdrop-blur-md border-b border-[#90CAF9]/50 dark:border-[#90CAF9]/20 transition-all duration-200 ${
-        isScrolled ? "shadow-sm dark:shadow-black/40 py-2" : "py-3"
-      }`}
+      className={`sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0B1730]/95 backdrop-blur-md border-b border-[#90CAF9]/50 dark:border-[#90CAF9]/20 transition-all duration-200 ${isScrolled ? "shadow-sm dark:shadow-black/40 py-2" : "py-3"
+        }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-3">
@@ -93,11 +92,10 @@ export default function Navbar() {
                 <Link
                   key={link.key}
                   href={link.href}
-                  className={`text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 whitespace-nowrap ${
-                    isActive
+                  className={`text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 whitespace-nowrap ${isActive
                       ? "text-[#2196F3] dark:text-sky-400"
                       : "text-[#0D47A1] dark:text-slate-200 hover:text-[#2196F3] dark:hover:text-sky-300"
-                  }`}
+                    }`}
                 >
                   {link.name}
                   {isActive && (
@@ -152,7 +150,7 @@ export default function Navbar() {
 
           {/* Mobile / Tablet Controls */}
           <div className="flex items-center gap-2 lg:hidden">
-            <ThemeLangControls compact className="hidden sm:inline-flex" />
+            {/* <ThemeLangControls compact className="hidden sm:inline-flex" /> */}
 
             {user ? (
               <Link
@@ -196,11 +194,10 @@ export default function Navbar() {
                 key={link.key}
                 href={link.href}
                 onClick={() => setIsOpen(false)}
-                className={`block px-3 py-2 rounded-lg text-sm font-bold transition ${
-                  pathname === link.href
+                className={`block px-3 py-2 rounded-lg text-sm font-bold transition ${pathname === link.href
                     ? "bg-[#E3F2FD] dark:bg-[#132544] text-[#2196F3] dark:text-sky-300"
                     : "text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD]/50 dark:hover:bg-[#132544]/70"
-                }`}
+                  }`}
               >
                 {link.name}
               </Link>

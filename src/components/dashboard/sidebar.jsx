@@ -175,14 +175,14 @@ export default function Sidebar({
         icon: resolveIcon(item.icon),
         children: Array.isArray(item.children)
           ? item.children.map((child, cIdx) => {
-              const childKey = SIDEBAR_HREF_KEY_MAP[normalizePath(child.href)];
-              return {
-                ...child,
-                title: childKey ? t(childKey, child.title) : child.title,
-                key: child.href || `${child.title}-${cIdx}`,
-                icon: resolveIcon(child.icon),
-              };
-            })
+            const childKey = SIDEBAR_HREF_KEY_MAP[normalizePath(child.href)];
+            return {
+              ...child,
+              title: childKey ? t(childKey, child.title) : child.title,
+              key: child.href || `${child.title}-${cIdx}`,
+              icon: resolveIcon(child.icon),
+            };
+          })
           : null,
       };
     });
@@ -250,8 +250,8 @@ export default function Sidebar({
 
       <aside
         aria-label={t("nav.dashboard")}
-        className={`fixed top-0 bottom-0 start-0 z-50 w-72 lg:w-64 shrink-0 bg-white dark:bg-[#0B1730] border-e border-[#90CAF9]/60 dark:border-[#90CAF9]/20 flex flex-col justify-between transition-transform duration-250 ease-out lg:static lg:translate-x-0 lg:ltr:translate-x-0 lg:rtl:translate-x-0 shadow-2xl lg:shadow-none font-bornomala ${
-          isOpen ? "translate-x-0" : "max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full"
+        className={`fixed top-0 bottom-0 start-0 z-50 w-[min(18rem,calc(100vw-2rem))] sm:w-72 lg:w-64 shrink-0 bg-white dark:bg-[#0B1730] border-e border-[#90CAF9]/60 dark:border-[#90CAF9]/20 flex flex-col justify-between transition-transform duration-250 ease-out lg:static lg:translate-x-0 lg:rtl:translate-x-0 shadow-2xl lg:shadow-none font-bornomala overflow-visible ${
+          isOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"
         }`}
       >
         {/* Top Branding Header */}
@@ -300,32 +300,28 @@ export default function Sidebar({
                     type="button"
                     onClick={() => toggleGroup(item.key)}
                     aria-expanded={expanded}
-                    className={`w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-150 cursor-pointer text-start ${
-                      hasActiveChild
+                    className={`w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-150 cursor-pointer text-start ${hasActiveChild
                         ? "bg-[#E3F2FD] dark:bg-[#132544] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/80 dark:border-[#90CAF9]/30 shadow-2xs"
                         : "text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD]/70 dark:hover:bg-[#132544]/70 hover:text-[#0D47A1] dark:hover:text-white border border-transparent"
-                    }`}
+                      }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          hasActiveChild ? "text-[#2196F3] dark:text-sky-400" : "text-slate-500 dark:text-slate-400"
-                        }`}
+                        className={`w-4 h-4 shrink-0 ${hasActiveChild ? "text-[#2196F3] dark:text-sky-400" : "text-slate-500 dark:text-slate-400"
+                          }`}
                       />
                       <span className="leading-snug truncate">{item.title}</span>
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                        expanded ? "rotate-180 text-[#2196F3] dark:text-sky-400" : "text-slate-400"
-                      }`}
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ${expanded ? "rotate-180 text-[#2196F3] dark:text-sky-400" : "text-slate-400"
+                        }`}
                     />
                   </button>
 
                   {/* Animated Submenu Panel */}
                   <div
-                    className={`grid transition-all duration-200 ease-out ${
-                      expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                    }`}
+                    className={`grid transition-all duration-200 ease-out ${expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                      }`}
                   >
                     <div className="overflow-hidden">
                       <div className="ms-4 ps-2.5 py-1 border-s-2 border-[#90CAF9]/70 dark:border-[#90CAF9]/25 space-y-1">
@@ -337,16 +333,14 @@ export default function Sidebar({
                               key={child.key}
                               href={child.href}
                               onClick={() => setIsOpen(false)}
-                              className={`min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-all duration-150 ${
-                                childActive
+                              className={`min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-all duration-150 ${childActive
                                   ? "bg-[#0D47A1] dark:bg-[#1976D2] text-white shadow-xs"
                                   : "text-slate-600 dark:text-slate-300 hover:bg-[#E3F2FD]/80 dark:hover:bg-[#132544] hover:text-[#0D47A1] dark:hover:text-white"
-                              }`}
+                                }`}
                             >
                               <ChildIcon
-                                className={`w-3.5 h-3.5 shrink-0 ${
-                                  childActive ? "text-[#90CAF9]" : "text-[#2196F3] dark:text-sky-400"
-                                }`}
+                                className={`w-3.5 h-3.5 shrink-0 ${childActive ? "text-[#90CAF9]" : "text-[#2196F3] dark:text-sky-400"
+                                  }`}
                               />
                               <span className="leading-snug">{child.title}</span>
                             </Link>
@@ -367,35 +361,32 @@ export default function Sidebar({
             const badgeCount = isNoticeLink
               ? unreadNoticeCount
               : isMessageLink
-              ? unreadMessageCount
-              : 0;
+                ? unreadMessageCount
+                : 0;
 
             return (
               <Link
                 key={item.key}
                 href={item.href}
                 onClick={() => setIsOpen(false)}
-                className={`min-h-[44px] flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-150 ${
-                  active
+                className={`min-h-[44px] flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-150 ${active
                     ? "bg-[#0D47A1] dark:bg-[#1976D2] text-white shadow-xs"
                     : "text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD]/70 dark:hover:bg-[#132544] hover:text-[#0D47A1] dark:hover:text-white"
-                }`}
+                  }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? "text-[#90CAF9]" : "text-slate-500 dark:text-slate-400"
-                    }`}
+                    className={`w-4 h-4 shrink-0 ${active ? "text-[#90CAF9]" : "text-slate-500 dark:text-slate-400"
+                      }`}
                   />
                   <span className="leading-snug truncate">{item.title}</span>
                 </span>
                 {badgeCount > 0 && (
                   <span
-                    className={`shrink-0 min-w-5 h-5 px-1.5 rounded-full text-[10px] font-black flex items-center justify-center shadow-xs ${
-                      active
+                    className={`shrink-0 min-w-5 h-5 px-1.5 rounded-full text-[10px] font-black flex items-center justify-center shadow-xs ${active
                         ? "bg-white text-[#0D47A1]"
                         : "bg-red-600 text-white animate-pulse"
-                    }`}
+                      }`}
                   >
                     {badgeCount > 9 ? `${formatNumber(9)}+` : formatNumber(badgeCount)}
                   </span>
@@ -406,10 +397,10 @@ export default function Sidebar({
         </nav>
 
         {/* User Footer Profile & Actions */}
-        <div className="p-3.5 border-t border-[#90CAF9]/60 dark:border-[#90CAF9]/20 space-y-3 shrink-0 bg-[#F8FBFF]/60 dark:bg-[#081226]/70">
+        <div className="relative overflow-visible p-3.5 border-t border-[#90CAF9]/60 dark:border-[#90CAF9]/20 space-y-3 shrink-0 bg-[#F8FBFF]/60 dark:bg-[#081226]/70">
           {/* Mobile / Tablet Language & Theme Controls */}
-          <div className="flex items-center justify-center md:hidden pb-2 border-b border-[#90CAF9]/40 dark:border-[#90CAF9]/15">
-            <ThemeLangControls compact />
+          <div className="relative overflow-visible flex items-center justify-center lg:hidden pb-2 border-b border-[#90CAF9]/40 dark:border-[#90CAF9]/15">
+            <ThemeLangControls compact dropUp />
           </div>
 
           <Link

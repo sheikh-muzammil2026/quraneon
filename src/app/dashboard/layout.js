@@ -3,7 +3,17 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Sidebar from "@/components/dashboard/sidebar";
-import { Menu, LogOut, User, GraduationCap, Shield, MessageSquare, Bell } from "lucide-react";
+import {
+  Menu,
+  LogOut,
+  User,
+  GraduationCap,
+  Shield,
+  MessageSquare,
+  Bell,
+  ChevronDown,
+  Lock,
+} from "lucide-react";
 import { getCurrentUser, logoutUser, initStore } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
@@ -17,11 +27,33 @@ export default function DashboardLayout({ children }) {
   const pathname = usePathname();
   const { lang, t, formatNumber } = useLanguage();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [openMenuPath, setOpenMenuPath] = useState(null);
   const [currentUser, setCurrUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadNoticeCount, setUnreadNoticeCount] = useState(0);
   const prevUnreadMsgRef = useRef(null);
+  const profileMenuRef = useRef(null);
+
+  const profileMenuOpen = openMenuPath === pathname;
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setOpenMenuPath(null);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === "Escape") setOpenMenuPath(null);
+    };
+    document.addEventListener("pointerdown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [profileMenuOpen]);
 
   useEffect(() => {
     const handleUnlock = () => unlockChatAudio();
@@ -143,6 +175,7 @@ export default function DashboardLayout({ children }) {
   }, [pathname, router]);
 
   const handleLogout = () => {
+    setOpenMenuPath(null);
     logoutUser();
     router.push("/login");
   };
@@ -172,54 +205,29 @@ export default function DashboardLayout({ children }) {
       {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0 h-dvh sm:h-screen overflow-hidden">
         {/* Top Header */}
-        <header className="h-14 sm:h-16 bg-white dark:bg-[#0B1730] border-b border-[#90CAF9]/60 dark:border-[#90CAF9]/20 px-2.5 sm:px-6 flex items-center justify-between gap-2 shrink-0 shadow-2xs z-30 transition-colors duration-200">
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+        <header className="relative overflow-visible z-30 h-14 sm:h-16 bg-white dark:bg-[#0B1730] border-b border-[#90CAF9]/60 dark:border-[#90CAF9]/20 px-2 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 shadow-2xs transition-colors duration-200 w-full max-w-full">
+          {/* Left: Sidebar Toggle + App Title */}
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
             <button
               type="button"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition lg:hidden cursor-pointer shrink-0"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              className="h-9 w-9 sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition lg:hidden cursor-pointer shrink-0"
               aria-label="Toggle Sidebar"
+              aria-expanded={sidebarOpen}
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-extrabold text-xs sm:text-base text-[#0D47A1] dark:text-[#90CAF9] tracking-tight truncate">
+            <div className="hidden sm:flex items-center gap-2 min-w-0">
+              <span className="font-extrabold text-sm md:text-base text-[#0D47A1] dark:text-[#90CAF9] tracking-tight truncate">
                 {t("common.appTitle")}
               </span>
             </div>
           </div>
 
-          {/* User Profile & Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 md:gap-3 shrink-0">
-            {/* Compact 3-Language & Light/Dark Toggle */}
-            <ThemeLangControls compact className="hidden md:inline-flex" />
-
-            {/* Role Badge */}
-            {(() => {
-              const roleMeta = siteConfig.roleLabels?.[currentUser?.role] || {
-                bn: "শিক্ষার্থী",
-                en: "Student",
-                ar: "طالب",
-                badgeClass: "badge-success",
-              };
-              const roleLabel = roleMeta[lang] || roleMeta.en || roleMeta.bn;
-              return (
-                <span
-                  className={`hidden sm:inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider shrink-0 ${roleMeta.badgeClass}`}
-                >
-                  {currentUser?.role === "super_admin" ? (
-                    <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                  ) : currentUser?.role === "admin" ? (
-                    <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                  ) : currentUser?.role === "teacher" ? (
-                    <User className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                  ) : (
-                    <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                  )}
-                  <span className="max-w-[75px] sm:max-w-none truncate">{roleLabel}</span>
-                </span>
-              );
-            })()}
+          {/* Right: Desktop Theme/Lang + Notifications + Messages + User Avatar Popover */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Desktop-only Language & Light/Dark Controls (mobile/tablet uses Sidebar footer) */}
+            <ThemeLangControls compact className="hidden lg:inline-flex" />
 
             {/* Notice Board Icon with Live Unread Counter */}
             {(() => {
@@ -228,12 +236,12 @@ export default function DashboardLayout({ children }) {
                 role === "admin" || role === "super_admin"
                   ? "/dashboard/admin/notices"
                   : role === "teacher"
-                  ? "/dashboard/teacher/notices"
-                  : "/dashboard/student/notices";
+                    ? "/dashboard/teacher/notices"
+                    : "/dashboard/student/notices";
               return (
                 <Link
                   href={noticeHref}
-                  className="relative p-2 rounded-xl text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 shrink-0"
+                  className="relative h-9 w-9 sm:h-10 sm:w-10 flex items-center justify-center rounded-xl text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 shrink-0"
                   title={t("dashboard.noticesTooltip")}
                 >
                   <Bell className="w-4 h-4" />
@@ -249,7 +257,7 @@ export default function DashboardLayout({ children }) {
             {/* Messages Icon with Live Unread Counter */}
             <Link
               href="/dashboard/messages"
-              className="relative p-2 rounded-xl text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 shrink-0"
+              className="relative h-9 w-9 sm:h-10 sm:w-10 flex items-center justify-center rounded-xl text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 shrink-0"
               title={t("dashboard.messagesTooltip")}
             >
               <MessageSquare className="w-4 h-4" />
@@ -260,51 +268,139 @@ export default function DashboardLayout({ children }) {
               )}
             </Link>
 
-            {/* User Avatar & Name -> Link to Profile */}
-            <Link
-              href="/dashboard/profile"
-              className="flex items-center gap-2 sm:gap-2.5 p-1 sm:px-2 sm:py-1 rounded-xl hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition group shrink-0"
-              title={t("dashboard.profileTooltip")}
-            >
-              {currentUser?.image ? (
-                <img
-                  src={currentUser.image}
-                  alt={currentUser.name || "User"}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-[#90CAF9] shadow-xs shrink-0 group-hover:border-[#2196F3]"
-                />
-              ) : (
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#E3F2FD] dark:bg-[#132544] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#0D47A1] dark:text-[#90CAF9] font-bold text-xs shrink-0 group-hover:border-[#2196F3]">
-                  {currentUser?.name ? (
-                    currentUser.name.charAt(0).toUpperCase()
-                  ) : (
-                    <User className="w-4 h-4" />
+            {/* Unified User Avatar Popover Menu */}
+            {(() => {
+              const roleMeta = siteConfig.roleLabels?.[currentUser?.role] || {
+                bn: "শিক্ষার্থী",
+                en: "Student",
+                ar: "طالب",
+                badgeClass: "badge-success",
+              };
+              const roleLabel = roleMeta[lang] || roleMeta.en || roleMeta.bn;
+              const RoleIcon =
+                currentUser?.role === "super_admin" || currentUser?.role === "admin"
+                  ? Shield
+                  : currentUser?.role === "teacher"
+                    ? User
+                    : GraduationCap;
+
+              return (
+                <div className="relative" ref={profileMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenMenuPath((prev) => (prev === pathname ? null : pathname))
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={profileMenuOpen}
+                    aria-label={t("dashboard.profileTooltip")}
+                    title={t("dashboard.profileTooltip")}
+                    className="flex items-center gap-1.5 sm:gap-2 p-1 pe-1.5 sm:pe-2 rounded-xl border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 bg-[#F5FAFD]/70 dark:bg-[#132544]/60 hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer shrink-0"
+                  >
+                    {currentUser?.image ? (
+                      <img
+                        src={currentUser.image}
+                        alt={currentUser.name || "User"}
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-[#90CAF9] shadow-xs shrink-0"
+                      />
+                    ) : (
+                      <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#E3F2FD] dark:bg-[#0B1730] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#0D47A1] dark:text-[#90CAF9] font-bold text-xs shrink-0">
+                        {currentUser?.name ? (
+                          currentUser.name.charAt(0).toUpperCase()
+                        ) : (
+                          <User className="w-4 h-4" />
+                        )}
+                      </div>
+                    )}
+
+                    <div className="hidden xl:flex flex-col text-start max-w-[140px]">
+                      <span className="text-xs font-bold text-[#0D47A1] dark:text-slate-100 leading-tight truncate">
+                        {currentUser?.name}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-[#90CAF9]/80 leading-tight truncate">
+                        {roleLabel}
+                      </span>
+                    </div>
+
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[#0D47A1]/70 dark:text-[#90CAF9] shrink-0 transition-transform duration-150 ${profileMenuOpen ? "rotate-180" : ""
+                        }`}
+                    />
+                  </button>
+
+                  {profileMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={t("dashboard.profileTooltip")}
+                      className="absolute end-0 top-full mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[#90CAF9]/70 dark:border-[#90CAF9]/25 bg-white dark:bg-[#0B1730] shadow-xl p-2 z-50 space-y-2"
+                    >
+                      {/* User Info Header */}
+                      <div className="px-2.5 py-2 rounded-xl bg-[#F5FAFD] dark:bg-[#132544]/70 border border-[#90CAF9]/40 dark:border-[#90CAF9]/15 space-y-1.5">
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-[#0D47A1] dark:text-slate-100 truncate">
+                            {currentUser?.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate font-ubuntu-sans">
+                            {currentUser?.email}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${roleMeta.badgeClass}`}
+                        >
+                          <RoleIcon className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{roleLabel}</span>
+                        </span>
+                      </div>
+
+                      {/* Navigation Links */}
+                      <div className="space-y-1">
+                        <Link
+                          href="/dashboard/profile"
+                          role="menuitem"
+                          onClick={() => setOpenMenuPath(null)}
+                          className="min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition"
+                        >
+                          <User className="w-4 h-4 text-[#2196F3] dark:text-[#90CAF9] shrink-0" />
+                          <span className="truncate">
+                            {t("dashboard.myProfile", t("sidebar.myProfile"))}
+                          </span>
+                        </Link>
+                        <Link
+                          href="/dashboard/profile/security"
+                          role="menuitem"
+                          onClick={() => setOpenMenuPath(null)}
+                          className="min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition"
+                        >
+                          <Lock className="w-4 h-4 text-[#2196F3] dark:text-[#90CAF9] shrink-0" />
+                          <span className="truncate">
+                            {t("dashboard.passwordSecurity", t("sidebar.passwordSecurity"))}
+                          </span>
+                        </Link>
+                      </div>
+
+                      {/* Footer Logout Action */}
+                      <div className="pt-1.5 border-t border-[#90CAF9]/40 dark:border-[#90CAF9]/15">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={handleLogout}
+                          className="btn-danger w-full justify-center py-2 text-xs flex items-center gap-1.5 cursor-pointer"
+                          title={t("dashboard.logoutTooltip")}
+                        >
+                          <LogOut className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t("nav.logout")}</span>
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
-              )}
-              <div className="hidden xl:block text-end max-w-[150px] lg:max-w-[200px]">
-                <p className="text-xs font-bold text-[#0D47A1] dark:text-slate-100 leading-tight truncate group-hover:text-[#2196F3] transition-colors">
-                  {currentUser?.name}
-                </p>
-                <p className="text-[10px] text-gray-400 dark:text-slate-400 leading-none mt-0.5 truncate">
-                  {currentUser?.email}
-                </p>
-              </div>
-            </Link>
-
-            {/* Logout Button */}
-            <button
-              onClick={handleLogout}
-              className="btn-danger py-1.5 px-2 sm:px-2.5 text-xs flex items-center gap-1 shrink-0 cursor-pointer"
-              title={t("dashboard.logoutTooltip")}
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">{t("nav.logout")}</span>
-            </button>
+              );
+            })()}
           </div>
         </header>
 
         {/* Scrollable Content */}
-        <main className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-5 lg:p-8 overscroll-contain">
+        <main className="min-w-0 flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-5 lg:p-8 overscroll-contain">
           <div className="max-w-7xl mx-auto min-w-0">{children}</div>
         </main>
       </div>
