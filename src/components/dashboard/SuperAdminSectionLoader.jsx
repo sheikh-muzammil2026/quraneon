@@ -8,12 +8,17 @@ import {
 } from "@/lib/express-server";
 
 export default async function SuperAdminSectionLoader({ section = "overview" }) {
+  const isOverview = section === "overview";
+  const isAdmins = section === "admins";
+  const isAuditLogs = section === "audit-logs";
+  const isSettings = section === "settings";
+
   const [sessionUser, rawStats, allUsers, initialAuditLogs, initialLeavePolicy] = await Promise.all([
     getServerSessionUser(),
-    fetchDashboardStatsServer(),
-    fetchUsersServer(),
-    fetchAuditLogsServer({ limit: 25 }),
-    fetchLeavePolicyServer(),
+    isOverview ? fetchDashboardStatsServer() : Promise.resolve(null),
+    isOverview || isAdmins ? fetchUsersServer() : Promise.resolve([]),
+    isOverview || isAuditLogs ? fetchAuditLogsServer({ limit: 25 }) : Promise.resolve([]),
+    isOverview || isSettings ? fetchLeavePolicyServer() : Promise.resolve(null),
   ]);
 
   const initialAdmins = (Array.isArray(allUsers) ? allUsers : []).filter(

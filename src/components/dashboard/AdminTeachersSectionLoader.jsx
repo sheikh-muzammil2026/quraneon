@@ -10,6 +10,10 @@ import {
 
 export default async function AdminTeachersSectionLoader({ section = "directory" }) {
   const todayIso = new Date().toISOString().split("T")[0];
+  const isDirectory = section === "directory" || section === "teachers";
+  const isApplications = section === "applications";
+  const isAttendance = section === "attendance";
+  const isLeaves = section === "leaves";
 
   const [
     sessionUser,
@@ -20,11 +24,13 @@ export default async function AdminTeachersSectionLoader({ section = "directory"
     initialLeavePolicy,
   ] = await Promise.all([
     getServerSessionUser(),
-    fetchUsersServer({ role: "teacher" }),
-    fetchTeacherApplicationsServer(),
-    fetchTeacherDailyAttendanceServer({ date: todayIso }),
-    fetchTeacherLeavesServer(),
-    fetchLeavePolicyServer(),
+    isDirectory ? fetchUsersServer({ role: "teacher" }) : Promise.resolve([]),
+    isDirectory || isApplications ? fetchTeacherApplicationsServer() : Promise.resolve([]),
+    isAttendance
+      ? fetchTeacherDailyAttendanceServer({ date: todayIso })
+      : Promise.resolve({ records: [], stats: {} }),
+    isLeaves ? fetchTeacherLeavesServer() : Promise.resolve([]),
+    isLeaves ? fetchLeavePolicyServer() : Promise.resolve(null),
   ]);
 
   const leaveList = Array.isArray(initialLeaves) ? initialLeaves : [];

@@ -24,6 +24,7 @@ import {
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
 
 const DEFAULT_COVER =
@@ -277,6 +278,10 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       toast.error(t("adminEbooks.errPdfReq"));
       return;
     }
+    if (!formData.coverImage.trim()) {
+      toast.error(t("adminEbooks.errCoverReq"));
+      return;
+    }
 
     setSaving(true);
     try {
@@ -287,7 +292,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
         headers: buildClientAuthHeaders(),
         body: JSON.stringify({
           ...formData,
-          coverImage: formData.coverImage.trim() || DEFAULT_COVER,
+          coverImage: formData.coverImage.trim(),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -297,6 +302,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
         );
         setModalOpen(false);
         setEditingBook(null);
+        triggerClientTagRevalidation("ebooks");
         await fetchEbooks();
       } else {
         toast.error(data.message || t("adminEbooks.errSave"));
@@ -321,6 +327,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       if (res.ok && data.success) {
         toast.success(data.message || t("adminEbooks.deletedToast"));
         setDeleteTarget(null);
+        triggerClientTagRevalidation("ebooks");
         await fetchEbooks();
       } else {
         toast.error(data.message || t("adminEbooks.errDelete"));
@@ -489,7 +496,11 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
               <div className="px-5 py-3.5 bg-[#F4F9FF] dark:bg-[#13264A] border-t border-[#90CAF9]/50 dark:border-[#1E3A6D] flex items-center justify-between gap-2">
                 {book.pdfUrl ? (
                   <a
-                    href={book.pdfUrl}
+                    href={
+                      /^[a-fA-F0-9]{24}$/.test(String(book._id || book.id || ""))
+                        ? buildApiUrl(`/api/ebooks/${encodeURIComponent(book._id || book.id)}/download`)
+                        : book.pdfUrl
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D47A1] dark:bg-[#2196F3] hover:bg-[#2196F3] dark:hover:bg-[#1976D2] text-white px-3.5 py-2 text-xs font-bold transition"
@@ -732,12 +743,14 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                 )}
               </div>
 
-              {/* Cover Image Upload or URL */}
+              {/* Cover Image Upload or URL (Required) */}
               <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6]" />
-                    <span>{t("adminEbooks.coverSectionTitle")}</span>
+                    <span>
+                      {t("adminEbooks.coverSectionTitle")} <span className="text-rose-500">*</span>
+                    </span>
                   </span>
                   <input
                     ref={coverInputRef}
@@ -763,6 +776,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                 <input
                   type="url"
                   dir="ltr"
+                  required
                   value={formData.coverImage}
                   onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
                   placeholder={t("adminEbooks.coverUrlPlaceholder")}

@@ -29,7 +29,10 @@ export default async function Page() {
       initialFaculty={initialFaculty}
       initialEbooks={initialEbooks}
       coursesSection={
-        <Suspense fallback={<CoursesLoadingSkeleton variant="home" />}>
+        <Suspense
+          key="home-courses-suspense"
+          fallback={<CoursesLoadingSkeleton variant="home" />}
+        >
           <LiveHomeCoursesSection />
         </Suspense>
       }

@@ -1,10 +1,5 @@
-import RegisterPage from '@/components/public/auth/register';
-import React from 'react';
+import { redirect } from "next/navigation";
 
-const page = () => {
-    return (
-        <RegisterPage />
-    );
-};
-
-export default page;
+export default function RegisterRedirectPage() {
+  redirect("/login");
+}

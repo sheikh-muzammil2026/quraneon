@@ -114,7 +114,7 @@ export const DEFAULT_FINANCE_CATEGORIES = [
   // Expense Categories
   { name: "শিক্ষকদের বেতন ও হাদিয়া", type: "expense", description: "বিজ্ঞ উস্তাদ ও শিক্ষিকাদের মাসিক পারিশ্রমিক", isActive: true },
   { name: "সার্ভার, ডোমেন ও সফটওয়্যার খরচ", type: "expense", description: "ক্লাউড হোস্টিং, ডাটাবেজ ও আইটি ইনফ্রাস্ট্রাকচার", isActive: true },
-  { name: "জুম ও ক্লাসরুম লাইসেন্স", type: "expense", description: "ভার্চুয়াল ১-টু-১ লাইভ ক্লাসরুম সাবস্ক্রিপশন", isActive: true },
+  { name: "জুম ও ক্লাসরুম লাইসেন্স", type: "expense", description: "ভার্চুয়াল ওয়ান টু ওয়ান লাইভ ক্লাসরুম সাবস্ক্রিপশন", isActive: true },
   { name: "প্রশাসনিক ও স্টেশনারি খরচ", type: "expense", description: "অফিসিয়াল নথিপত্র, প্রিন্টিং ও প্রশাসনিক ব্যয়", isActive: true },
   { name: "জরুরি ত্রাণ ও সদকা বিতরণ", type: "expense", description: "অসহায় ও এতিম শিক্ষার্থীদের সহায়তা প্রদান", isActive: true },
   { name: "বিবিধ প্রাতিষ্ঠানিক ব্যয়", type: "expense", description: "অন্যান্য প্রাত্যহিক কার্যনির্বাহী খরচ", isActive: true },

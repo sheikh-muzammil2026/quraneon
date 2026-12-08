@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import {
   expressFetch,
   getServerSessionUser,
   extractHourlyRate,
   normalizeCourseModes,
+  CACHE_TAGS,
 } from "@/lib/express-server";
 
 function isValidMongoId(val) {
@@ -25,6 +26,7 @@ function generateSlug(titleEn, titleBn) {
 }
 
 function revalidateAllCourseRoutes(slug) {
+  revalidateTag(CACHE_TAGS.COURSES, "max");
   revalidatePath("/");
   revalidatePath("/courses");
   if (slug) {

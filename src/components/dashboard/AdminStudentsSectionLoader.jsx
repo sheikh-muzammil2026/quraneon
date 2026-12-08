@@ -9,7 +9,11 @@ import {
 } from "@/lib/express-server";
 
 export default async function AdminStudentsSectionLoader({ section = "directory" }) {
+  const isDirectory = section === "directory" || section === "students";
+  const isAdmissions = section === "admissions";
   const isBatches = section === "batches";
+  const isAttendance = section === "attendance";
+  const isReports = section === "reports";
 
   const [
     initialStudents,
@@ -20,10 +24,12 @@ export default async function AdminStudentsSectionLoader({ section = "directory"
     initialAssignments,
     initialCourses,
   ] = await Promise.all([
-    fetchUsersServer({ role: "student" }),
-    fetchCourseEnrollmentsServer(),
-    fetchStudentAttendanceServer(),
-    fetchMonthlyReportsServer(),
+    isDirectory || isBatches || isReports
+      ? fetchUsersServer({ role: "student" })
+      : Promise.resolve([]),
+    isDirectory || isAdmissions ? fetchCourseEnrollmentsServer() : Promise.resolve([]),
+    isAttendance ? fetchStudentAttendanceServer() : Promise.resolve([]),
+    isReports ? fetchMonthlyReportsServer() : Promise.resolve([]),
     isBatches ? fetchUsersServer({ role: "teacher" }) : Promise.resolve([]),
     isBatches ? fetchTeacherStudentAssignmentsServer() : Promise.resolve([]),
     isBatches ? fetchPublishedCoursesServer() : Promise.resolve([]),

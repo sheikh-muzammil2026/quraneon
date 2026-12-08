@@ -7,6 +7,7 @@ import { BookOpen, Menu, X, LogIn, LayoutDashboard, LogOut } from "lucide-react"
 import { getCurrentUser, logoutUser, initStore } from "@/lib/store";
 import { useLanguage } from "@/context/LanguageContext";
 import ThemeLangControls from "@/components/shared/ThemeLangControls";
+import LinkPendingIndicator from "@/components/shared/LinkPendingIndicator";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -78,9 +79,7 @@ export default function Navbar() {
               <span className="font-extrabold text-sm sm:text-base text-[#0D47A1] dark:text-[#90CAF9] tracking-tight leading-tight">
                 {t("brand.short")}
               </span>
-              <span className="text-[10px] font-semibold text-[#2196F3] dark:text-sky-400 tracking-wide hidden sm:block">
-                {t("brand.mode")} • {t("brand.serviceArea")}
-              </span>
+
             </div>
           </Link>
 
@@ -92,12 +91,13 @@ export default function Navbar() {
                 <Link
                   key={link.key}
                   href={link.href}
-                  className={`text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 whitespace-nowrap ${isActive
-                      ? "text-[#2196F3] dark:text-sky-400"
-                      : "text-[#0D47A1] dark:text-slate-200 hover:text-[#2196F3] dark:hover:text-sky-300"
+                  className={`inline-flex items-center gap-1 text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 whitespace-nowrap ${isActive
+                    ? "text-[#2196F3] dark:text-sky-400"
+                    : "text-[#0D47A1] dark:text-slate-200 hover:text-[#2196F3] dark:hover:text-sky-300"
                     }`}
                 >
-                  {link.name}
+                  <span>{link.name}</span>
+                  <LinkPendingIndicator className="w-3 h-3" />
                   {isActive && (
                     <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#2196F3] dark:bg-sky-400 rounded-full" />
                   )}
@@ -140,9 +140,6 @@ export default function Navbar() {
                 <Link href="/login" className="btn-primary py-2 px-3.5">
                   <LogIn className="w-3.5 h-3.5" />
                   <span>{t("nav.login")}</span>
-                </Link>
-                <Link href="/register" className="btn-outline py-2 px-3.5">
-                  {t("nav.register")}
                 </Link>
               </div>
             )}
@@ -194,12 +191,13 @@ export default function Navbar() {
                 key={link.key}
                 href={link.href}
                 onClick={() => setIsOpen(false)}
-                className={`block px-3 py-2 rounded-lg text-sm font-bold transition ${pathname === link.href
-                    ? "bg-[#E3F2FD] dark:bg-[#132544] text-[#2196F3] dark:text-sky-300"
-                    : "text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD]/50 dark:hover:bg-[#132544]/70"
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-bold transition ${pathname === link.href
+                  ? "bg-[#E3F2FD] dark:bg-[#132544] text-[#2196F3] dark:text-sky-300"
+                  : "text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD]/50 dark:hover:bg-[#132544]/70"
                   }`}
               >
-                {link.name}
+                <span>{link.name}</span>
+                <LinkPendingIndicator />
               </Link>
             ))}
 
@@ -217,11 +215,12 @@ export default function Navbar() {
                 </button>
               ) : (
                 <Link
-                  href="/register"
+                  href="/login"
                   onClick={() => setIsOpen(false)}
-                  className="btn-outline py-1.5 px-3 text-xs"
+                  className="btn-primary py-1.5 px-3 text-xs"
                 >
-                  {t("nav.register")}
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>{t("nav.login")}</span>
                 </Link>
               )}
             </div>

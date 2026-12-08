@@ -42,6 +42,7 @@ import { logoutUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
 import ThemeLangControls from "@/components/shared/ThemeLangControls";
+import LinkPendingIndicator from "@/components/shared/LinkPendingIndicator";
 
 const SIDEBAR_ID_KEY_MAP = {
   "super-admin-panel": "sidebar.superAdminPanel",
@@ -333,16 +334,19 @@ export default function Sidebar({
                               key={child.key}
                               href={child.href}
                               onClick={() => setIsOpen(false)}
-                              className={`min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-all duration-150 ${childActive
+                              className={`min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all duration-150 ${childActive
                                   ? "bg-[#0D47A1] dark:bg-[#1976D2] text-white shadow-xs"
                                   : "text-slate-600 dark:text-slate-300 hover:bg-[#E3F2FD]/80 dark:hover:bg-[#132544] hover:text-[#0D47A1] dark:hover:text-white"
                                 }`}
                             >
-                              <ChildIcon
-                                className={`w-3.5 h-3.5 shrink-0 ${childActive ? "text-[#90CAF9]" : "text-[#2196F3] dark:text-sky-400"
-                                  }`}
-                              />
-                              <span className="leading-snug">{child.title}</span>
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <ChildIcon
+                                  className={`w-3.5 h-3.5 shrink-0 ${childActive ? "text-[#90CAF9]" : "text-[#2196F3] dark:text-sky-400"
+                                    }`}
+                                />
+                                <span className="leading-snug truncate">{child.title}</span>
+                              </span>
+                              <LinkPendingIndicator inverse={childActive} />
                             </Link>
                           );
                         })}
@@ -381,16 +385,19 @@ export default function Sidebar({
                   />
                   <span className="leading-snug truncate">{item.title}</span>
                 </span>
-                {badgeCount > 0 && (
-                  <span
-                    className={`shrink-0 min-w-5 h-5 px-1.5 rounded-full text-[10px] font-black flex items-center justify-center shadow-xs ${active
-                        ? "bg-white text-[#0D47A1]"
-                        : "bg-red-600 text-white animate-pulse"
-                      }`}
-                  >
-                    {badgeCount > 9 ? `${formatNumber(9)}+` : formatNumber(badgeCount)}
-                  </span>
-                )}
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <LinkPendingIndicator inverse={active} />
+                  {badgeCount > 0 && (
+                    <span
+                      className={`shrink-0 min-w-5 h-5 px-1.5 rounded-full text-[10px] font-black flex items-center justify-center shadow-xs ${active
+                          ? "bg-white text-[#0D47A1]"
+                          : "bg-red-600 text-white animate-pulse"
+                        }`}
+                    >
+                      {badgeCount > 9 ? `${formatNumber(9)}+` : formatNumber(badgeCount)}
+                    </span>
+                  )}
+                </span>
               </Link>
             );
           })}

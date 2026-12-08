@@ -11,6 +11,10 @@ import {
 
 export default async function AdminSectionLoader({ section = "overview" }) {
   const todayIso = new Date().toISOString().split("T")[0];
+  const isOverview = section === "overview";
+  const isUsers = section === "users";
+  const isAttendance = section === "attendance";
+  const isLeaves = section === "leaves";
 
   const [
     sessionUser,
@@ -22,12 +26,14 @@ export default async function AdminSectionLoader({ section = "overview" }) {
     initialTeacherLeaves,
   ] = await Promise.all([
     getServerSessionUser(),
-    fetchDashboardStatsServer(),
-    fetchUsersServer(),
-    fetchCourseEnrollmentsServer({ status: "pending" }),
-    fetchTeacherApplicationsServer({ status: "pending" }),
-    fetchTeacherDailyAttendanceServer({ date: todayIso }),
-    fetchTeacherLeavesServer(),
+    isOverview ? fetchDashboardStatsServer() : Promise.resolve(null),
+    isOverview || isUsers ? fetchUsersServer() : Promise.resolve([]),
+    isOverview ? fetchCourseEnrollmentsServer({ status: "pending" }) : Promise.resolve([]),
+    isOverview ? fetchTeacherApplicationsServer({ status: "pending" }) : Promise.resolve([]),
+    isOverview || isAttendance
+      ? fetchTeacherDailyAttendanceServer({ date: todayIso })
+      : Promise.resolve({ records: [], stats: null }),
+    isOverview || isLeaves ? fetchTeacherLeavesServer() : Promise.resolve([]),
   ]);
 
   const initialUsers = (Array.isArray(allUsers) ? allUsers : []).map((u) => ({

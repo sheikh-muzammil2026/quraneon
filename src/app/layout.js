@@ -24,14 +24,14 @@ const PRE_HYDRATION_INIT_SCRIPT = `
   try {
     var html = document.documentElement;
     var theme = window.localStorage.getItem("qn_theme");
-    if (theme === "dark") {
-      html.classList.add("dark");
-      html.classList.remove("light");
-      html.style.colorScheme = "dark";
-    } else {
+    if (theme === "light") {
       html.classList.remove("dark");
       html.classList.add("light");
       html.style.colorScheme = "light";
+    } else {
+      html.classList.add("dark");
+      html.classList.remove("light");
+      html.style.colorScheme = "dark";
     }
     var lang = window.localStorage.getItem("qn_lang");
     var resolvedLang = (lang === "en" || lang === "bn" || lang === "ar") ? lang : "en";
@@ -58,7 +58,7 @@ export default function RootLayout({ children }) {
       lang="en"
       dir="ltr"
       data-lang="en"
-      className="h-full antialiased light"
+      className="h-full antialiased dark"
       suppressHydrationWarning
     >
       <head>

@@ -15,10 +15,20 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { siteConfig } from "@/config/siteConfig";
+import { buildApiUrl } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 
 const DEFAULT_COVER =
   "https://images.unsplash.com/photo-1609599006353-e629aaabfeae?q=80&w=600&auto=format&fit=crop";
+
+function resolveEbookDownloadHref(book) {
+  if (!book?.pdfUrl) return "";
+  const id = String(book.id || book._id || "");
+  if (/^[a-fA-F0-9]{24}$/.test(id)) {
+    return buildApiUrl(`/api/ebooks/${encodeURIComponent(id)}/download`);
+  }
+  return book.pdfUrl;
+}
 
 export default function EbooksSection({ initialEbooks = [] }) {
   const { t } = useLanguage();
@@ -248,7 +258,7 @@ export default function EbooksSection({ initialEbooks = [] }) {
 
                   {book.pdfUrl ? (
                     <a
-                      href={book.pdfUrl}
+                      href={resolveEbookDownloadHref(book)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`group/btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-all duration-200 ${
@@ -337,7 +347,7 @@ export default function EbooksSection({ initialEbooks = [] }) {
                 </button>
                 {previewBook.pdfUrl ? (
                   <a
-                    href={previewBook.pdfUrl}
+                    href={resolveEbookDownloadHref(previewBook)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-5 py-2.5 text-xs font-extrabold text-white shadow-md hover:opacity-95 transition"

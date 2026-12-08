@@ -28,9 +28,9 @@ import { useLanguage } from "@/context/LanguageContext";
 
 export const COURSE_MODE_OPTIONS = [
   {
-    value: "১-টু-১ প্রাইভেট ক্লাস",
+    value: "ওয়ান টু ওয়ান প্রাইভেট ক্লাস",
     labelKey: "courseForm.modePrivate",
-    labelEn: "1-to-1 Private",
+    labelEn: "One-to-One Private",
   },
   {
     value: "গ্রুপ ব্যাচ",
@@ -57,7 +57,7 @@ const DEFAULT_SYLLABUS_TEXT = [
 ].join("\n");
 
 const DEFAULT_FEATURES_TEXT = [
-  "45-minute live interactive 1-to-1 / group sessions",
+  "45-minute live interactive One-to-One / group sessions",
   "Digital color-coded sheets & PDF study guides",
   "Dedicated separate batches for sisters & children",
   "Final evaluation & internationally verified certificate",
@@ -94,7 +94,7 @@ export default function CourseCreationForm({
   const initialModes =
     Array.isArray(initialCourse?.courseModes) && initialCourse.courseModes.length > 0
       ? initialCourse.courseModes
-      : ["১-টু-১ প্রাইভেট ক্লাস"];
+      : ["ওয়ান টু ওয়ান প্রাইভেট ক্লাস"];
 
   const initialSyllabusText =
     Array.isArray(initialCourse?.syllabus) && initialCourse.syllabus.length > 0

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
 
 export default function AdminFinanceCategoriesClient({ initialCategories = [] }) {
@@ -74,6 +75,7 @@ export default function AdminFinanceCategoriesClient({ initialCategories = [] })
 
       if (res.ok && data.success) {
         toast.success(t("finance.catCreateSuccess"));
+        triggerClientTagRevalidation("finance-categories");
         setShowCreateModal(false);
         setNewCat({ name: "", type: "income", description: "" });
         fetchCategories();
@@ -101,6 +103,7 @@ export default function AdminFinanceCategoriesClient({ initialCategories = [] })
         toast.success(
           !currentActive ? t("finance.catActivatedToast") : t("finance.catDeactivatedToast")
         );
+        triggerClientTagRevalidation("finance-categories");
         setCategories((prev) =>
           prev.map((c) => (c._id === catId ? { ...c, isActive: !currentActive } : c))
         );
@@ -124,6 +127,7 @@ export default function AdminFinanceCategoriesClient({ initialCategories = [] })
 
       if (res.ok && data.success) {
         toast.success(t("finance.catDeleteSuccess"));
+        triggerClientTagRevalidation("finance-categories");
         setCategories((prev) => prev.filter((c) => c._id !== catId));
       } else {
         toast.error(data.message || t("finance.catDeleteFailed"));

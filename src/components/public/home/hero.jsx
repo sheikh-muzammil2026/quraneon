@@ -300,6 +300,9 @@ export default function HeroSection() {
               <h1 className="text-4xl sm:text-5xl lg:text-[60px] font-black tracking-tight leading-[1.06] text-white drop-shadow-[0_6px_28px_rgba(4,17,43,0.5)]">
                 {t("brand.short")}
               </h1>
+              <p className="text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#E3F2FD]/95">
+                {t("brand.instituteSubtitle")}
+              </p>
               <p className="text-xl sm:text-2xl font-extrabold text-[#90CAF9]">
                 {t("brand.tagline")}
               </p>
@@ -369,7 +372,7 @@ export default function HeroSection() {
                 <div className="w-28 h-8 rounded-lg border border-white/60 bg-[#90CAF9]/30 animate-pulse" />
               </div>
 
-              {/* 4. LEFT 3D FLOATING HOLOGRAPHIC PANEL (Live 1-to-1 System) */}
+              {/* 4. LEFT 3D FLOATING HOLOGRAPHIC PANEL (Live One-to-One System) */}
               <div className="anim-side-left hidden sm:flex flex-col justify-between absolute start-0 top-12 z-20 w-[175px] rounded-2xl bg-[#072B66]/85 dark:bg-[#081226]/90 backdrop-blur-xl border border-[#90CAF9]/60 p-4 shadow-[0_20px_50px_rgba(4,17,43,0.65)]">
                 <div className="flex items-center justify-between mb-3">
                   <div className="w-9 h-9 rounded-xl bg-[#2196F3]/30 border border-[#90CAF9]/50 flex items-center justify-center text-[#90CAF9]">

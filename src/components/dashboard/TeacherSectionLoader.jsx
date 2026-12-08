@@ -2,7 +2,7 @@ import TeacherDashboardClient from "@/components/dashboard/TeacherDashboardClien
 import {
   fetchManagedCoursesServer,
   fetchPublishedCoursesServer,
-  fetchCourseEnrollmentsServer,
+  fetchTeacherStudentsServer,
   fetchTeacherStudentAssignmentsServer,
   fetchStudentAttendanceServer,
   fetchTeacherDailyAttendanceServer,
@@ -13,38 +13,52 @@ import {
 
 export default async function TeacherSectionLoader({ section = "overview" }) {
   const sessionUser = await getServerSessionUser();
+  const isOverview = section === "overview";
+  const isCheckIn = section === "check-in";
+  const isAttendance = section === "attendance";
+  const isCourses = section === "courses";
+  const isStudents = section === "students";
+  const isSubmissions = section === "submissions";
 
   const [
     managed,
     publishedCourses,
-    rawEnrollments,
+    scopedStudents,
     initialAssignedGroups,
     initialAttendanceLogs,
     teacherAttData,
     initialTeacherLeaves,
     initialLeavePolicy,
   ] = await Promise.all([
-    fetchManagedCoursesServer({ user: sessionUser }),
-    fetchPublishedCoursesServer(),
-    fetchCourseEnrollmentsServer({ status: "approved", activeStudentsOnly: "true" }),
-    fetchTeacherStudentAssignmentsServer(),
-    fetchStudentAttendanceServer(),
-    fetchTeacherDailyAttendanceServer(),
-    fetchTeacherLeavesServer(),
-    fetchLeavePolicyServer(),
+    isOverview || isCourses || isSubmissions
+      ? fetchManagedCoursesServer({ user: sessionUser })
+      : Promise.resolve({ courses: [] }),
+    isOverview || isCheckIn || isAttendance || isCourses
+      ? fetchPublishedCoursesServer()
+      : Promise.resolve([]),
+    isOverview || isAttendance || isStudents || isSubmissions
+      ? fetchTeacherStudentsServer()
+      : Promise.resolve([]),
+    isOverview || isStudents ? fetchTeacherStudentAssignmentsServer() : Promise.resolve([]),
+    isAttendance ? fetchStudentAttendanceServer() : Promise.resolve([]),
+    isOverview || isCheckIn
+      ? fetchTeacherDailyAttendanceServer()
+      : Promise.resolve({ records: [], stats: null }),
+    isOverview || isCheckIn ? fetchTeacherLeavesServer() : Promise.resolve([]),
+    isOverview || isCheckIn ? fetchLeavePolicyServer() : Promise.resolve(null),
   ]);
 
-  const initialEnrollments = (Array.isArray(rawEnrollments) ? rawEnrollments : []).map((enr) => ({
-    id: enr._id || enr.id,
-    userId: enr.userId ? String(enr.userId) : "",
-    studentId: enr.studentId || "—",
-    studentName: enr.userName,
-    studentEmail: enr.userEmail,
-    courseId: enr.courseSlug,
-    courseTitle: enr.courseTitle,
-    teacherName: enr.teacherName || sessionUser?.name || "",
-    enrolledAt: enr.approvedAt || "",
-    progress: enr.progress || 0,
+  const initialEnrollments = (Array.isArray(scopedStudents) ? scopedStudents : []).map((st) => ({
+    id: st.id || st._id,
+    userId: st.userId ? String(st.userId) : "",
+    studentId: st.studentId || "—",
+    studentName: st.studentName || st.userName || "",
+    studentEmail: st.studentEmail || st.userEmail || "",
+    courseId: st.courseId || st.courseSlug || "",
+    courseTitle: st.courseTitle || "",
+    teacherName: st.teacherName || sessionUser?.name || "",
+    enrolledAt: st.enrolledAt || st.approvedAt || "",
+    progress: st.progress || 0,
   }));
 
   return (

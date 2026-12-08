@@ -12,9 +12,12 @@ import {
   Sparkles,
   ArrowUpRight,
   Headphones,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
+import { buildApiUrl } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 
 const COUNTRIES = [
@@ -39,36 +42,109 @@ const COUNTRIES = [
   { code: "other", name: "Other", iso: "OTHER" },
 ];
 
-export default function ContactComponent() {
+export default function ContactComponent({
+  contactConfig = siteConfig.contact,
+  contactSubjects = siteConfig.contactSubjects,
+}) {
   const { t } = useLanguage();
-  const [formData, setFormData] = useState({
+  const contactInfo = contactConfig || siteConfig.contact;
+  const subjects =
+    Array.isArray(contactSubjects) && contactSubjects.length > 0
+      ? contactSubjects
+      : siteConfig.contactSubjects || [];
+
+  const createInitialForm = () => ({
     name: "",
     email: "",
     countryCode: "",
     phone: "",
     country: "",
     countryOther: "",
-    subject: siteConfig.contactSubjects?.[0] || "",
+    subject: subjects[0] || "",
     message: "",
   });
+
+  const [formData, setFormData] = useState(createInitialForm);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [submittedEmail, setSubmittedEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage("");
+
+    if (!formData.name.trim()) {
+      const msg = t("contact.yourName");
+      setErrorMessage(msg);
+      toast.error(msg);
+      return;
+    }
     if (!formData.email.trim()) {
-      toast.error(t("contact.errEmailRequired"));
+      const msg = t("contact.errEmailRequired");
+      setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
     if (!formData.country) {
-      toast.error(t("contact.errCountryRequired"));
+      const msg = t("contact.errCountryRequired");
+      setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
     if (formData.country === "Other" && !formData.countryOther.trim()) {
-      toast.error(t("contact.errCountryOther"));
+      const msg = t("contact.errCountryOther");
+      setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
-    setSubmitted(true);
-    toast.success(t("contact.successToast"));
+    if (!formData.message.trim()) {
+      const msg = t("contact.messagePlaceholder");
+      setErrorMessage(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const resolvedCountry =
+        formData.country === "Other"
+          ? formData.countryOther.trim()
+          : formData.country;
+
+      const res = await fetch(buildApiUrl("/api/contact"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          countryCode: formData.countryCode,
+          phone: formData.phone.trim(),
+          country: resolvedCountry,
+          subject: formData.subject || subjects[0] || "General Inquiry",
+          message: formData.message.trim(),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        const msg = data.message || t("toasts.networkError");
+        setErrorMessage(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setSubmittedEmail(formData.email.trim().toLowerCase());
+      setSubmitted(true);
+      setFormData(createInitialForm());
+      toast.success(t("contact.successToast"));
+    } catch {
+      const msg = t("toasts.networkError");
+      setErrorMessage(msg);
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -111,7 +187,7 @@ export default function ContactComponent() {
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <a
-            href={`mailto:${siteConfig.contact.email}`}
+            href={`mailto:${contactInfo.email}`}
             className="group rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 hover:border-[#2196F3] transition-all duration-200 hover:-translate-y-1 flex items-start gap-4"
           >
             <div className="w-12 h-12 rounded-2xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0 group-hover:bg-[#0D47A1] group-hover:text-white transition-colors">
@@ -128,7 +204,7 @@ export default function ContactComponent() {
                 dir="ltr"
                 className="text-sm sm:text-[15px] font-extrabold text-[#0D47A1] dark:text-white truncate mt-0.5 font-ubuntu-sans"
               >
-                {siteConfig.contact.email}
+                {contactInfo.email}
               </p>
               <span className="text-xs text-slate-500 dark:text-slate-400 block mt-1">
                 {t("contact.card1Sub")}
@@ -137,7 +213,7 @@ export default function ContactComponent() {
           </a>
 
           <a
-            href={`tel:${siteConfig.contact.phone.replace(/\s+/g, "")}`}
+            href={`tel:${contactInfo.phone.replace(/\s+/g, "")}`}
             className="group rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 hover:border-[#2196F3] transition-all duration-200 hover:-translate-y-1 flex items-start gap-4"
           >
             <div className="w-12 h-12 rounded-2xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0 group-hover:bg-[#0D47A1] group-hover:text-white transition-colors">
@@ -154,7 +230,7 @@ export default function ContactComponent() {
                 dir="ltr"
                 className="text-sm sm:text-[15px] font-extrabold text-[#0D47A1] dark:text-white mt-0.5 font-ubuntu-sans"
               >
-                {siteConfig.contact.phone}
+                {contactInfo.phone}
               </p>
               <span className="text-xs text-slate-500 dark:text-slate-400 block mt-1">
                 {t("brand.supportHours")}
@@ -283,14 +359,17 @@ export default function ContactComponent() {
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     {t("contact.successDescPrefix")}
                     <span className="font-bold text-[#0D47A1] dark:text-[#90CAF9] font-ubuntu-sans">
-                      {formData.email}
+                      {submittedEmail || formData.email}
                     </span>
                     {t("contact.successDescSuffix")}
                   </p>
                   <div className="pt-2">
                     <button
                       type="button"
-                      onClick={() => setSubmitted(false)}
+                      onClick={() => {
+                        setSubmitted(false);
+                        setErrorMessage("");
+                      }}
                       className="btn-outline"
                     >
                       {t("contact.sendAnother")}
@@ -299,6 +378,15 @@ export default function ContactComponent() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
+                  {errorMessage && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3.5 py-3 text-xs font-semibold text-rose-700 dark:text-rose-300"
+                    >
+                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div className="form-group">
                       <label className="form-label">
@@ -424,7 +512,7 @@ export default function ContactComponent() {
                       }
                       className="form-select font-semibold text-[#0D47A1] dark:text-slate-100"
                     >
-                      {siteConfig.contactSubjects.map((sub, i) => (
+                      {subjects.map((sub, i) => (
                         <option key={i} value={sub}>
                           {sub}
                         </option>
@@ -451,10 +539,20 @@ export default function ContactComponent() {
                   <div className="pt-3 border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] flex justify-end">
                     <button
                       type="submit"
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#0D47A1]/20 transition-all duration-200 hover:shadow-xl hover:-translate-y-0.5 cursor-pointer"
+                      disabled={submitting}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#0D47A1]/20 transition-all duration-200 hover:shadow-xl hover:-translate-y-0.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      <Send className="w-4 h-4 rtl:rotate-180" />
-                      <span>{t("contact.sendMessage")}</span>
+                      {submitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>{t("common.submitting")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-4 h-4 rtl:rotate-180" />
+                          <span>{t("contact.sendMessage")}</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </form>

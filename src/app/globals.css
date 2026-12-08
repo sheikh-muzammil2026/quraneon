@@ -1071,6 +1071,157 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   background: #2196F3;
 }
 
+/* ==========================================================================
+   White-Label Route Transition Progress Bar, Link Pending & Skeleton Utilities
+   All colors inherit automatically from :root theme tokens (siteConfig.theme)
+   ========================================================================== */
+@keyframes qnShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.route-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  pointer-events: none;
+  background-color: transparent;
+}
+
+.route-progress-fill {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--color-primary) 0%,
+    var(--color-accent) 55%,
+    var(--color-secondary) 100%
+  );
+  box-shadow: 0 0 10px var(--color-accent);
+  border-top-right-radius: 9999px;
+  border-bottom-right-radius: 9999px;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out;
+}
+
+html.dark .route-progress-fill {
+  background: linear-gradient(
+    90deg,
+    var(--color-accent) 0%,
+    var(--color-secondary) 100%
+  );
+  box-shadow: 0 0 12px var(--color-secondary);
+}
+
+.link-pending-icon {
+  color: var(--color-accent);
+  transition: opacity 150ms ease-out;
+}
+
+.link-pending-icon-inverse {
+  color: var(--color-secondary);
+  transition: opacity 150ms ease-out;
+}
+
+.app-loading-shell {
+  min-height: 100vh;
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+}
+
+html.dark .app-loading-shell {
+  background-color: #081226;
+  color: #f1f5f9;
+}
+
+.app-loading-ring {
+  border-width: 4px;
+  border-style: solid;
+  border-top-color: var(--color-accent);
+  border-right-color: transparent;
+  border-bottom-color: var(--color-primary);
+  border-left-color: transparent;
+}
+
+html.dark .app-loading-ring {
+  border-top-color: var(--color-accent);
+  border-bottom-color: var(--color-secondary);
+}
+
+.app-loading-badge {
+  background-color: #ffffff;
+  color: var(--color-primary);
+  border: 1px solid var(--color-secondary);
+}
+
+html.dark .app-loading-badge {
+  background-color: #0f1f3d;
+  color: var(--color-secondary);
+  border-color: rgba(144, 202, 249, 0.3);
+}
+
+.skeleton-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(144, 202, 249, 0.45);
+  border-radius: 1.25rem;
+  box-shadow: 0 4px 18px rgba(13, 71, 161, 0.05);
+}
+
+html.dark .skeleton-card {
+  background-color: #0f1f3d;
+  border-color: rgba(144, 202, 249, 0.18);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.skeleton-hero {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  opacity: 0.9;
+}
+
+html.dark .skeleton-hero {
+  background: linear-gradient(135deg, #0b1b3a, #132c5c);
+  opacity: 1;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 25%,
+    rgba(144, 202, 249, 0.42) 50%,
+    var(--color-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: qnShimmer 1.45s ease-in-out infinite;
+  border-radius: 0.75rem;
+}
+
+html.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #132544 25%,
+    #1e3a6d 50%,
+    #132544 75%
+  );
+  background-size: 200% 100%;
+}
+
+.skeleton-shimmer-on-dark {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.14) 25%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.14) 75%
+  );
+  background-size: 200% 100%;
+  animation: qnShimmer 1.45s ease-in-out infinite;
+  border-radius: 0.75rem;
+}
+
 /* Print Safety — Always render crisp black-on-white for A4 vouchers/pads even in Dark Mode */
 @media print {
   html,

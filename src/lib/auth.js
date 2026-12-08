@@ -21,19 +21,8 @@ if (!global._mongoClientInstance) {
 
 const db = client.db("imadrasah");
 
-const googleClientId = process.env.GOOGLE_CLIENT_ID || "";
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
-
-const socialProviders =
-  googleClientId && googleClientSecret
-    ? {
-        google: {
-          clientId: googleClientId,
-          clientSecret: googleClientSecret,
-          prompt: "select_account",
-        },
-      }
-    : {};
+// Public social OAuth sign-in/sign-up is disabled; accounts are provisioned on enrollment/teacher approval.
+const socialProviders = {};
 
 const trustedOrigins = [
   process.env.BETTER_AUTH_URL,

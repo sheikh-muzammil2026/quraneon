@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
+import { buildApiUrl } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 
 export default function EbooksClient({ initialEbooks = [] }) {
@@ -83,7 +84,12 @@ export default function EbooksClient({ initialEbooks = [] }) {
   );
 
   const handleDownloadBook = (book) => {
-    const targetUrl = String(book?.pdfUrl || book?.downloadUrl || "").trim();
+    const rawUrl = String(book?.pdfUrl || book?.downloadUrl || "").trim();
+    const id = String(book?._id || book?.id || "");
+    const targetUrl =
+      rawUrl && /^[a-fA-F0-9]{24}$/.test(id)
+        ? buildApiUrl(`/api/ebooks/${encodeURIComponent(id)}/download`)
+        : rawUrl;
     if (targetUrl) {
       window.open(targetUrl, "_blank", "noopener,noreferrer");
       toast.success(t("ebooks.openedPdfToast", { title: book.title }));

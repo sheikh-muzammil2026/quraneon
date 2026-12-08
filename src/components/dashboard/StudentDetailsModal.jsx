@@ -33,6 +33,7 @@ import {
   Layers,
 } from "lucide-react";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { getCachedData, swrFetchJson } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
 
 function hasVal(v) {
@@ -172,7 +173,7 @@ export default function StudentDetailsModal({
   )?.trim() || "";
   const financeCacheKey = `${targetId || ""}|${financeStudentEmail}|${financeStudentId}`;
 
-  // Fetch student finance payment history for Admin view
+  // Fetch student finance payment history for Admin view (with SWR client cache)
   useEffect(() => {
     if (!isOpen || isAdmissionMode || (!targetId && !financeStudentEmail)) return;
 
@@ -180,14 +181,34 @@ export default function StudentDetailsModal({
     const params = new URLSearchParams();
     if (financeStudentEmail) params.set("email", financeStudentEmail);
     if (financeStudentId) params.set("studentId", financeStudentId);
+    const cacheId = `student-finance:${financeCacheKey}`;
 
-    fetch(
-      buildApiUrl(
-        `/api/finance/user-history/${encodeURIComponent(targetId || "lookup")}?${params.toString()}`
-      ),
-      { headers: buildClientAuthHeaders() }
+    const cached = getCachedData(cacheId, 60000);
+    if (cached?.data && cached.isStale) {
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setFinanceHistory({
+            cacheKey: financeCacheKey,
+            summary: cached.data.summary || { totalIncome: 0, totalExpense: 0, count: 0 },
+            transactions: Array.isArray(cached.data.transactions) ? cached.data.transactions : [],
+          });
+        }
+      });
+    }
+
+    swrFetchJson(
+      cacheId,
+      async () => {
+        const res = await fetch(
+          buildApiUrl(
+            `/api/finance/user-history/${encodeURIComponent(targetId || "lookup")}?${params.toString()}`
+          ),
+          { headers: buildClientAuthHeaders() }
+        );
+        return res.ok ? res.json() : null;
+      },
+      { maxAgeMs: 60000 }
     )
-      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data?.success) {
           setFinanceHistory({
@@ -209,23 +230,43 @@ export default function StudentDetailsModal({
       ? financeHistory
       : null;
 
-  // Fetch complete fresh MongoDB record when modal opens
+  // Fetch complete fresh MongoDB record when modal opens (SWR instant hydrate + background refresh)
   useEffect(() => {
     if (!isOpen || !targetId) return;
 
     let cancelled = false;
+    const cacheId = `student-detail:${mode}:${String(targetId)}`;
+    const cached = getCachedData(cacheId, 45000);
+
     const loadFullRecord = async () => {
-      setLoadingFresh(true);
+      if (cached?.data) {
+        setFreshData({
+          targetId: String(targetId),
+          mode,
+          ...cached.data,
+        });
+      } else {
+        setLoadingFresh(true);
+      }
+
       try {
         const endpoint = isAdmissionMode
           ? `/api/course-enrollments/${encodeURIComponent(targetId)}`
           : `/api/users/users/${encodeURIComponent(targetId)}`;
 
-        const res = await fetch(buildApiUrl(endpoint), {
-          headers: buildClientAuthHeaders(),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!cancelled && res.ok && data.success) {
+        const data = await swrFetchJson(
+          cacheId,
+          async () => {
+            const res = await fetch(buildApiUrl(endpoint), {
+              headers: buildClientAuthHeaders(),
+            });
+            const json = await res.json().catch(() => ({}));
+            return res.ok && json.success ? json : null;
+          },
+          { maxAgeMs: 45000 }
+        );
+
+        if (!cancelled && data?.success) {
           setFreshData({
             targetId: String(targetId),
             mode,
@@ -718,9 +759,9 @@ export default function StudentDetailsModal({
                       icon={CreditCard}
                       label={t("studentModal.paidAmount")}
                       value={
-                        hasVal(admissionDoc?.paidAmount)
+                        Number(admissionDoc?.paidAmount) > 0
                           ? `${admissionDoc?.currency || "USD"} ${admissionDoc.paidAmount}`
-                          : emptyFallback
+                          : t("common.unpaid")
                       }
                       emptyLabel={emptyFallback}
                       mono
@@ -829,11 +870,13 @@ export default function StudentDetailsModal({
                                   <p>
                                     <span className="text-slate-400 font-bold">{t("studentModal.feePaymentShort")} </span>
                                     <span className="font-semibold text-[#072B66] dark:text-white">
-                                      {hasVal(enr.paidAmount)
+                                      {Number(enr.paidAmount) > 0
                                         ? `${enr.currency || "USD"} ${enr.paidAmount}`
-                                        : hasVal(enr.fee)
-                                          ? enr.fee
-                                          : emptyFallback}
+                                        : enr.paymentStatus === "unpaid"
+                                          ? t("common.unpaid")
+                                          : hasVal(enr.fee)
+                                            ? enr.fee
+                                            : emptyFallback}
                                       {hasVal(enr.paymentMethod) ? ` (${enr.paymentMethod})` : ""}
                                     </span>
                                   </p>

@@ -90,7 +90,7 @@ Institutional Facts:
 - Contact Email: ${siteConfig.contact.email}
 - Phone / WhatsApp: ${siteConfig.contact.phone} (${siteConfig.contact.supportHours.bn} / ${siteConfig.contact.supportHours.en})
 - Refund Policy: 100% refund within the first 3 days of classes if unsatisfied.
-- Female Students: Dedicated separate batches and 1-to-1 classes taught by internationally certified female instructors (নারী শিক্ষিকা).
+- Female Students: Dedicated separate batches and One-to-One classes taught by internationally certified female instructors (নারী শিক্ষিকা).
 - Certificates: Verified digital certificate & gradesheet upon course completion.
 
 Core Courses:
@@ -152,8 +152,8 @@ export function generateKnowledgeBaseReply(message) {
   ) {
     return {
       reply: en
-        ? `Yes! ${siteConfig.identity.name.shortEn} provides dedicated 1-to-1 and separate batches exclusively taught by internationally certified **female instructors** for female students, ensuring complete privacy and Shariah-compliant learning.`
-        : `হ্যাঁ! ${siteConfig.identity.name.shortBn}-এ নারী শিক্ষার্থীদের জন্য সম্পূর্ণ পর্দা ও শারঈ পরিবেশ বজায় রেখে আন্তর্জাতিক সনদপ্রাপ্ত **নারী শিক্ষিকা (Female Instructors)** দ্বারা পরিচালিত সম্পূর্ণ স্বতন্ত্র ১-টু-১ ও গ্রুপ ব্যাচের ব্যবস্থা রয়েছে।`,
+        ? `Yes! ${siteConfig.identity.name.shortEn} provides dedicated One-to-One and separate batches exclusively taught by internationally certified **female instructors** for female students, ensuring complete privacy and Shariah-compliant learning.`
+        : `হ্যাঁ! ${siteConfig.identity.name.shortBn}-এ নারী শিক্ষার্থীদের জন্য সম্পূর্ণ পর্দা ও শারঈ পরিবেশ বজায় রেখে আন্তর্জাতিক সনদপ্রাপ্ত **নারী শিক্ষিকা (Female Instructors)** দ্বারা পরিচালিত সম্পূর্ণ স্বতন্ত্র ওয়ান টু ওয়ান ও গ্রুপ ব্যাচের ব্যবস্থা রয়েছে।`,
       links: [{ label: en ? "Explore Courses" : "কোর্সসমূহ দেখুন", href: "/courses" }],
     };
   }
@@ -166,8 +166,8 @@ export function generateKnowledgeBaseReply(message) {
   ) {
     return {
       reply: en
-        ? `We offer **3 core 100% online live courses** (45-minute 1-to-1 & small-batch sessions via Google Meet / Zoom):\n\n${coursesListEn}\n\nPayment is supported via direct Bank Transfer and Visa/Mastercard (international), with a **3-day 100% refund guarantee**.`
-        : `আমাদের প্রতিষ্ঠানে **৩টি মূল অনলাইন লাইভ কোর্স** পরিচালিত হয় (৪৫ মিনিটের ১-টু-১ / ক্ষুদ্র ব্যাচ সেশন):\n\n${coursesListBn}\n\nসরাসরি ব্যাংক ট্রান্সফার এবং প্রবাসীদের জন্য আন্তর্জাতিক পেমেন্ট সুবিধা ও প্রথম ৩ দিনের মধ্যে ১০০% রিফান্ড গ্যারান্টি রয়েছে।`,
+        ? `We offer **3 core 100% online live courses** (45-minute One-to-One & small-batch sessions via Google Meet / Zoom):\n\n${coursesListEn}\n\nPayment is supported via direct Bank Transfer and Visa/Mastercard (international), with a **3-day 100% refund guarantee**.`
+        : `আমাদের প্রতিষ্ঠানে **৩টি মূল অনলাইন লাইভ কোর্স** পরিচালিত হয় (৪৫ মিনিটের ওয়ান টু ওয়ান / ক্ষুদ্র ব্যাচ সেশন):\n\n${coursesListBn}\n\nসরাসরি ব্যাংক ট্রান্সফার এবং প্রবাসীদের জন্য আন্তর্জাতিক পেমেন্ট সুবিধা ও প্রথম ৩ দিনের মধ্যে ১০০% রিফান্ড গ্যারান্টি রয়েছে।`,
       links: [{ label: en ? "View All Courses" : "সকল কোর্স দেখুন", href: "/courses" }],
     };
   }

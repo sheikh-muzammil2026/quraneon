@@ -1,5 +1,17 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { normalizeLeavePolicy } from "@/lib/leave-policy-defaults";
+
+export const CACHE_TAGS = {
+  COURSES: "courses",
+  EBOOKS: "ebooks",
+  GALLERY: "gallery",
+  FACULTY: "faculty",
+  FINANCE_CATEGORIES: "finance-categories",
+  LEAVE_POLICIES: "leave-policies",
+};
+
+const TIER_A_REVALIDATE_SECONDS = 300;
 
 /**
  * Resolves the Express backend base URL from environment variables.
@@ -17,8 +29,9 @@ export function getExpressBaseUrl() {
 
 /**
  * Extracts the authenticated user from Next.js server cookies (qk_user / qk_role).
+ * Wrapped in React.cache() so parallel SSR loaders parse cookies only once per request.
  */
-export async function getServerSessionUser() {
+export const getServerSessionUser = cache(async function getServerSessionUserImpl() {
   try {
     const cookieStore = await cookies();
     const rawUser = cookieStore.get("qk_user")?.value;
@@ -55,7 +68,7 @@ export async function getServerSessionUser() {
   } catch {
     return null;
   }
-}
+});
 
 /**
  * Builds authenticated headers for Express backend requests.
@@ -78,23 +91,45 @@ export async function buildExpressAuthHeaders(extraHeaders = {}) {
 }
 
 /**
- * Server-only fetch helper calling Express backend directly with cache: "no-store".
+ * Server-only fetch helper calling Express backend directly.
+ * Supports Tier A Next.js Data Cache (`revalidate` + `tags`) for GET reads,
+ * defaulting to `cache: "no-store"` for dynamic/transactional requests.
  */
 export async function expressFetch(path, options = {}) {
   const baseUrl = getExpressBaseUrl();
   const url = `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-  const { auth = false, headers: customHeaders = {}, ...restOptions } = options;
+  const {
+    auth = false,
+    headers: customHeaders = {},
+    revalidate,
+    tags,
+    cache: explicitCache,
+    ...restOptions
+  } = options;
 
   const headers = auth
     ? await buildExpressAuthHeaders(customHeaders)
     : { "Content-Type": "application/json", ...customHeaders };
 
+  const method = String(restOptions.method || "GET").toUpperCase();
+  const useNextCache =
+    method === "GET" && (revalidate !== undefined || (Array.isArray(tags) && tags.length > 0));
+
+  const fetchInit = {
+    ...restOptions,
+    headers,
+    ...(useNextCache
+      ? {
+          next: {
+            ...(revalidate !== undefined ? { revalidate } : {}),
+            ...(Array.isArray(tags) && tags.length > 0 ? { tags } : {}),
+          },
+        }
+      : { cache: explicitCache || "no-store" }),
+  };
+
   try {
-    const res = await fetch(url, {
-      cache: "no-store",
-      ...restOptions,
-      headers,
-    });
+    const res = await fetch(url, fetchInit);
 
     const data = await res.json().catch(() => null);
     return {
@@ -139,9 +174,9 @@ export function extractHourlyRate(doc) {
 function sanitizeModeLabel(value) {
   return String(value)
     .trim()
-    .replace(/১-অন-১/g, "১-টু-১")
-    .replace(/ওয়ান-অন-ওয়ান|ওয়ান-অন-ওয়ান/g, "ওয়ান-টু-ওয়ান")
-    .replace(/1-on-1|1\s+on\s+1|one-on-one/gi, "1-to-1");
+    .replace(/১-অন-১|১-টু-১|১\s+টু\s+১/g, "ওয়ান টু ওয়ান")
+    .replace(/ওয়ান-অন-ওয়ান|ওয়ান-অন-ওয়ান|ওয়ান-টু-ওয়ান|ওয়ান-টু-ওয়ান/g, "ওয়ান টু ওয়ান")
+    .replace(/1-on-1|1\s+on\s+1|1-to-1|1\s+to\s+1|one-on-one/gi, "One-to-One");
 }
 
 export function normalizeCourseModes(rawModes, fallbackLabel) {
@@ -152,9 +187,9 @@ export function normalizeCourseModes(rawModes, fallbackLabel) {
     return rawModes.split(",").map(sanitizeModeLabel).filter(Boolean);
   }
   if (fallbackLabel && /গ্রুপ|group|৩-৫/i.test(fallbackLabel)) {
-    return ["১-টু-১ প্রাইভেট ক্লাস", "গ্রুপ ব্যাচ"];
+    return ["ওয়ান টু ওয়ান প্রাইভেট ক্লাস", "গ্রুপ ব্যাচ"];
   }
-  return ["১-টু-১ প্রাইভেট ক্লাস"];
+  return ["ওয়ান টু ওয়ান প্রাইভেট ক্লাস"];
 }
 
 /**
@@ -185,7 +220,7 @@ export function normalizeCourseDoc(doc) {
     Array.isArray(doc.features) && doc.features.length > 0
       ? doc.features
       : [
-          "৪৫ মিনিটের সরাসরি ইন্টারঅ্যাক্টিভ ১-টু-১ লাইভ ক্লাস",
+          "৪৫ মিনিটের সরাসরি ইন্টারঅ্যাক্টিভ ওয়ান টু ওয়ান লাইভ ক্লাস",
           "অভিজ্ঞ ও আন্তর্জাতিক সনদপ্রাপ্ত উস্তাদদের তত্ত্বাবধান",
           "পুরুষ ও মহিলা শিক্ষার্থীদের জন্য সম্পূর্ণ স্বতন্ত্র ব্যাচ",
           "কোর্স শেষে ভেরিফাইড ডিজিটাল সার্টিফিকেট",
@@ -204,7 +239,7 @@ export function normalizeCourseDoc(doc) {
     level: doc.level || "Beginner",
     classDuration: doc.classDuration || "৪৫ মিনিট",
     duration: doc.duration || "৩ মাস (৩৬টি ক্লাস)",
-    lessons: doc.lessons || "৩৬টি লাইভ ওয়ান-টু-ওয়ান ক্লাস",
+    lessons: doc.lessons || "৩৬টি লাইভ ওয়ান টু ওয়ান ক্লাস",
     schedule: doc.schedule || "সপ্তাহে ৪ দিন (সুবিধাজনক সময়)",
     classPlatform: doc.classPlatform || "গুগল মিট / জুম লাইভ",
     batchSize: doc.batchSize || "নমনীয় ব্যাচ ও ব্যক্তিগত তত্ত্বাবধান",
@@ -379,7 +414,16 @@ export async function fetchPublishedCoursesWithMetaServer({ limit, search } = {}
     ? `/api/courses/available${params.toString() ? `?${params.toString()}` : ""}`
     : `/api/courses${params.toString() ? `?${params.toString()}` : ""}`;
 
-  const result = await expressFetch(endpoint, { auth: false });
+  const result = await expressFetch(
+    endpoint,
+    search
+      ? { auth: false }
+      : {
+          auth: false,
+          revalidate: TIER_A_REVALIDATE_SECONDS,
+          tags: [CACHE_TAGS.COURSES],
+        }
+  );
 
   if (!result.ok) {
     return {
@@ -426,6 +470,8 @@ export async function fetchCourseBySlugOrIdServer(idOrSlug) {
 
   const result = await expressFetch(`/api/courses/${encodeURIComponent(param)}`, {
     auth: false,
+    revalidate: TIER_A_REVALIDATE_SECONDS,
+    tags: [CACHE_TAGS.COURSES],
   });
   if (result.ok && result.data && (result.data._id || result.data.id || result.data.slug)) {
     return normalizeCourseDoc(result.data);
@@ -466,10 +512,20 @@ function buildQueryString(params = {}) {
 }
 
 /**
- * Public SSR loaders (Express API, no auth required)
+ * Public SSR loaders (Express API, Tier A cached with tag revalidation)
  */
 export async function fetchGalleryServer(params = {}) {
-  const res = await expressFetch(`/api/gallery${buildQueryString(params)}`, { auth: false });
+  const hasFilters = Object.keys(params || {}).length > 0;
+  const res = await expressFetch(
+    `/api/gallery${buildQueryString(params)}`,
+    hasFilters
+      ? { auth: false }
+      : {
+          auth: false,
+          revalidate: TIER_A_REVALIDATE_SECONDS,
+          tags: [CACHE_TAGS.GALLERY],
+        }
+  );
   if (!res.ok) return [];
   if (Array.isArray(res.data)) return res.data;
   if (Array.isArray(res.data?.items)) return res.data.items;
@@ -478,7 +534,11 @@ export async function fetchGalleryServer(params = {}) {
 }
 
 export async function fetchPublicFacultyServer() {
-  const res = await expressFetch("/api/users/faculty", { auth: false });
+  const res = await expressFetch("/api/users/faculty", {
+    auth: false,
+    revalidate: TIER_A_REVALIDATE_SECONDS,
+    tags: [CACHE_TAGS.FACULTY],
+  });
   if (!res.ok) return [];
   if (Array.isArray(res.data?.faculty)) return res.data.faculty;
   if (Array.isArray(res.data)) return res.data;
@@ -486,7 +546,11 @@ export async function fetchPublicFacultyServer() {
 }
 
 export async function fetchEbooksServer() {
-  const res = await expressFetch("/api/ebooks", { auth: false });
+  const res = await expressFetch("/api/ebooks", {
+    auth: false,
+    revalidate: TIER_A_REVALIDATE_SECONDS,
+    tags: [CACHE_TAGS.EBOOKS],
+  });
   if (!res.ok) return [];
   if (Array.isArray(res.data)) return res.data;
   if (Array.isArray(res.data?.ebooks)) return res.data.ebooks;
@@ -544,6 +608,14 @@ export async function fetchCourseEnrollmentsServer(params = {}) {
   return [];
 }
 
+export async function fetchTeacherStudentsServer() {
+  const res = await expressFetch("/api/teacher/students", { auth: true });
+  if (!res.ok) return [];
+  if (Array.isArray(res.data?.students)) return res.data.students;
+  if (Array.isArray(res.data)) return res.data;
+  return [];
+}
+
 export async function fetchTeacherApplicationsServer(params = {}) {
   const res = await expressFetch(`/api/teacher-applications${buildQueryString(params)}`, {
     auth: true,
@@ -563,7 +635,11 @@ export async function fetchTeacherLeavesServer(params = {}) {
 }
 
 export async function fetchLeavePolicyServer() {
-  const res = await expressFetch("/api/leave-policies", { auth: true });
+  const res = await expressFetch("/api/leave-policies", {
+    auth: true,
+    revalidate: TIER_A_REVALIDATE_SECONDS,
+    tags: [CACHE_TAGS.LEAVE_POLICIES],
+  });
   if (res.ok && res.data?.policy) {
     return normalizeLeavePolicy(res.data.policy);
   }
@@ -608,7 +684,11 @@ export async function fetchTeacherStudentAssignmentsServer(params = {}) {
 }
 
 export async function fetchFinanceCategoriesServer() {
-  const res = await expressFetch("/api/finance/categories", { auth: true });
+  const res = await expressFetch("/api/finance/categories", {
+    auth: true,
+    revalidate: TIER_A_REVALIDATE_SECONDS,
+    tags: [CACHE_TAGS.FINANCE_CATEGORIES],
+  });
   if (!res.ok) return [];
   if (Array.isArray(res.data?.categories)) return res.data.categories;
   if (Array.isArray(res.data)) return res.data;

@@ -1,7 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { expressFetch, getServerSessionUser } from "@/lib/express-server";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { expressFetch, getServerSessionUser, CACHE_TAGS } from "@/lib/express-server";
 
 /**
  * Server Action: Permanently delete a user via the Express backend API.
@@ -39,6 +39,7 @@ export async function deleteUserAction(userId) {
     };
   }
 
+  revalidateTag(CACHE_TAGS.FACULTY, "max");
   revalidatePath("/dashboard/admin");
   revalidatePath("/dashboard/admin/students-management");
   revalidatePath("/dashboard/admin/teachers-management");

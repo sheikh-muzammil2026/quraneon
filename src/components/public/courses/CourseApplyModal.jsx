@@ -106,9 +106,10 @@ function CourseApplyModalContent({
     return null;
   });
 
+  const suggestedAmount = parseSuggestedAmount(course);
   const [paymentForm, setPaymentForm] = useState(() => ({
     ...DEFAULT_PAYMENT_STATE,
-    paidAmount: parseSuggestedAmount(course),
+    paidAmount: "",
     currency:
       String(course?.currency || "").toUpperCase() === "BDT" ? "BDT" : "USD",
     paymentDate: getTodayIso(),
@@ -322,12 +323,17 @@ function CourseApplyModalContent({
     }
   };
 
-  const isPaymentIncomplete =
-    !paymentForm.paymentMethod ||
-    !paymentForm.senderNumber.trim() ||
-    !paymentForm.transactionId.trim() ||
-    !Number(paymentForm.paidAmount) ||
-    Number(paymentForm.paidAmount) <= 0;
+  const hasPaymentDetails = Boolean(
+    paymentForm.senderNumber.trim() ||
+      paymentForm.transactionId.trim() ||
+      Number(paymentForm.paidAmount) > 0
+  );
+
+  const isPartialPaymentIncomplete =
+    hasPaymentDetails &&
+    (!paymentForm.transactionId.trim() ||
+      !Number(paymentForm.paidAmount) ||
+      Number(paymentForm.paidAmount) <= 0);
 
   const passwordMismatch =
     !isLoggedInUser &&
@@ -358,10 +364,20 @@ function CourseApplyModalContent({
 
   const handlePaymentNext = (e) => {
     e.preventDefault();
-    if (isPaymentIncomplete) {
+    if (isPartialPaymentIncomplete) {
       toast.error(t("admission.errPaymentIncomplete"));
       return;
     }
+    setStep("form");
+  };
+
+  const handleSkipPayment = () => {
+    setPaymentForm((prev) => ({
+      ...prev,
+      senderNumber: "",
+      transactionId: "",
+      paidAmount: "",
+    }));
     setStep("form");
   };
 
@@ -444,16 +460,21 @@ function CourseApplyModalContent({
           preferredSchedule: studentForm.preferredSchedule.trim(),
           preferredDays: studentForm.preferredDays.trim(),
           policyAgreed: studentForm.policyAgreed,
-          paymentMethod: paymentForm.paymentMethod,
-          senderNumber: paymentForm.senderNumber.trim(),
-          transactionId: paymentForm.transactionId.trim(),
-          paidAmount: Number(paymentForm.paidAmount),
+          paymentStatus: hasPaymentDetails ? "pending" : "unpaid",
+          paymentMethod: hasPaymentDetails ? paymentForm.paymentMethod : "",
+          senderNumber: hasPaymentDetails ? paymentForm.senderNumber.trim() : "",
+          transactionId: hasPaymentDetails ? paymentForm.transactionId.trim() : "",
+          paidAmount: hasPaymentDetails ? Number(paymentForm.paidAmount) : 0,
           currency: paymentForm.currency || "USD",
-          paymentDate: paymentForm.paymentDate || getTodayIso(),
+          paymentDate: hasPaymentDetails
+            ? paymentForm.paymentDate || getTodayIso()
+            : "",
           fee:
             course.fee ||
             course.hourlyRate ||
-            `${paymentForm.currency} ${paymentForm.paidAmount}`,
+            (hasPaymentDetails
+              ? `${paymentForm.currency} ${paymentForm.paidAmount}`
+              : ""),
           otpCode: verifiedOtpCode || undefined,
         }),
       });
@@ -815,19 +836,27 @@ function CourseApplyModalContent({
                   </div>
                 </div>
 
-                {/* Manual Payment Proof Fields */}
+                {/* Manual Payment Proof Fields (Optional) */}
                 <div className="rounded-2xl bg-[#F8FBFF] dark:bg-[#13264A]/70 border border-[#90CAF9]/70 dark:border-[#244785] p-4 space-y-4">
-                  <div className="flex items-center gap-2 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-2">
-                    <CreditCard className="w-4 h-4 text-[#2196F3]" />
-                    <h4 className="text-xs sm:text-sm font-extrabold text-[#072B66] dark:text-white">
-                      {t("admission.paymentProofHeading")}
-                    </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#90CAF9]/40 dark:border-[#1E3A6D] pb-2">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-[#2196F3]" />
+                      <h4 className="text-xs sm:text-sm font-extrabold text-[#072B66] dark:text-white">
+                        {t("admission.paymentProofHeading")}
+                      </h4>
+                    </div>
+                    <span className="inline-flex items-center rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
+                      {t("admission.paymentOptionalBadge")}
+                    </span>
                   </div>
+
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white/80 dark:bg-[#0F1F3D]/80 border border-[#90CAF9]/50 dark:border-[#244785] rounded-xl px-3.5 py-2.5">
+                    {t("admission.paymentOptionalHint")}
+                  </p>
 
                   <div>
                     <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
-                      {t("admission.selectPaymentMethod")}{" "}
-                      <span className="text-rose-500">*</span>
+                      {t("admission.selectPaymentMethod")}
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {paymentMethodOptions.map((opt) => {
@@ -858,12 +887,10 @@ function CourseApplyModalContent({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                        {t("admission.senderNumber")}{" "}
-                        <span className="text-rose-500">*</span>
+                        {t("admission.senderNumber")}
                       </label>
                       <input
                         type="text"
-                        required
                         value={paymentForm.senderNumber}
                         onChange={(e) =>
                           setPaymentForm((prev) => ({
@@ -878,14 +905,12 @@ function CourseApplyModalContent({
 
                     <div>
                       <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                        {t("admission.transactionId")}{" "}
-                        <span className="text-rose-500">*</span>
+                        {t("admission.transactionId")}
                       </label>
                       <div className="relative">
                         <Hash className="w-4 h-4 text-[#2196F3] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
-                          required
                           value={paymentForm.transactionId}
                           onChange={(e) =>
                             setPaymentForm((prev) => ({
@@ -901,8 +926,7 @@ function CourseApplyModalContent({
 
                     <div>
                       <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                        {t("admission.paidAmount")}{" "}
-                        <span className="text-rose-500">*</span>
+                        {t("admission.paidAmount")}
                       </label>
                       <div className="flex rounded-xl overflow-hidden border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#13264A] focus-within:ring-2 focus-within:ring-[#2196F3]">
                         <select
@@ -922,9 +946,8 @@ function CourseApplyModalContent({
                         </select>
                         <input
                           type="number"
-                          min="1"
+                          min="0"
                           step="any"
-                          required
                           value={paymentForm.paidAmount}
                           onChange={(e) =>
                             setPaymentForm((prev) => ({
@@ -932,7 +955,7 @@ function CourseApplyModalContent({
                               paidAmount: e.target.value,
                             }))
                           }
-                          placeholder={t("placeholders.amount")}
+                          placeholder={suggestedAmount || t("placeholders.amount")}
                           className="flex-1 min-w-0 px-3 py-2.5 text-sm font-bold bg-transparent text-[#072B66] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                         />
                       </div>
@@ -940,14 +963,12 @@ function CourseApplyModalContent({
 
                     <div>
                       <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                        {t("admission.paymentDate")}{" "}
-                        <span className="text-rose-500">*</span>
+                        {t("admission.paymentDate")}
                       </label>
                       <div className="relative">
                         <Calendar className="w-4 h-4 text-[#2196F3] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="date"
-                          required
                           value={paymentForm.paymentDate}
                           onChange={(e) =>
                             setPaymentForm((prev) => ({
@@ -972,14 +993,25 @@ function CourseApplyModalContent({
                     {t("common.cancel")}
                   </button>
 
-                  <button
-                    type="submit"
-                    disabled={isPaymentIncomplete}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] text-white text-xs sm:text-sm font-extrabold shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <span>{t("admission.proceedToForm")}</span>
-                    <ChevronRight className="w-4 h-4 rtl:rotate-180" />
-                  </button>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleSkipPayment}
+                      className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl border border-[#90CAF9] dark:border-[#244785] bg-[#E3F2FD]/70 dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#1E3A6D] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                    >
+                      <span>{t("admission.skipPaymentBtn")}</span>
+                      <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={isPartialPaymentIncomplete}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] text-white text-xs sm:text-sm font-extrabold shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span>{t("admission.proceedToForm")}</span>
+                      <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+                    </button>
+                  </div>
                 </div>
               </form>
             ) : step === "otp" ? (
@@ -1108,26 +1140,37 @@ function CourseApplyModalContent({
               /* STEP 02: ADMISSION APPLICATION FORM + ACCOUNT PASSWORD */
               <form onSubmit={handleFormSubmit} className="space-y-4">
                 <div className="rounded-2xl bg-[#E3F2FD]/65 dark:bg-[#162C54] border border-[#90CAF9] dark:border-[#244785] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2 text-[#072B66] dark:text-slate-100">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span className="font-extrabold">
-                      {paymentForm.paymentMethod}
-                    </span>
-                    <span className="text-slate-400">|</span>
-                    <span className="font-bold text-[#0D47A1] dark:text-[#90CAF9]">
-                      {paymentForm.currency} {paymentForm.paidAmount}
-                    </span>
-                    <span className="text-slate-400">|</span>
-                    <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
-                      TxnID: {paymentForm.transactionId}
-                    </span>
-                  </div>
+                  {hasPaymentDetails ? (
+                    <div className="flex flex-wrap items-center gap-2 text-[#072B66] dark:text-slate-100">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="font-extrabold">
+                        {paymentForm.paymentMethod}
+                      </span>
+                      <span className="text-slate-400">|</span>
+                      <span className="font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                        {paymentForm.currency} {paymentForm.paidAmount}
+                      </span>
+                      <span className="text-slate-400">|</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
+                        TxnID: {paymentForm.transactionId}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-[#072B66] dark:text-slate-200">
+                      <Clock className="w-4 h-4 text-[#2196F3] shrink-0" />
+                      <span className="font-bold">
+                        {t("admission.paymentSkippedSummary")}
+                      </span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => setStep("payment")}
                     className="text-[11px] font-bold text-[#0D47A1] dark:text-[#64B5F6] underline hover:text-[#2196F3] cursor-pointer"
                   >
-                    {t("admission.editPayment")}
+                    {hasPaymentDetails
+                      ? t("admission.editPayment")
+                      : t("admission.addPaymentLink")}
                   </button>
                 </div>
 

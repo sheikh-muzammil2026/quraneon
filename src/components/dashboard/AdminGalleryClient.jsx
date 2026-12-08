@@ -23,6 +23,7 @@ import {
 import { toast } from "react-toastify";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl } from "@/lib/api-client";
+import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import { normalizeVideoUrl } from "@/lib/media-utils";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -182,6 +183,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
       if (createRes.ok && createData.success && createData.item) {
         toast.success(createData.message || t("adminGallery.photoAddedToast"));
+        triggerClientTagRevalidation("gallery");
         setItems((prev) => [createData.item, ...prev]);
         setImageTitle("");
         setImageDesc("");
@@ -229,6 +231,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
       if (res.ok && data.success && data.item) {
         toast.success(data.message || t("adminGallery.videoAddedToast"));
+        triggerClientTagRevalidation("gallery");
         setItems((prev) => [data.item, ...prev]);
         setVideoTitle("");
         setVideoDesc("");
@@ -259,6 +262,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
       if (res.ok && data.success) {
         toast.success(data.message || t("adminGallery.deletedToast"));
+        triggerClientTagRevalidation("gallery");
         setItems((prev) => prev.filter((x) => (x._id || x.id) !== id));
         if (previewItem && (previewItem._id || previewItem.id) === id) {
           setPreviewItem(null);

@@ -18,10 +18,12 @@ export default function HomePage({
   initialEbooks = [],
 }) {
   return (
-    <div className="min-h-screen bg-[#E3F2FD]">
+    <div className="min-h-screen bg-[#E3F2FD] dark:bg-[#081226]">
       <HeroSection />
       {/* <StatsSection /> */}
-      {coursesSection || <CoursesSection courses={courses} fetchError={fetchError} />}
+      <div className="contents">
+        {coursesSection || <CoursesSection courses={courses} fetchError={fetchError} />}
+      </div>
       {/* Esteemed Faculty / Teachers Section */}
       <FacultySection initialFaculty={initialFaculty} />
       <EbooksSection initialEbooks={initialEbooks} />

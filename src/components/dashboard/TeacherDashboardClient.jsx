@@ -35,7 +35,6 @@ import {
   getCurrentUser,
   getAssignments,
   addAssignment,
-  getEnrollments,
   getSubmissions,
   gradeSubmission,
   getAttendanceRecords,
@@ -456,45 +455,38 @@ export default function TeacherDashboardClient({
     }
 
     try {
-      const resEnr = await fetch(
-        buildApiUrl("/api/course-enrollments?status=approved&activeStudentsOnly=true"),
-        { headers: buildClientAuthHeaders() }
-      );
-      const dataEnr = await resEnr.json().catch(() => ({}));
-      if (dataEnr.success && Array.isArray(dataEnr.enrollments)) {
-        const liveEnrollments = dataEnr.enrollments.map((enr) => ({
-          id: enr._id || enr.id,
-          userId: enr.userId ? String(enr.userId) : "",
-          studentId: enr.studentId || "—",
-          studentName: enr.userName,
-          studentEmail: enr.userEmail,
-          courseId: enr.courseSlug,
-          courseTitle: enr.courseTitle,
-          teacherName: enr.teacherName || user?.name || "",
-          enrolledAt: enr.approvedAt || "",
-          progress: enr.progress || 0,
+      const resStudents = await fetch(buildApiUrl("/api/teacher/students"), {
+        headers: buildClientAuthHeaders(),
+        cache: "no-store",
+      });
+      const dataStudents = await resStudents.json().catch(() => ({}));
+      if (resStudents.ok && dataStudents.success && Array.isArray(dataStudents.students)) {
+        const scopedStudents = dataStudents.students.map((st) => ({
+          id: st.id || st._id,
+          userId: st.userId ? String(st.userId) : "",
+          studentId: st.studentId || "—",
+          studentName: st.studentName || st.userName || "",
+          studentEmail: st.studentEmail || st.userEmail || "",
+          courseId: st.courseId || st.courseSlug || "",
+          courseTitle: st.courseTitle || "",
+          teacherName: st.teacherName || user?.name || "",
+          enrolledAt: st.enrolledAt || st.approvedAt || "",
+          progress: st.progress || 0,
         }));
-        setEnrollments(liveEnrollments);
+        setEnrollments(scopedStudents);
 
         const initialRoster = {};
-        liveEnrollments.forEach((enr) => {
+        scopedStudents.forEach((enr) => {
           initialRoster[enr.id || enr.studentEmail] = "present";
         });
         setRosterAttendance(initialRoster);
       } else {
-        const storedEnrollments = getEnrollments();
-        setEnrollments(storedEnrollments);
-        const initialRoster = {};
-        storedEnrollments.forEach((enr) => {
-          initialRoster[enr.id || enr.studentEmail] = "present";
-        });
-        setRosterAttendance((prev) =>
-          Object.keys(prev).length === 0 ? initialRoster : prev
-        );
+        setEnrollments([]);
+        setRosterAttendance({});
       }
     } catch {
-      const storedEnrollments = getEnrollments();
-      setEnrollments(storedEnrollments);
+      setEnrollments([]);
+      setRosterAttendance({});
     }
 
     try {

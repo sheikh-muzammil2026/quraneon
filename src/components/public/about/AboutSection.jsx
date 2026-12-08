@@ -148,7 +148,7 @@ export default function AboutSection({ isFullPage = true }) {
               <div className="relative mt-6 pt-3.5 border-t border-white/15 flex items-center justify-between text-[11px] font-bold text-[#90CAF9]">
                 <span>{t("about.compactCard1Footer")}</span>
                 <span className="font-ubuntu-sans uppercase tracking-wider">
-                  1-TO-1 LIVE
+                  ONE-TO-ONE LIVE
                 </span>
               </div>
             </div>

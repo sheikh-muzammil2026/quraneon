@@ -8,14 +8,14 @@ const THEME_EVENT = "qn:theme-change";
 const ThemeContext = createContext(null);
 
 function readStoredTheme() {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "dark";
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === "dark" || saved === "light") return saved;
   } catch {
     // Ignore storage errors
   }
-  return "light";
+  return "dark";
 }
 
 function subscribeTheme(callback) {
@@ -44,7 +44,7 @@ function applyHtmlTheme(themeValue) {
 }
 
 export function ThemeProvider({ children }) {
-  const theme = useSyncExternalStore(subscribeTheme, readStoredTheme, () => "light");
+  const theme = useSyncExternalStore(subscribeTheme, readStoredTheme, () => "dark");
   const isDark = theme === "dark";
 
   useEffect(() => {

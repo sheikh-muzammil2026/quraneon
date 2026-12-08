@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import {
   DEFAULT_LEAVE_POLICY,
   LEAVE_RULE_CATEGORIES,
@@ -277,6 +278,7 @@ export default function LeavePolicyManagerClient({
           onPolicySaved(normalized);
         }
         toast.success(data.message || t("leavePolicy.savedToast"));
+        triggerClientTagRevalidation("leave-policies");
       } else {
         toast.error(data.message || t("leavePolicy.errSave"));
       }

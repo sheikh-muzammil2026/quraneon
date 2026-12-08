@@ -2,12 +2,37 @@
 
 import Link from "next/link";
 import { BookOpen, Globe2, Mail, Phone } from "lucide-react";
+import { FaFacebookF, FaYoutube, FaWhatsapp, FaTiktok } from "react-icons/fa";
 import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
 
-export default function Footer() {
+export default function Footer({ initialCourses = [] }) {
   const { lang, t, formatNumber } = useLanguage();
   const currentYear = formatNumber(new Date().getFullYear());
+  const liveCourses = Array.isArray(initialCourses) ? initialCourses.slice(0, 4) : [];
+
+  const socialItems = [
+    {
+      name: "Facebook",
+      Icon: FaFacebookF,
+      href: siteConfig.contact.socialLinks?.facebook,
+    },
+    {
+      name: "YouTube",
+      Icon: FaYoutube,
+      href: siteConfig.contact.socialLinks?.youtube,
+    },
+    {
+      name: "WhatsApp",
+      Icon: FaWhatsapp,
+      href: siteConfig.contact.socialLinks?.whatsapp,
+    },
+    {
+      name: "TikTok",
+      Icon: FaTiktok,
+      href: siteConfig.contact.socialLinks?.tiktok,
+    },
+  ].filter((item) => Boolean(item.href && item.href !== "#"));
 
   return (
     <footer className="bg-[#0D47A1] dark:bg-[#061024] text-white pt-14 border-t-4 border-[#2196F3] dark:border-[#1E3A6D]">
@@ -56,15 +81,26 @@ export default function Footer() {
             </h3>
             <div className="w-8 h-0.5 bg-[#90CAF9] mb-4 rounded-full" />
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#E3F2FD]">
-              {siteConfig.courses.map((course) => {
+              <li>
+                <Link
+                  href="/courses"
+                  className="hover:text-white hover:underline transition duration-150 block truncate"
+                >
+                  • {t("nav.courses")}
+                </Link>
+              </li>
+              {liveCourses.map((course) => {
                 const courseTitle =
                   lang === "bn"
-                    ? course.titleBn || course.titleEn
-                    : course.titleEn || course.titleBn;
+                    ? course.titleBn || course.titleEn || course.title
+                    : course.titleEn || course.titleBn || course.title;
+                const courseHref = `/courses/${encodeURIComponent(
+                  course.slug || course._id || course.id
+                )}`;
                 return (
                   <li key={course._id || course.id || course.slug}>
                     <Link
-                      href={`/courses/${course.slug || course._id || course.id}`}
+                      href={courseHref}
                       className="hover:text-white hover:underline transition duration-150 block truncate"
                       title={courseTitle}
                     >
@@ -141,6 +177,14 @@ export default function Footer() {
               </li>
               <li>
                 <Link
+                  href="/contact"
+                  className="hover:text-white hover:underline transition duration-150"
+                >
+                  {t("nav.contact")}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/terms"
                   className="hover:text-white hover:underline transition duration-150"
                 >
@@ -195,37 +239,17 @@ export default function Footer() {
 
             {/* Social Icons */}
             <div className="flex items-center gap-2.5 mt-5">
-              {[
-                {
-                  name: "Facebook",
-                  icon: "f",
-                  href: siteConfig.contact.socialLinks.facebook,
-                },
-                {
-                  name: "YouTube",
-                  icon: "yt",
-                  href: siteConfig.contact.socialLinks.youtube,
-                },
-                {
-                  name: "WhatsApp",
-                  icon: "wa",
-                  href: siteConfig.contact.socialLinks.whatsapp,
-                },
-                {
-                  name: "TikTok",
-                  icon: "tt",
-                  href: siteConfig.contact.socialLinks.tiktok,
-                },
-              ].map((s) => (
+              {socialItems.map(({ name, Icon, href }) => (
                 <a
-                  key={s.name}
-                  href={s.href}
+                  key={name}
+                  href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full border border-[#90CAF9]/60 hover:border-white hover:bg-[#2196F3] text-white flex items-center justify-center text-xs font-bold transition duration-150"
-                  title={s.name}
+                  aria-label={name}
+                  className="w-8 h-8 rounded-full border border-[#90CAF9]/60 hover:border-white hover:bg-[#2196F3] text-white flex items-center justify-center transition duration-150"
+                  title={name}
                 >
-                  {s.icon}
+                  <Icon className="w-3.5 h-3.5" />
                 </a>
               ))}
             </div>

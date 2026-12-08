@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { getCachedData, swrFetchJson } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
 
 function formatFileSize(bytes) {
@@ -163,14 +164,35 @@ export default function TeacherCvModal({
     const params = new URLSearchParams();
     if (financeLookupEmail) params.set("email", financeLookupEmail);
     if (financeLookupTid) params.set("teacherId", financeLookupTid);
+    const cacheId = `teacher-finance:${financeCacheKey}`;
 
-    fetch(
-      buildApiUrl(
-        `/api/finance/user-history/${encodeURIComponent(financeLookupId)}?${params.toString()}`
-      ),
-      { headers: buildClientAuthHeaders() }
+    const cached = getCachedData(cacheId, 60000);
+    if (cached?.data && cached.isStale) {
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setFinanceHistory({
+            cacheKey: financeCacheKey,
+            user: cached.data.user || null,
+            summary: cached.data.summary || { totalIncome: 0, totalExpense: 0, count: 0 },
+            transactions: Array.isArray(cached.data.transactions) ? cached.data.transactions : [],
+          });
+        }
+      });
+    }
+
+    swrFetchJson(
+      cacheId,
+      async () => {
+        const res = await fetch(
+          buildApiUrl(
+            `/api/finance/user-history/${encodeURIComponent(financeLookupId)}?${params.toString()}`
+          ),
+          { headers: buildClientAuthHeaders() }
+        );
+        return res.ok ? res.json() : null;
+      },
+      { maxAgeMs: 60000 }
     )
-      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data?.success) {
           setFinanceHistory({
@@ -206,15 +228,29 @@ export default function TeacherCvModal({
     if (!isOpen || !appId) return;
 
     let cancelled = false;
+    const cacheId = `teacher-app:${String(appId)}`;
+    const cached = getCachedData(cacheId, 60000);
+
     const loadFullApplication = async () => {
-      setLoadingFresh(true);
+      if (cached?.data?.application) {
+        setFetchedRecord(cached.data.application);
+      } else {
+        setLoadingFresh(true);
+      }
       try {
-        const res = await fetch(
-          buildApiUrl(`/api/teacher-applications/${encodeURIComponent(appId)}`),
-          { headers: buildClientAuthHeaders() }
+        const data = await swrFetchJson(
+          cacheId,
+          async () => {
+            const res = await fetch(
+              buildApiUrl(`/api/teacher-applications/${encodeURIComponent(appId)}`),
+              { headers: buildClientAuthHeaders() }
+            );
+            const json = await res.json().catch(() => ({}));
+            return res.ok && json.success ? json : null;
+          },
+          { maxAgeMs: 60000 }
         );
-        const data = await res.json().catch(() => ({}));
-        if (!cancelled && res.ok && data.success && data.application) {
+        if (!cancelled && data?.application) {
           setFetchedRecord(data.application);
         }
       } catch (err) {

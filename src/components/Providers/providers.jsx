@@ -3,6 +3,7 @@
 import { ToastContainer } from "react-toastify";
 import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { LanguageProvider, useLanguage } from "@/context/LanguageContext";
+import RouteProgressBar from "@/components/shared/RouteProgressBar";
 
 function AppToastContainer() {
   const { isDark } = useTheme();
@@ -23,6 +24,7 @@ export default function Providers({ children }) {
   return (
     <ThemeProvider>
       <LanguageProvider>
+        <RouteProgressBar />
         {children}
         <AppToastContainer />
       </LanguageProvider>

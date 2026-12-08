@@ -34,6 +34,11 @@ export default function DashboardLayout({ children }) {
   const [unreadNoticeCount, setUnreadNoticeCount] = useState(0);
   const prevUnreadMsgRef = useRef(null);
   const profileMenuRef = useRef(null);
+  const pathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   const profileMenuOpen = openMenuPath === pathname;
 
@@ -70,33 +75,42 @@ export default function DashboardLayout({ children }) {
 
     const loadUnreadCounts = async () => {
       try {
+        const headers = buildClientAuthHeaders();
         const [msgRes, noticeRes] = await Promise.all([
-          fetch(buildApiUrl("/api/messages/conversations"), {
-            headers: buildClientAuthHeaders(),
-          }),
+          fetch(buildApiUrl("/api/messages/unread-count"), { headers }),
           fetch(buildApiUrl("/api/notices/unread-count"), {
-            headers: buildClientAuthHeaders(),
+            headers,
             cache: "no-store",
           }),
         ]);
 
+        let resolvedMsgRes = msgRes;
+        if (msgRes.status === 404) {
+          resolvedMsgRes = await fetch(buildApiUrl("/api/messages/conversations"), { headers });
+        }
+
         const [msgData, noticeData] = await Promise.all([
-          msgRes.json().catch(() => ({})),
+          resolvedMsgRes.json().catch(() => ({})),
           noticeRes.json().catch(() => ({})),
         ]);
 
         if (!cancelled) {
-          if (msgRes.ok && msgData.success && typeof msgData.totalUnread === "number") {
-            const nextUnread = msgData.totalUnread;
+          const unreadVal =
+            typeof msgData.unreadCount === "number"
+              ? msgData.unreadCount
+              : typeof msgData.totalUnread === "number"
+                ? msgData.totalUnread
+                : null;
+          if (resolvedMsgRes.ok && msgData.success && unreadVal !== null) {
             if (
               prevUnreadMsgRef.current !== null &&
-              nextUnread > prevUnreadMsgRef.current &&
-              pathname !== "/dashboard/messages"
+              unreadVal > prevUnreadMsgRef.current &&
+              pathnameRef.current !== "/dashboard/messages"
             ) {
               playIncomingMessageSound();
             }
-            prevUnreadMsgRef.current = nextUnread;
-            setUnreadCount(nextUnread);
+            prevUnreadMsgRef.current = unreadVal;
+            setUnreadCount(unreadVal);
           }
           if (noticeRes.ok && noticeData.success && typeof noticeData.unreadCount === "number") {
             setUnreadNoticeCount(noticeData.unreadCount);
@@ -107,29 +121,31 @@ export default function DashboardLayout({ children }) {
       }
     };
 
-    const handleNoticeRefresh = () => {
+    const handleCountsRefresh = () => {
       loadUnreadCounts();
     };
 
     loadUnreadCounts();
     if (typeof window !== "undefined") {
-      window.addEventListener("qn:notices-updated", handleNoticeRefresh);
+      window.addEventListener("qn:notices-updated", handleCountsRefresh);
+      window.addEventListener("qn:messages-updated", handleCountsRefresh);
     }
 
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         loadUnreadCounts();
       }
-    }, 12000);
+    }, 20000);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
       if (typeof window !== "undefined") {
-        window.removeEventListener("qn:notices-updated", handleNoticeRefresh);
+        window.removeEventListener("qn:notices-updated", handleCountsRefresh);
+        window.removeEventListener("qn:messages-updated", handleCountsRefresh);
       }
     };
-  }, [pathname]);
+  }, []);
 
   useEffect(() => {
     let active = true;

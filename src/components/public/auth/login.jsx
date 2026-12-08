@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
-import { FcGoogle } from "react-icons/fc";
 import {
   BookOpen,
   LogIn,
@@ -23,7 +22,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { loginUser, initStore } from "@/lib/store";
-import { authClient } from "@/lib/auth-client";
 import { siteConfig } from "@/config/siteConfig";
 import { validateEmailSyntax } from "@/lib/email-validation";
 import { buildApiUrl } from "@/lib/api-client";
@@ -46,7 +44,6 @@ export default function LoginComponent() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -214,39 +211,6 @@ export default function LoginComponent() {
       router.push("/dashboard/teacher");
     } else {
       router.push("/dashboard/student");
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setIsGoogleLoading(true);
-    setErrorMessage("");
-    setSuccessMessage("");
-    try {
-      const cbParams = new URLSearchParams();
-      if (callbackUrl && callbackUrl.startsWith("/")) {
-        cbParams.set("callbackUrl", callbackUrl);
-      }
-      const bridgeUrl = cbParams.toString()
-        ? `/auth/callback?${cbParams.toString()}`
-        : "/auth/callback";
-
-      const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: bridgeUrl,
-      });
-
-      if (result?.error) {
-        const msg = result.error.message || t("auth.errGoogleStart");
-        setErrorMessage(msg);
-        toast.error(msg);
-        setIsGoogleLoading(false);
-      }
-    } catch (err) {
-      console.error("Google OAuth error:", err);
-      const msg = t("auth.errGoogleNetwork");
-      setErrorMessage(msg);
-      toast.error(msg);
-      setIsGoogleLoading(false);
     }
   };
 
@@ -543,35 +507,6 @@ export default function LoginComponent() {
                       ? t("auth.loginCallbackSubtitle")
                       : t("auth.loginSubtitle")}
                   </p>
-                </div>
-
-                {/* Google OAuth Button */}
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={isGoogleLoading || isSubmitting}
-                  className="w-full inline-flex items-center justify-center gap-3 py-3 px-4 rounded-xl border-2 border-[var(--color-secondary)]/80 dark:border-[#244785] bg-white dark:bg-[#13264A] hover:bg-[var(--color-surface)]/50 dark:hover:bg-[#162C54] hover:border-[var(--color-accent)] text-[#072B66] dark:text-white text-xs sm:text-sm font-extrabold shadow-2xs transition-all cursor-pointer disabled:opacity-60"
-                >
-                  {isGoogleLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin text-[var(--color-accent)]" />
-                      <span>{t("auth.connectingGoogle")}</span>
-                    </>
-                  ) : (
-                    <>
-                      <FcGoogle className="w-5 h-5 shrink-0" />
-                      <span>{t("auth.signInGoogle")}</span>
-                    </>
-                  )}
-                </button>
-
-                {/* Divider */}
-                <div className="relative flex items-center py-0.5">
-                  <div className="flex-grow border-t border-[var(--color-secondary)]/50 dark:border-[#1E3A6D]" />
-                  <span className="shrink-0 mx-3 text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {t("auth.orEmailPassword")}
-                  </span>
-                  <div className="flex-grow border-t border-[var(--color-secondary)]/50 dark:border-[#1E3A6D]" />
                 </div>
 
                 {/* Inline Success Alert */}
@@ -1062,16 +997,7 @@ export default function LoginComponent() {
             )}
 
             {/* Footer Links */}
-            <div className="pt-4 border-t border-[var(--color-secondary)]/40 dark:border-[#1E3A6D] space-y-2.5 text-center">
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                {t("auth.noAccount")}{" "}
-                <Link
-                  href="/register"
-                  className="font-bold text-[var(--color-accent)] dark:text-[#64B5F6] hover:text-[var(--color-primary)] dark:hover:text-[#90CAF9] hover:underline transition-colors"
-                >
-                  {t("auth.createNewAccount")}
-                </Link>
-              </p>
+            <div className="pt-4 border-t border-[var(--color-secondary)]/40 dark:border-[#1E3A6D] space-y-2 text-center">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {t("auth.loginSupportPrefix")}{" "}
                 <a
