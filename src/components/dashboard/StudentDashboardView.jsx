@@ -500,6 +500,76 @@ export default function StudentDashboardView({
                   </div>
                 )}
 
+                {/* Current Hifz / Surah Handoff Position & Detailed Lesson Logs */}
+                {(activeReport.currentSurah ||
+                  activeReport.currentHifzPage ||
+                  activeReport.currentAyah ||
+                  (Array.isArray(activeReport.lessonLogs) && activeReport.lessonLogs.length > 0)) && (
+                  <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] uppercase tracking-wider">
+                        {t("monthlyReport.lessonLogsHeading")}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                        {activeReport.currentSurah && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9]">
+                            {t("monthlyReport.currentSurahLabel")}: {activeReport.currentSurah}
+                          </span>
+                        )}
+                        {activeReport.currentHifzPage && (
+                          <span dir="ltr" className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-mono">
+                            {t("monthlyReport.pageShort")}: {activeReport.currentHifzPage}
+                          </span>
+                        )}
+                        {activeReport.currentAyah && (
+                          <span dir="ltr" className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-mono">
+                            {t("monthlyReport.ayahShort")}: {activeReport.currentAyah}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {Array.isArray(activeReport.lessonLogs) && activeReport.lessonLogs.length > 0 && (
+                      <div className="overflow-x-auto border border-slate-200 dark:border-[#1E3A6D] rounded-xl">
+                        <table className="w-full text-start text-[11px]">
+                          <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold">
+                            <tr>
+                              <th className="p-2 text-start">{t("monthlyReport.colDate")}</th>
+                              <th className="p-2 text-start">{t("monthlyReport.colTopic")}</th>
+                              <th className="p-2 text-start">{t("monthlyReport.colDuration")}</th>
+                              <th className="p-2 text-start">{t("monthlyReport.colSurah")}</th>
+                              <th className="p-2 text-start">{t("monthlyReport.colHifzPages")}</th>
+                              <th className="p-2 text-start">{t("monthlyReport.colAyahs")}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-[#1E3A6D]">
+                            {activeReport.lessonLogs.map((log, lIdx) => (
+                              <tr key={lIdx}>
+                                <td className="p-2 font-mono" dir="ltr">{log.date || "—"}</td>
+                                <td className="p-2 font-semibold text-slate-800 dark:text-white">{log.lessonTopic || "—"}</td>
+                                <td className="p-2 font-mono" dir="ltr">
+                                  {formatNumber(log.durationMinutes || 0)} {t("monthlyReport.minUnit")}
+                                </td>
+                                <td className="p-2 font-bold text-[#0D47A1] dark:text-[#90CAF9]">{log.surahName || "—"}</td>
+                                <td className="p-2 font-mono" dir="ltr">
+                                  {log.hifzPageFrom || log.hifzPageTo
+                                    ? `${log.hifzPageFrom || "?"}-${log.hifzPageTo || log.hifzPageFrom || "?"}`
+                                    : "—"}
+                                </td>
+                                <td className="p-2 font-mono" dir="ltr">
+                                  {log.ayahFrom || log.ayahTo
+                                    ? `${log.ayahFrom || "?"}-${log.ayahTo || log.ayahFrom || "?"}`
+                                    : "—"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Teacher's Remarks */}
                 {activeReport.teacherRemarks && (
                   <div className="bg-white dark:bg-[#0F1F3D] p-4 rounded-xl border border-slate-200 dark:border-[#1E3A6D] space-y-2">
@@ -525,7 +595,8 @@ export default function StudentDashboardView({
                       {activeReport.verifiedBy || t("student.defaultVerifier")}
                     </p>
                     <p className="text-[10px] text-slate-400 font-mono" dir="ltr">
-                      {t("student.idPrefix")} {activeReport._id || activeReport.id || "—"}
+                      {t("student.idPrefix")}{" "}
+                      {activeReport.reportSerial || activeReport._id || activeReport.id || "—"}
                     </p>
                   </div>
 
@@ -536,11 +607,11 @@ export default function StudentDashboardView({
                         value={`${
                           typeof window !== "undefined" && window.location?.origin
                             ? window.location.origin
-                            : siteConfig.urls.baseUrl
-                        }${siteConfig.urls.verifyReportPath}/${
-                          activeReport._id || activeReport.id || ""
-                        }`}
-                        size={56}
+                            : siteConfig.identity.siteUrl
+                        }/verify/${encodeURIComponent(
+                          activeReport.reportSerial || activeReport._id || activeReport.id || ""
+                        )}`}
+                        size={58}
                         level="M"
                       />
                       <span className="text-[8px] font-bold text-slate-500 mt-1 uppercase tracking-wider">

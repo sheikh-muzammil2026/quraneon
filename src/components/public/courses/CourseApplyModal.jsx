@@ -939,10 +939,10 @@ function CourseApplyModalContent({
                           }
                           className="bg-[#E3F2FD] dark:bg-[#162C54] px-2.5 py-2.5 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] border-e border-[#90CAF9]/70 dark:border-[#244785] focus:outline-none cursor-pointer"
                         >
-                          <option value="USD">USD ($)</option>
-                          <option value="GBP">GBP (£)</option>
-                          <option value="EUR">EUR (€)</option>
-                          <option value="BDT">BDT (৳)</option>
+                          <option value="USD">{t("finance.currencyUSD")}</option>
+                          <option value="GBP">{t("finance.currencyGBP")}</option>
+                          <option value="EUR">{t("finance.currencyEUR")}</option>
+                          <option value="BDT">{t("finance.currencyBDT")}</option>
                         </select>
                         <input
                           type="number"

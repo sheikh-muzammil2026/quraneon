@@ -368,6 +368,17 @@ export default function TeacherDashboardClient({
   };
 
   // Student Monthly Report Generation State
+  const createEmptyLessonRow = () => ({
+    date: new Date().toISOString().split("T")[0],
+    lessonTopic: "",
+    durationMinutes: "45",
+    surahName: "",
+    hifzPageFrom: "",
+    hifzPageTo: "",
+    ayahFrom: "",
+    ayahTo: "",
+  });
+
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [reportForm, setReportForm] = useState({
@@ -384,6 +395,10 @@ export default function TeacherDashboardClient({
     homeworkScore: "A+",
     overallGrade: "Mumtaz (A+)",
     teacherRemarks: "",
+    currentSurah: "",
+    currentHifzPage: "",
+    currentAyah: "",
+    lessonLogs: [createEmptyLessonRow()],
   });
 
   const handleOpenReportModal = (student) => {
@@ -403,8 +418,38 @@ export default function TeacherDashboardClient({
       homeworkScore: "A+",
       overallGrade: t("teacher.gradeMumtaz"),
       teacherRemarks: t("teacher.defaultTeacherRemarks"),
+      currentSurah: "",
+      currentHifzPage: "",
+      currentAyah: "",
+      lessonLogs: [createEmptyLessonRow()],
     });
     setShowReportModal(true);
+  };
+
+  const handleUpdateLessonLog = (index, field, value) => {
+    setReportForm((prev) => {
+      const nextLogs = (prev.lessonLogs || []).map((row, idx) =>
+        idx === index ? { ...row, [field]: value } : row
+      );
+      return { ...prev, lessonLogs: nextLogs };
+    });
+  };
+
+  const handleAddLessonLogRow = () => {
+    setReportForm((prev) => ({
+      ...prev,
+      lessonLogs: [...(prev.lessonLogs || []), createEmptyLessonRow()],
+    }));
+  };
+
+  const handleRemoveLessonLogRow = (index) => {
+    setReportForm((prev) => {
+      const nextLogs = (prev.lessonLogs || []).filter((_, idx) => idx !== index);
+      return {
+        ...prev,
+        lessonLogs: nextLogs.length > 0 ? nextLogs : [createEmptyLessonRow()],
+      };
+    });
   };
 
   const handleReportSubmit = async (e) => {
@@ -2887,6 +2932,145 @@ export default function TeacherDashboardClient({
                   placeholder={t("teacher.hifzProgressPlaceholder")}
                   className="form-input text-xs"
                 />
+              </div>
+
+              {/* Handoff Position (Current Surah, Hifz Page & Ayah) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785]">
+                <div>
+                  <label className="form-label text-[11px]">{t("monthlyReport.currentSurahLabel")}</label>
+                  <input
+                    type="text"
+                    value={reportForm.currentSurah || ""}
+                    onChange={(e) => setReportForm({ ...reportForm, currentSurah: e.target.value })}
+                    placeholder={t("monthlyReport.surahPlaceholder")}
+                    className="form-input text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="form-label text-[11px]">{t("monthlyReport.currentHifzPageLabel")}</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={reportForm.currentHifzPage || ""}
+                    onChange={(e) => setReportForm({ ...reportForm, currentHifzPage: e.target.value })}
+                    placeholder={t("monthlyReport.pageExamplePh")}
+                    className="form-input text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="form-label text-[11px]">{t("monthlyReport.currentAyahLabel")}</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={reportForm.currentAyah || ""}
+                    onChange={(e) => setReportForm({ ...reportForm, currentAyah: e.target.value })}
+                    placeholder={t("monthlyReport.ayahExamplePh")}
+                    className="form-input text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Detailed Session / Lesson Logs (Date, Topic, Duration, Surah, Hifz Pages & Ayahs) */}
+              <div className="space-y-2 p-3 rounded-xl bg-[#F8FBFF] dark:bg-[#0B1730] border border-[#90CAF9]/60 dark:border-[#244785]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
+                    {t("monthlyReport.lessonLogsHeading")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddLessonLogRow}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{t("monthlyReport.addSessionBtn")}</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-56 overflow-y-auto pe-1">
+                  {(reportForm.lessonLogs || []).map((log, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-xl bg-white dark:bg-[#13264A] border border-slate-200 dark:border-[#1E3A6D] space-y-2"
+                    >
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <input
+                          type="date"
+                          value={log.date}
+                          onChange={(e) => handleUpdateLessonLog(idx, "date", e.target.value)}
+                          className="form-input text-[11px] py-1.5"
+                        />
+                        <input
+                          type="text"
+                          value={log.lessonTopic}
+                          onChange={(e) => handleUpdateLessonLog(idx, "lessonTopic", e.target.value)}
+                          placeholder={t("monthlyReport.topicPlaceholder")}
+                          className="form-input text-[11px] py-1.5 sm:col-span-2"
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          value={log.durationMinutes}
+                          onChange={(e) => handleUpdateLessonLog(idx, "durationMinutes", e.target.value)}
+                          placeholder={t("monthlyReport.durationPh")}
+                          className="form-input text-[11px] py-1.5 font-mono"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center">
+                        <input
+                          type="text"
+                          value={log.surahName}
+                          onChange={(e) => handleUpdateLessonLog(idx, "surahName", e.target.value)}
+                          placeholder={t("monthlyReport.surahPlaceholder")}
+                          className="form-input text-[11px] py-1.5 sm:col-span-2"
+                        />
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={log.hifzPageFrom}
+                          onChange={(e) => handleUpdateLessonLog(idx, "hifzPageFrom", e.target.value)}
+                          placeholder={t("monthlyReport.pageFromPh")}
+                          className="form-input text-[11px] py-1.5 font-mono"
+                        />
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={log.hifzPageTo}
+                          onChange={(e) => handleUpdateLessonLog(idx, "hifzPageTo", e.target.value)}
+                          placeholder={t("monthlyReport.pageToPh")}
+                          className="form-input text-[11px] py-1.5 font-mono"
+                        />
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={log.ayahFrom}
+                          onChange={(e) => handleUpdateLessonLog(idx, "ayahFrom", e.target.value)}
+                          placeholder={t("monthlyReport.ayahFromPh")}
+                          className="form-input text-[11px] py-1.5 font-mono"
+                        />
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={log.ayahTo}
+                            onChange={(e) => handleUpdateLessonLog(idx, "ayahTo", e.target.value)}
+                            placeholder={t("monthlyReport.ayahToPh")}
+                            className="form-input text-[11px] py-1.5 font-mono flex-1"
+                          />
+                          {(reportForm.lessonLogs || []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLessonLogRow(idx)}
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer shrink-0"
+                              title={t("common.delete")}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="form-group">

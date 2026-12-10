@@ -735,7 +735,7 @@ export default function CareerPage() {
       </section>
 
       {/* OVERLAPPING 3 BENEFIT FEATURE CARDS */}
-      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20">
+      <div id="teacher-benefits" className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20 scroll-mt-28">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 flex items-start gap-4 transition-transform duration-200 hover:-translate-y-1">
             <div className="w-12 h-12 rounded-2xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] flex items-center justify-center shrink-0">
@@ -782,7 +782,7 @@ export default function CareerPage() {
       </div>
 
       {/* CENTERED FULL-FEATURED APPLICATION FORM */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+      <main id="teacher-application" className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 scroll-mt-24">
         <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#244785] overflow-hidden shadow-[0_22px_55px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/40">
           <div className="h-2 bg-gradient-to-r from-[#072B66] via-[#2196F3] to-[#0D47A1]" />
 

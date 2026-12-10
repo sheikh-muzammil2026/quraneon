@@ -183,7 +183,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
       </section>
 
       {/* OVERLAPPING FLOATING SEARCH & FILTER DOCK */}
-      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20">
+      <div id="ebooks-filter" className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20 scroll-mt-28">
         <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#244785] p-5 sm:p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.16)] dark:shadow-black/40 space-y-4">
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3.5">
             <div className="relative flex-1">
@@ -221,7 +221,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
       </div>
 
       {/* MAIN CONTENT SECTION */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-10">
+      <div id="ebooks-library" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-10 scroll-mt-24">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs">

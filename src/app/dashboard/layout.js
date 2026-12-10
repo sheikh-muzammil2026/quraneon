@@ -20,6 +20,7 @@ import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { playIncomingMessageSound, unlockChatAudio } from "@/lib/chat-sound";
 import { useLanguage } from "@/context/LanguageContext";
 import ThemeLangControls from "@/components/shared/ThemeLangControls";
+import OnlineStatusDot from "@/components/shared/OnlineStatusDot";
 import Link from "next/link";
 
 export default function DashboardLayout({ children }) {
@@ -146,6 +147,31 @@ export default function DashboardLayout({ children }) {
       }
     };
   }, []);
+
+  // Global presence heartbeat for every logged-in Student, Teacher, and Admin across all dashboards
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const sendHeartbeat = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      fetch(buildApiUrl("/api/messages/heartbeat"), {
+        method: "POST",
+        headers: buildClientAuthHeaders(),
+      }).catch(() => {});
+    };
+
+    sendHeartbeat();
+    const hbInterval = setInterval(sendHeartbeat, 30000);
+    window.addEventListener("focus", sendHeartbeat);
+    document.addEventListener("visibilitychange", sendHeartbeat);
+    return () => {
+      clearInterval(hbInterval);
+      window.removeEventListener("focus", sendHeartbeat);
+      document.removeEventListener("visibilitychange", sendHeartbeat);
+    };
+  }, [currentUser]);
 
   useEffect(() => {
     let active = true;
@@ -313,21 +339,28 @@ export default function DashboardLayout({ children }) {
                     title={t("dashboard.profileTooltip")}
                     className="flex items-center gap-1.5 sm:gap-2 p-1 pe-1.5 sm:pe-2 rounded-xl border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 bg-[#F5FAFD]/70 dark:bg-[#132544]/60 hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer shrink-0"
                   >
-                    {currentUser?.image ? (
-                      <img
-                        src={currentUser.image}
-                        alt={currentUser.name || "User"}
-                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-[#90CAF9] shadow-xs shrink-0"
+                    <div className="relative shrink-0">
+                      {currentUser?.image ? (
+                        <img
+                          src={currentUser.image}
+                          alt={currentUser.name || "User"}
+                          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-[#90CAF9] shadow-xs shrink-0"
+                        />
+                      ) : (
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#E3F2FD] dark:bg-[#0B1730] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#0D47A1] dark:text-[#90CAF9] font-bold text-xs shrink-0">
+                          {currentUser?.name ? (
+                            currentUser.name.charAt(0).toUpperCase()
+                          ) : (
+                            <User className="w-4 h-4" />
+                          )}
+                        </div>
+                      )}
+                      <OnlineStatusDot
+                        isOnline
+                        size="sm"
+                        className="absolute -bottom-0.5 -end-0.5"
                       />
-                    ) : (
-                      <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#E3F2FD] dark:bg-[#0B1730] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#0D47A1] dark:text-[#90CAF9] font-bold text-xs shrink-0">
-                        {currentUser?.name ? (
-                          currentUser.name.charAt(0).toUpperCase()
-                        ) : (
-                          <User className="w-4 h-4" />
-                        )}
-                      </div>
-                    )}
+                    </div>
 
                     <div className="hidden xl:flex flex-col text-start max-w-[140px]">
                       <span className="text-xs font-bold text-[#0D47A1] dark:text-slate-100 leading-tight truncate">

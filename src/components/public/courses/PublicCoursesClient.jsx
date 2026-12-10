@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Search,
   ChevronRight,
@@ -44,16 +44,35 @@ function getHourlyDisplay(course, fallbackLabel) {
   return rawFee || fallbackLabel;
 }
 
+const DEPT_GROUP_MATCHERS = {
+  "quran-hifz": /কুরআন|কোরআন|হিফজ|তাজব|তাফস|quran|hifz|tajweed|tafsir/i,
+  arabic: /আরবি|নাহু|ছরফ|arabic|nahu|sarf|grammar/i,
+  "fiqh-aqeedah": /ফিকহ|আকীদা|আকিদা|হাদীস|হাদিস|fiqh|aqeedah|aqidah|hadith/i,
+  "islamic-studies": /ইসলামিক|সীরাত|সিরাত|ইতিহাস|শিশু|islamic|seerah|sirat|history/i,
+};
+
 export default function PublicCoursesClient({
   courses: initialCourses = [],
   isLoading = false,
   fetchError = null,
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlDeptParam = (searchParams?.get("dept") || "").trim().toLowerCase();
+  const urlDeptValue =
+    urlDeptParam && DEPT_GROUP_MATCHERS[urlDeptParam]
+      ? `group:${urlDeptParam}`
+      : "all";
   const { lang, t, formatNumber } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedDepartment, setSelectedDepartment] = useState("all");
+  const [deptOverride, setDeptOverride] = useState({ param: urlDeptParam, value: null });
+  const selectedDepartment =
+    deptOverride.param === urlDeptParam && deptOverride.value !== null
+      ? deptOverride.value
+      : urlDeptValue;
+  const setSelectedDepartment = (val) =>
+    setDeptOverride({ param: urlDeptParam, value: val });
   const [selectedCourseForApply, setSelectedCourseForApply] = useState(null);
   const [retrying, setRetrying] = useState(false);
 
@@ -119,9 +138,24 @@ export default function PublicCoursesClient({
         selectedCategory === "all" ||
         c.slug === selectedCategory ||
         c.level === selectedCategory;
-      const matchesDepartment =
-        selectedDepartment === "all" ||
-        String(c.department || "").trim() === selectedDepartment;
+      let matchesDepartment = true;
+      if (selectedDepartment.startsWith("group:")) {
+        const groupKey = selectedDepartment.replace("group:", "");
+        const matcher = DEPT_GROUP_MATCHERS[groupKey];
+        const searchableText = [
+          c.department,
+          deptMeta?.labelEn,
+          c.titleBn,
+          c.titleEn,
+          c.shortDesc,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        matchesDepartment = matcher ? matcher.test(searchableText) : true;
+      } else if (selectedDepartment !== "all") {
+        matchesDepartment =
+          String(c.department || "").trim() === selectedDepartment;
+      }
       return matchesSearch && matchesCategory && matchesDepartment;
     });
   }, [courses, searchTerm, selectedCategory, selectedDepartment]);
@@ -219,6 +253,10 @@ export default function PublicCoursesClient({
               className="w-full sm:w-64 rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/70 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#162C54] px-3.5 py-2.5 text-xs sm:text-sm font-bold text-[#072B66] dark:text-slate-100 focus:outline-none focus:border-[#2196F3] focus:ring-2 focus:ring-[#2196F3]/20 transition cursor-pointer"
             >
               <option value="all">{t("courses.allDepartments")}</option>
+              <option value="group:quran-hifz">{t("navDropdown.coursesQuranHifz")}</option>
+              <option value="group:arabic">{t("navDropdown.coursesArabic")}</option>
+              <option value="group:fiqh-aqeedah">{t("navDropdown.coursesFiqhAqeedah")}</option>
+              <option value="group:islamic-studies">{t("navDropdown.coursesIslamicStudies")}</option>
               {departmentOptions.map((dept) => (
                 <option key={dept.value} value={dept.value}>
                   {dept.label}
@@ -241,7 +279,7 @@ export default function PublicCoursesClient({
       </div>
 
       {/* MAIN COURSES SHOWCASE SECTION */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-18 pb-6 space-y-10">
+      <div id="all-courses" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-18 pb-6 space-y-10 scroll-mt-24">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs">

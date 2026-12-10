@@ -37,6 +37,9 @@ import {
   Bell,
   BarChart3,
   Wallet,
+  Star,
+  Landmark,
+  CreditCard,
 } from "lucide-react";
 import { logoutUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
@@ -78,16 +81,20 @@ const SIDEBAR_HREF_KEY_MAP = {
   "/dashboard/admin/course-management": "sidebar.allCoursesCatalog",
   "/dashboard/admin/course-management/create": "sidebar.createCourse",
   "/dashboard/admin/finance": "sidebar.incomeExpenseLedger",
+  "/dashboard/admin/finance/payroll": "sidebar.teacherPayroll",
   "/dashboard/admin/finance/student-fees": "sidebar.studentFeeTracker",
   "/dashboard/admin/finance/reports": "sidebar.monthlyFinanceReport",
   "/dashboard/admin/finance/my-salary": "sidebar.mySalaryHistory",
   "/dashboard/admin/finance/category-management": "sidebar.categoryMgmt",
   "/dashboard/admin/gallery": "sidebar.galleryMgmt",
+  "/dashboard/admin/sadaqah": "sidebar.sadaqahMgmt",
+  "/dashboard/admin/reviews": "sidebar.reviewsMgmt",
   "/dashboard/admin/ebooks": "sidebar.ebooksLibrary",
   "/dashboard/admin/notices": "sidebar.noticeMgmt",
   "/dashboard/admin/certificates": "sidebar.certificatesGen",
   "/dashboard/messages": "sidebar.messages",
   "/dashboard/profile/general": "sidebar.generalInfo",
+  "/dashboard/id-card": "sidebar.digitalIdCard",
   "/dashboard/profile/security": "sidebar.passwordSecurity",
   "/dashboard/profile/email": "sidebar.emailChange",
   "/dashboard/teacher/overview": "sidebar.teacherOverview",
@@ -138,6 +145,9 @@ const ICON_MAP = {
   Bell,
   BarChart3,
   Wallet,
+  Star,
+  Landmark,
+  CreditCard,
 };
 
 function normalizePath(p) {

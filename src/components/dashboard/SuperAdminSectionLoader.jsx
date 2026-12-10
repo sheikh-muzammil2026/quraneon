@@ -30,6 +30,13 @@ export default async function SuperAdminSectionLoader({ section = "overview" }) 
     totalTeachers: rawStats?.experiencedTeachers ?? 0,
     totalStudents: rawStats?.registeredStudents ?? 0,
     totalLogs: Array.isArray(initialAuditLogs) ? initialAuditLogs.length : 0,
+    onlineUsersCount: rawStats?.onlineUsersCount ?? 0,
+    totalApprovedLeaveDays: rawStats?.totalApprovedLeaveDays ?? 0,
+    totalMissedClasses: rawStats?.totalMissedClasses ?? 0,
+    teacherApprovedLeaveDays: rawStats?.teacherApprovedLeaveDays ?? 0,
+    studentApprovedLeaveDays: rawStats?.studentApprovedLeaveDays ?? 0,
+    teacherMissedClasses: rawStats?.teacherMissedClasses ?? 0,
+    studentMissedClasses: rawStats?.studentMissedClasses ?? 0,
   };
 
   return (

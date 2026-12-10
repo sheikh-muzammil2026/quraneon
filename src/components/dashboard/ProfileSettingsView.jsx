@@ -22,11 +22,15 @@ import {
   Landmark,
   Wallet,
   CreditCard,
+  CalendarX2,
+  CalendarCheck2,
+  AlertCircle,
 } from "lucide-react";
 import { setCurrentUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
+import OnlineStatusDot from "@/components/shared/OnlineStatusDot";
 
 export default function ProfileSettingsView({
   section = "general",
@@ -46,6 +50,7 @@ export default function ProfileSettingsView({
     phone: seedUser?.phone || "",
     bio: seedUser?.bio || "",
     designation: seedUser?.designation || "",
+    bloodGroup: seedUser?.bloodGroup || "",
     address: seedUser?.address || "",
     gender: seedUser?.gender || "",
     guardianEmail: seedUser?.guardianEmail || "",
@@ -197,6 +202,7 @@ export default function ProfileSettingsView({
           phone: formData.phone.trim(),
           bio: formData.bio.trim(),
           designation: formData.designation.trim(),
+          bloodGroup: formData.bloodGroup.trim(),
           address: formData.address.trim(),
           gender: formData.gender,
           guardianEmail: formData.guardianEmail.trim().toLowerCase(),
@@ -503,6 +509,11 @@ export default function ProfileSettingsView({
             >
               <Camera className="w-4 h-4" />
             </label>
+            <OnlineStatusDot
+              isOnline
+              size="lg"
+              className="absolute top-1 end-1"
+            />
             <input
               id="profile-avatar-upload"
               type="file"
@@ -554,6 +565,62 @@ export default function ProfileSettingsView({
                 ? formatDate(currentUserData.createdAt)
                 : t("profile.recentlyJoined")}
             </p>
+
+            {/* Dynamic Leave & Missed Class Counters (Students & Teachers) */}
+            {["student", "teacher"].includes(String(currentUserData?.role || "").toLowerCase()) && (
+              <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-2xl">
+                <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] px-3.5 py-2.5 flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                    <CalendarX2 className="w-4 h-4" />
+                  </div>
+                  <div className="text-start">
+                    <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                      {t("attendanceCounters.approvedLeaveDays")}
+                    </p>
+                    <p className="text-sm font-black text-[#0D47A1] dark:text-white">
+                      {formatNumber(currentUserData?.attendanceMetrics?.approvedLeaveDays || 0)}{" "}
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        {t("attendanceCounters.daysUnit")}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] px-3.5 py-2.5 flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+                    <AlertCircle className="w-4 h-4" />
+                  </div>
+                  <div className="text-start">
+                    <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                      {t("attendanceCounters.missedClasses")}
+                    </p>
+                    <p className="text-sm font-black text-rose-700 dark:text-rose-400">
+                      {formatNumber(currentUserData?.attendanceMetrics?.missedClasses || 0)}{" "}
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        {t("attendanceCounters.classesUnit")}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] px-3.5 py-2.5 flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <CalendarCheck2 className="w-4 h-4" />
+                  </div>
+                  <div className="text-start">
+                    <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                      {t("attendanceCounters.presentClasses")}
+                    </p>
+                    <p className="text-sm font-black text-emerald-700 dark:text-emerald-400">
+                      {formatNumber(currentUserData?.attendanceMetrics?.presentClasses || 0)}{" "}
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        {t("attendanceCounters.classesUnit")}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -639,19 +706,39 @@ export default function ProfileSettingsView({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
-                {t("profile.address")}
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  placeholder={t("placeholders.address")}
-                  className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
-                />
-                <MapPin className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                  {t("idCard.bloodGroupLabel")}
+                </label>
+                <select
+                  value={formData.bloodGroup}
+                  onChange={(e) => setFormData({ ...formData, bloodGroup: e.target.value })}
+                  className="w-full px-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                >
+                  <option value="">{t("idCard.selectBloodGroup")}</option>
+                  {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((bg) => (
+                    <option key={bg} value={bg}>
+                      {bg}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                  {t("profile.address")}
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    placeholder={t("placeholders.address")}
+                    className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  />
+                  <MapPin className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
+                </div>
               </div>
             </div>
 

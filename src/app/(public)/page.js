@@ -7,6 +7,7 @@ import {
   fetchGalleryServer,
   fetchPublicFacultyServer,
   fetchEbooksServer,
+  fetchTestimonialsServer,
 } from "@/lib/express-server";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +18,11 @@ async function LiveHomeCoursesSection() {
 }
 
 export default async function Page() {
-  const [initialGallery, initialFaculty, initialEbooks] = await Promise.all([
+  const [initialGallery, initialFaculty, initialEbooks, initialReviews] = await Promise.all([
     fetchGalleryServer(),
     fetchPublicFacultyServer(),
     fetchEbooksServer(),
+    fetchTestimonialsServer({ visibleOnly: true }),
   ]);
 
   return (
@@ -28,6 +30,7 @@ export default async function Page() {
       initialGallery={initialGallery}
       initialFaculty={initialFaculty}
       initialEbooks={initialEbooks}
+      initialReviews={initialReviews}
       coursesSection={
         <Suspense
           key="home-courses-suspense"

@@ -7,6 +7,8 @@ export const CACHE_TAGS = {
   EBOOKS: "ebooks",
   GALLERY: "gallery",
   FACULTY: "faculty",
+  TESTIMONIALS: "testimonials",
+  SADAQAH: "sadaqah",
   FINANCE_CATEGORIES: "finance-categories",
   LEAVE_POLICIES: "leave-policies",
 };
@@ -557,6 +559,77 @@ export async function fetchEbooksServer() {
   return [];
 }
 
+export async function fetchTestimonialsServer({ visibleOnly = false } = {}) {
+  const endpoint = visibleOnly ? "/api/testimonials?visibleOnly=true" : "/api/testimonials";
+  const res = await expressFetch(
+    endpoint,
+    visibleOnly
+      ? {
+          auth: false,
+          revalidate: TIER_A_REVALIDATE_SECONDS,
+          tags: [CACHE_TAGS.TESTIMONIALS],
+        }
+      : { auth: true }
+  );
+  if (!res.ok) return [];
+  if (Array.isArray(res.data?.testimonials)) return res.data.testimonials;
+  if (Array.isArray(res.data)) return res.data;
+  return [];
+}
+
+export async function fetchSadaqahAccountsServer({ activeOnly = false } = {}) {
+  const endpoint = activeOnly ? "/api/sadaqah?activeOnly=true" : "/api/sadaqah";
+  const res = await expressFetch(
+    endpoint,
+    activeOnly
+      ? {
+          auth: false,
+          revalidate: TIER_A_REVALIDATE_SECONDS,
+          tags: [CACHE_TAGS.SADAQAH],
+        }
+      : { auth: true }
+  );
+  if (!res.ok) return [];
+  if (Array.isArray(res.data?.accounts)) return res.data.accounts;
+  if (Array.isArray(res.data)) return res.data;
+  return [];
+}
+
+export async function fetchTeacherPayrollServer(month) {
+  const targetMonth =
+    month || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+  const res = await expressFetch(
+    `/api/finance/teacher-payroll?month=${encodeURIComponent(targetMonth)}`,
+    { auth: true }
+  );
+  if (!res.ok || !res.data?.success) {
+    return {
+      month: targetMonth,
+      summary: {
+        totalTeachers: 0,
+        totalHours: 0,
+        totalPayable: 0,
+        totalPaid: 0,
+        totalDue: 0,
+        confirmedCount: 0,
+      },
+      payroll: [],
+    };
+  }
+  return {
+    month: res.data.month || targetMonth,
+    summary: res.data.summary || {
+      totalTeachers: 0,
+      totalHours: 0,
+      totalPayable: 0,
+      totalPaid: 0,
+      totalDue: 0,
+      confirmedCount: 0,
+    },
+    payroll: Array.isArray(res.data.payroll) ? res.data.payroll : [],
+  };
+}
+
 export async function fetchNoticesServer() {
   const res = await expressFetch("/api/notices", { auth: true });
   if (!res.ok) return [];
@@ -765,6 +838,7 @@ export async function fetchMyFinanceHistoryServer() {
   return {
     role: res.data.role || "student",
     user: res.data.user || null,
+    payrollSummary: res.data.payrollSummary || null,
     summary: res.data.summary || { totalIncome: 0, totalExpense: 0, totalAmount: 0, count: 0 },
     transactions: Array.isArray(res.data.transactions) ? res.data.transactions : [],
   };
@@ -841,4 +915,28 @@ export async function fetchMessagesInitialServer() {
     permissions: Array.isArray(permRes?.data?.permissions) ? permRes.data.permissions : [],
     allUsers: Array.isArray(permRes?.data?.users) ? permRes.data.users : [],
   };
+}
+
+export async function fetchCertificatesServer() {
+  const res = await expressFetch("/api/certificates", { auth: true });
+  if (!res.ok || !res.data?.success) {
+    return {
+      certificates: [],
+      nextSerialPreview: "",
+    };
+  }
+  return {
+    certificates: Array.isArray(res.data.certificates) ? res.data.certificates : [],
+    nextSerialPreview: res.data.nextSerialPreview || "",
+  };
+}
+
+export async function verifySerialServer(serial) {
+  const clean = decodeURIComponent(String(serial || "")).trim();
+  if (!clean) return null;
+  const res = await expressFetch(`/api/verify/${encodeURIComponent(clean)}`, {
+    auth: false,
+  });
+  if (!res.ok || !res.data?.success) return null;
+  return res.data;
 }

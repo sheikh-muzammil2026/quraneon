@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import QRCode from "react-qr-code";
 import {
   GraduationCap,
   Users,
@@ -28,10 +29,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import StudentDetailsModal from "./StudentDetailsModal";
 import AdminBatchesManager from "./AdminBatchesManager";
 import { useLanguage } from "@/context/LanguageContext";
+import OnlineStatusDot, { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
 
 const STUDENT_SECTION_MAP = {
   directory: { tab: "students", titleKey: "studentsMgmt.dirTitle", subKey: "studentsMgmt.dirSubtitle" },
@@ -52,6 +55,7 @@ export default function StudentsManagementView({
   initialCourses = [],
 }) {
   const { t, formatNumber, formatDate } = useLanguage();
+  const { isUserOnlineNow } = useOnlinePresence(true);
   const sectionMeta = STUDENT_SECTION_MAP[section] || STUDENT_SECTION_MAP.directory;
   const activeTab = sectionMeta.tab;
 
@@ -142,6 +146,7 @@ export default function StudentsManagementView({
   // Tab 5: Monthly Reports State
   const [reports, setReports] = useState(initialReports);
   const [loadingReports, setLoadingReports] = useState(false);
+  const [viewingReport, setViewingReport] = useState(null);
 
   const fetchStudents = async () => {
     setLoadingStudents(true);
@@ -566,17 +571,24 @@ export default function StudentsManagementView({
                         >
                           <td className="p-3">
                             <div className="flex items-center gap-2.5">
-                              {st.image ? (
-                                <img
-                                  src={st.image}
-                                  alt={st.name}
-                                  className="w-8 h-8 rounded-full object-cover border border-[#90CAF9]"
+                              <div className="relative shrink-0">
+                                {st.image ? (
+                                  <img
+                                    src={st.image}
+                                    alt={st.name}
+                                    className="w-8 h-8 rounded-full object-cover border border-[#90CAF9]"
+                                  />
+                                ) : (
+                                  <div className="w-8 h-8 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785]">
+                                    {st.name ? st.name.charAt(0).toUpperCase() : "S"}
+                                  </div>
+                                )}
+                                <OnlineStatusDot
+                                  isOnline={isUserOnlineNow(st)}
+                                  size="xs"
+                                  className="absolute -bottom-0.5 -end-0.5"
                                 />
-                              ) : (
-                                <div className="w-8 h-8 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785]">
-                                  {st.name ? st.name.charAt(0).toUpperCase() : "S"}
-                                </div>
-                              )}
+                              </div>
                               <div>
                                 <p className="font-bold text-[#0D47A1] dark:text-white">
                                   {st.name}
@@ -584,6 +596,18 @@ export default function StudentsManagementView({
                                 <p className="text-[10px] text-slate-400" dir="ltr">
                                   {st.email}
                                 </p>
+                                {st.attendanceMetrics && (
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold">
+                                      {t("attendanceCounters.approvedLeaveDays")}:{" "}
+                                      {formatNumber(st.attendanceMetrics.approvedLeaveDays || 0)}
+                                    </span>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-[10px] font-bold">
+                                      {t("attendanceCounters.missedClasses")}:{" "}
+                                      {formatNumber(st.attendanceMetrics.missedClasses || 0)}
+                                    </span>
+                                  </div>
+                                )}
                                 {st.guardianEmail ? (
                                   <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 mt-0.5">
                                     <Mail className="w-2.5 h-2.5 shrink-0" />
@@ -1281,23 +1305,42 @@ export default function StudentsManagementView({
                           })}
                         </td>
                         <td className="p-3">
-                          <span className="text-emerald-700 dark:text-emerald-400 font-bold">
-                            {rep.tajweedScore || "95%"}
+                          <span className="text-emerald-700 dark:text-emerald-400 font-bold block">
+                            {rep.tajweedAccuracy || rep.tajweedScore || "—"}
                           </span>
+                          {(rep.currentSurah || (Array.isArray(rep.lessonLogs) && rep.lessonLogs.length > 0)) && (
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                              {rep.currentSurah ? `${rep.currentSurah} • ` : ""}
+                              {Array.isArray(rep.lessonLogs)
+                                ? `${formatNumber(rep.lessonLogs.length)} ${t("monthlyReport.logsUnit")}`
+                                : ""}
+                            </span>
+                          )}
                         </td>
                         <td className="p-3">
                           <span className="bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-black">
-                            {rep.grade || "A+"}
+                            {rep.overallGrade || rep.grade || "A+"}
                           </span>
                         </td>
                         <td className="p-3 text-end">
-                          <Link
-                            href={`/verify-report/${repId}`}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline"
-                          >
-                            <span>{t("studentsMgmt.verifyReportBtn")}</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </Link>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setViewingReport(rep)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>{t("monthlyReport.auditViewBtn")}</span>
+                            </button>
+                            <Link
+                              href={`/verify/${encodeURIComponent(rep.reportSerial || repId)}`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2196F3] dark:text-[#64B5F6] hover:underline"
+                            >
+                              <span>{t("studentsMgmt.verifyReportBtn")}</span>
+                              <ArrowUpRight className="w-3 h-3" />
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1310,6 +1353,138 @@ export default function StudentsManagementView({
               {t("studentsMgmt.noReports")}
             </div>
           )}
+        </div>
+      )}
+
+      {/* MODAL: Admin Audit View for Detailed Monthly Progress Report */}
+      {viewingReport && (
+        <div
+          className="fixed inset-0 z-50 bg-[#072B66]/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setViewingReport(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-3xl w-full p-6 shadow-2xl border border-[#90CAF9]/75 dark:border-[#1E3A6D] space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-[#1E3A6D] pb-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#072B66] dark:text-white flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#2196F3]" />
+                  <span>{t("monthlyReport.adminAuditTitle")}</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {viewingReport.studentName} ({viewingReport.studentId}) • {viewingReport.courseTitle} •{" "}
+                  {viewingReport.month}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingReport(null)}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] p-3">
+                <span className="text-[10px] text-slate-500 block">{t("monthlyReport.teacherLabel")}</span>
+                <strong className="text-[#072B66] dark:text-white">{viewingReport.teacherName || "—"}</strong>
+              </div>
+              <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] p-3">
+                <span className="text-[10px] text-slate-500 block">{t("monthlyReport.attendanceLabel")}</span>
+                <strong className="text-[#0D47A1] dark:text-[#90CAF9]">
+                  {formatNumber(viewingReport.attendedClasses || 0)}/{formatNumber(viewingReport.totalClasses || 0)} ({viewingReport.attendanceRate || "—"})
+                </strong>
+              </div>
+              <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] p-3">
+                <span className="text-[10px] text-slate-500 block">{t("monthlyReport.currentSurahLabel")}</span>
+                <strong className="text-[#072B66] dark:text-white">
+                  {viewingReport.currentSurah || viewingReport.hifzRevision || "—"}
+                </strong>
+              </div>
+              <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] p-3">
+                <span className="text-[10px] text-slate-500 block">{t("monthlyReport.hifzPositionLabel")}</span>
+                <strong className="text-emerald-700 dark:text-emerald-400 font-mono" dir="ltr">
+                  {viewingReport.currentHifzPage
+                    ? `${t("monthlyReport.pageShort")} ${viewingReport.currentHifzPage}`
+                    : "—"}
+                  {viewingReport.currentAyah
+                    ? ` • ${t("monthlyReport.ayahShort")} ${viewingReport.currentAyah}`
+                    : ""}
+                </strong>
+              </div>
+            </div>
+
+            {Array.isArray(viewingReport.lessonLogs) && viewingReport.lessonLogs.length > 0 && (
+              <div className="overflow-x-auto border border-[#90CAF9]/45 dark:border-[#1E3A6D] rounded-xl">
+                <table className="w-full text-start text-[11px]">
+                  <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold">
+                    <tr>
+                      <th className="p-2 text-start">{t("monthlyReport.colDate")}</th>
+                      <th className="p-2 text-start">{t("monthlyReport.colTopic")}</th>
+                      <th className="p-2 text-start">{t("monthlyReport.colDuration")}</th>
+                      <th className="p-2 text-start">{t("monthlyReport.colSurah")}</th>
+                      <th className="p-2 text-start">{t("monthlyReport.colHifzPages")}</th>
+                      <th className="p-2 text-start">{t("monthlyReport.colAyahs")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-[#1E3A6D]">
+                    {viewingReport.lessonLogs.map((log, lIdx) => (
+                      <tr key={lIdx}>
+                        <td className="p-2 font-mono" dir="ltr">{log.date || "—"}</td>
+                        <td className="p-2 font-semibold text-[#072B66] dark:text-white">{log.lessonTopic || "—"}</td>
+                        <td className="p-2 font-mono" dir="ltr">
+                          {formatNumber(log.durationMinutes || 0)} {t("monthlyReport.minUnit")}
+                        </td>
+                        <td className="p-2 font-bold text-[#0D47A1] dark:text-[#90CAF9]">{log.surahName || "—"}</td>
+                        <td className="p-2 font-mono" dir="ltr">
+                          {log.hifzPageFrom || log.hifzPageTo
+                            ? `${log.hifzPageFrom || "?"}-${log.hifzPageTo || log.hifzPageFrom || "?"}`
+                            : "—"}
+                        </td>
+                        <td className="p-2 font-mono" dir="ltr">
+                          {log.ayahFrom || log.ayahTo
+                            ? `${log.ayahFrom || "?"}-${log.ayahTo || log.ayahFrom || "?"}`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100 dark:border-[#1E3A6D]">
+              <div className="flex items-center gap-3">
+                <div className="bg-white p-1.5 rounded-xl border border-slate-200">
+                  <QRCode
+                    value={`${siteConfig.identity.siteUrl}/verify/${encodeURIComponent(
+                      viewingReport.reportSerial || viewingReport._id || ""
+                    )}`}
+                    size={54}
+                    fgColor="#072B66"
+                  />
+                </div>
+                <div className="text-xs">
+                  <p className="font-mono font-extrabold text-[#0D47A1] dark:text-[#90CAF9]" dir="ltr">
+                    {viewingReport.reportSerial || viewingReport._id}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {viewingReport.teacherRemarks || "—"}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href={`/verify/${encodeURIComponent(viewingReport.reportSerial || viewingReport._id || "")}`}
+                target="_blank"
+                className="btn-primary py-2 px-4 text-xs inline-flex items-center gap-1.5"
+              >
+                <span>{t("studentsMgmt.verifyReportBtn")}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
         </div>
       )}
 

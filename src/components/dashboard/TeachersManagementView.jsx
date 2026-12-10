@@ -32,6 +32,7 @@ import TeacherCvModal from "@/components/dashboard/TeacherCvModal";
 import LeavePolicyManagerClient from "@/components/dashboard/LeavePolicyManagerClient";
 import { normalizeLeavePolicy } from "@/lib/leave-policy-defaults";
 import { useLanguage } from "@/context/LanguageContext";
+import OnlineStatusDot, { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
 
 const TEACHER_SECTION_MAP = {
   directory: { tab: "teachers", titleKey: "teachersMgmt.dirTitle", subKey: "teachersMgmt.dirSubtitle" },
@@ -52,6 +53,7 @@ export default function TeachersManagementView({
   sessionUser = null,
 }) {
   const { t, formatNumber, formatDate } = useLanguage();
+  const { isUserOnlineNow } = useOnlinePresence(true);
   const sectionMeta = TEACHER_SECTION_MAP[section] || TEACHER_SECTION_MAP.directory;
   const activeTab = sectionMeta.tab;
   const isSuperAdmin = String(sessionUser?.role || "").toLowerCase() === "super_admin";
@@ -75,6 +77,10 @@ export default function TeachersManagementView({
   const [appStatusFilter, setAppStatusFilter] = useState("all");
   const [selectedApp, setSelectedApp] = useState(null);
   const [selectedTeacherUser, setSelectedTeacherUser] = useState(null);
+  const [approvingApp, setApprovingApp] = useState(null);
+  const [approveCategory, setApproveCategory] = useState("Hifz");
+  const [approveHourlyRate, setApproveHourlyRate] = useState("500");
+  const [approveCurrency, setApproveCurrency] = useState("BDT");
   const [rejectingApp, setRejectingApp] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
   const [processingAppId, setProcessingAppId] = useState(null);
@@ -250,13 +256,42 @@ export default function TeachersManagementView({
     }
   };
 
-  const handleApproveApp = async (appId) => {
+  const openApproveModal = (appOrId) => {
+    const appObj =
+      typeof appOrId === "object" && appOrId !== null
+        ? appOrId
+        : applications.find((a) => String(a._id || a.id) === String(appOrId)) || selectedApp;
+    if (!appObj) return;
+    const rawDept = String(appObj.teacherCategory || appObj.department || appObj.specialization || "").toLowerCase();
+    let guessedCat = "General";
+    if (rawDept.includes("hifz") || rawDept.includes("হিফজ") || rawDept.includes("حفظ")) guessedCat = "Hifz";
+    else if (rawDept.includes("arab") || rawDept.includes("আরবি") || rawDept.includes("عرب")) guessedCat = "Arabic";
+    else if (rawDept.includes("tajweed") || rawDept.includes("nazera") || rawDept.includes("নাজেরা")) guessedCat = "Tajweed";
+    else if (rawDept.includes("fiqh") || rawDept.includes("aqeedah") || rawDept.includes("ফিকহ")) guessedCat = "Fiqh & Aqeedah";
+    setApproveCategory(appObj.teacherCategory || guessedCat);
+    setApproveHourlyRate(appObj.hourlyRate !== undefined ? String(appObj.hourlyRate) : "500");
+    setApproveCurrency(appObj.rateCurrency || "BDT");
+    setApprovingApp(appObj);
+  };
+
+  const handleApproveApp = async (appId, compensation = null) => {
     setProcessingAppId(appId);
     try {
+      const payload = {
+        action: "approve",
+        status: "approved",
+        ...(compensation
+          ? {
+              teacherCategory: compensation.teacherCategory,
+              hourlyRate: Number(compensation.hourlyRate || 0),
+              rateCurrency: compensation.rateCurrency || "BDT",
+            }
+          : {}),
+      };
       const res = await fetch(buildApiUrl(`/api/teacher-applications/${appId}`), {
         method: "PATCH",
         headers: buildClientAuthHeaders(),
-        body: JSON.stringify({ action: "approve", status: "approved" }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
@@ -268,6 +303,9 @@ export default function TeachersManagementView({
                   ...a,
                   status: "approved",
                   teacherId: data.teacherId || a.teacherId,
+                  teacherCategory: data.teacherCategory || compensation?.teacherCategory || a.teacherCategory,
+                  hourlyRate: data.hourlyRate ?? (compensation ? Number(compensation.hourlyRate || 0) : a.hourlyRate),
+                  rateCurrency: data.rateCurrency || compensation?.rateCurrency || a.rateCurrency,
                   approvedAt: data.approvedAt || new Date().toISOString(),
                 }
               : a
@@ -278,9 +316,13 @@ export default function TeachersManagementView({
             ...prev,
             status: "approved",
             teacherId: data.teacherId || prev?.teacherId,
+            teacherCategory: data.teacherCategory || compensation?.teacherCategory || prev?.teacherCategory,
+            hourlyRate: data.hourlyRate ?? (compensation ? Number(compensation.hourlyRate || 0) : prev?.hourlyRate),
+            rateCurrency: data.rateCurrency || compensation?.rateCurrency || prev?.rateCurrency,
             approvedAt: data.approvedAt || new Date().toISOString(),
           }));
         }
+        setApprovingApp(null);
         fetchTeachers();
       } else {
         toast.error(data.message || t("teachersMgmt.errApproveApp"));
@@ -623,17 +665,24 @@ export default function TeachersManagementView({
                       >
                         <td className="p-3">
                           <div className="flex items-center gap-2.5">
-                            {teacher.image ? (
-                              <img
-                                src={teacher.image}
-                                alt={teacher.name}
-                                className="w-8 h-8 rounded-full object-cover border border-[#90CAF9]"
+                            <div className="relative shrink-0">
+                              {teacher.image ? (
+                                <img
+                                  src={teacher.image}
+                                  alt={teacher.name}
+                                  className="w-8 h-8 rounded-full object-cover border border-[#90CAF9]"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785]">
+                                  {teacher.name ? teacher.name.charAt(0).toUpperCase() : "T"}
+                                </div>
+                              )}
+                              <OnlineStatusDot
+                                isOnline={isUserOnlineNow(teacher)}
+                                size="xs"
+                                className="absolute -bottom-0.5 -end-0.5"
                               />
-                            ) : (
-                              <div className="w-8 h-8 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold flex items-center justify-center border border-[#90CAF9] dark:border-[#244785]">
-                                {teacher.name ? teacher.name.charAt(0).toUpperCase() : "T"}
-                              </div>
-                            )}
+                            </div>
                             <div>
                               <p className="font-bold text-[#0D47A1] dark:text-white">
                                 {teacher.name}
@@ -641,6 +690,18 @@ export default function TeachersManagementView({
                               <p className="text-[10px] text-slate-400" dir="ltr">
                                 {teacher.email}
                               </p>
+                              {teacher.attendanceMetrics && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold">
+                                    {t("attendanceCounters.approvedLeaveDays")}:{" "}
+                                    {formatNumber(teacher.attendanceMetrics.approvedLeaveDays || 0)}
+                                  </span>
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-[10px] font-bold">
+                                    {t("attendanceCounters.missedClasses")}:{" "}
+                                    {formatNumber(teacher.attendanceMetrics.missedClasses || 0)}
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -925,7 +986,7 @@ export default function TeachersManagementView({
                             {isPending && (
                               <>
                                 <button
-                                  onClick={() => handleApproveApp(appId)}
+                                  onClick={() => openApproveModal(app)}
                                   disabled={processingAppId === appId}
                                   className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition cursor-pointer"
                                   title={t("admin.approveShort")}
@@ -1281,10 +1342,129 @@ export default function TeachersManagementView({
         teacherUser={selectedTeacherUser}
         isOpen={Boolean(selectedApp || selectedTeacherUser)}
         onClose={handleCloseCvModal}
-        onApprove={handleApproveApp}
+        onApprove={openApproveModal}
         onReject={(appRecord) => setRejectingApp(appRecord)}
         processingId={processingAppId}
       />
+
+      {/* MODAL: Approve Teacher & Set Category / Hourly Rate */}
+      {approvingApp && (
+        <div
+          className="fixed inset-0 z-[65] bg-[#072B66]/70 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => {
+            if (!processingAppId) setApprovingApp(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-md w-full p-5 shadow-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] space-y-4"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-[#1E3A6D] pb-3">
+              <div>
+                <h3 className="font-extrabold text-sm text-[#072B66] dark:text-white flex items-center gap-1.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>{t("payroll.approveRateModalTitle")}</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {approvingApp.fullName || approvingApp.name} —{" "}
+                  <span dir="ltr">{approvingApp.email}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApprovingApp(null)}
+                disabled={Boolean(processingAppId)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                  {t("payroll.colCategory")}
+                </label>
+                <select
+                  value={approveCategory}
+                  onChange={(e) => setApproveCategory(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
+                >
+                  <option value="Hifz">{t("payroll.catHifz")}</option>
+                  <option value="Arabic">{t("payroll.catArabic")}</option>
+                  <option value="Tajweed">{t("payroll.catTajweed")}</option>
+                  <option value="Fiqh & Aqeedah">{t("payroll.catFiqh")}</option>
+                  <option value="General">{t("payroll.catGeneral")}</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="col-span-2">
+                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                    {t("payroll.colHourlyRate")}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="10"
+                    value={approveHourlyRate}
+                    onChange={(e) => setApproveHourlyRate(e.target.value)}
+                    placeholder="500"
+                    className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 font-bold focus:outline-none focus:border-[#2196F3]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                    {t("payroll.currencyLabel")}
+                  </label>
+                  <select
+                    value={approveCurrency}
+                    onChange={(e) => setApproveCurrency(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 font-bold focus:outline-none focus:border-[#2196F3]"
+                  >
+                    <option value="BDT">{t("finance.currencyBDT")}</option>
+                    <option value="USD">{t("finance.currencyUSD")}</option>
+                  </select>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/40 dark:border-[#244785] rounded-xl p-2.5">
+                {t("payroll.approveRateHint")}
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setApprovingApp(null)}
+                disabled={Boolean(processingAppId)}
+                className="btn-outline py-1.5 px-3 text-xs cursor-pointer"
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(processingAppId)}
+                onClick={() =>
+                  handleApproveApp(approvingApp._id || approvingApp.id, {
+                    teacherCategory: approveCategory,
+                    hourlyRate: Number(approveHourlyRate || 0),
+                    rateCurrency: approveCurrency,
+                  })
+                }
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {processingAppId ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Check className="w-3.5 h-3.5" />
+                )}
+                <span>{t("payroll.confirmApproveBtn")}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL: Reject Application */}
       {rejectingApp && (

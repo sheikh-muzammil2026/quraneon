@@ -291,11 +291,6 @@ export default function HeroSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-6 items-center pt-8 lg:pt-12">
           {/* LEFT COLUMN (5 Cols): Minimal High-Impact Text & Shimmer CTA */}
           <div className="lg:col-span-5 text-center lg:text-start space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#2196F3]/30 backdrop-blur-md border border-[#90CAF9]/45 px-4 py-1.5 text-xs font-extrabold tracking-wider uppercase text-[#E3F2FD] shadow-[0_0_20px_rgba(33,150,243,0.3)]">
-              <GraduationCap className="w-3.5 h-3.5 text-[#90CAF9]" />
-              <span>{t("home.heroBadge")}</span>
-            </div>
-
             <div className="space-y-2.5">
               <h1 className="text-4xl sm:text-5xl lg:text-[60px] font-black tracking-tight leading-[1.06] text-white drop-shadow-[0_6px_28px_rgba(4,17,43,0.5)]">
                 {t("brand.short")}

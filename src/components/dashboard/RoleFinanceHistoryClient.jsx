@@ -11,6 +11,9 @@ import {
   FileText,
   Calendar,
   CheckCircle2,
+  Clock,
+  BadgeCheck,
+  Loader2,
   Hash,
   X,
 } from "lucide-react";
@@ -34,12 +37,14 @@ export default function RoleFinanceHistoryClient({
       role,
       user: null,
       summary: { totalIncome: 0, totalExpense: 0, totalAmount: 0, count: 0 },
+      payrollSummary: null,
       transactions: [],
     }
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmingTxId, setConfirmingTxId] = useState(null);
   const [selectedVoucher, setSelectedVoucher] = useState(null);
 
   const statementPrintRef = useRef(null);
@@ -88,6 +93,7 @@ export default function RoleFinanceHistoryClient({
           role: json.role || role,
           user: json.user || null,
           summary: json.summary || { totalIncome: 0, totalExpense: 0, totalAmount: 0, count: 0 },
+          payrollSummary: json.payrollSummary || null,
           transactions: Array.isArray(json.transactions) ? json.transactions : [],
         });
         toast.success(t("finance.histRefreshSuccess"));
@@ -98,6 +104,38 @@ export default function RoleFinanceHistoryClient({
       toast.error(t("finance.serverError"));
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleConfirmSalaryReceipt = async (txId) => {
+    setConfirmingTxId(txId);
+    try {
+      const res = await fetch(
+        buildApiUrl(`/api/finance/transactions/${encodeURIComponent(txId)}/confirm-receipt`),
+        {
+          method: "PATCH",
+          headers: buildClientAuthHeaders(),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        const confirmedAt = json.confirmedAt || new Date().toISOString();
+        setData((prev) => ({
+          ...prev,
+          transactions: (prev.transactions || []).map((tx) =>
+            String(tx._id) === String(txId)
+              ? { ...tx, teacherConfirmed: true, teacherConfirmedAt: confirmedAt }
+              : tx
+          ),
+        }));
+        toast.success(t("payroll.confirmReceivedToast"));
+      } else {
+        toast.error(json.message || t("finance.serverError"));
+      }
+    } catch {
+      toast.error(t("finance.serverError"));
+    } finally {
+      setConfirmingTxId(null);
     }
   };
 
@@ -303,6 +341,61 @@ export default function RoleFinanceHistoryClient({
           </div>
         </div>
 
+        {/* Teacher Hourly Payroll Summary Banner */}
+        {isTeacher && data.payrollSummary && (
+          <div className="rounded-3xl bg-gradient-to-br from-[#F4F9FF] to-[#E3F2FD]/65 dark:from-[#13264A] dark:to-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#244785] p-5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#2196F3]" />
+                <h2 className="text-sm font-extrabold text-[#072B66] dark:text-white">
+                  {t("payroll.teacherMonthlyOverview")} ({data.payrollSummary.month})
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-0.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                {data.payrollSummary.teacherCategory || "General"} ·{" "}
+                <span dir="ltr">
+                  {formatMoney(data.payrollSummary.hourlyRate, data.payrollSummary.rateCurrency)}/hr
+                </span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-2xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/50 dark:border-[#1E3A6D] p-3">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">
+                  {t("payroll.colHours")}
+                </span>
+                <span className="text-base font-black text-[#072B66] dark:text-white mt-0.5 block">
+                  {formatNumber(data.payrollSummary.completedHours || 0)}h
+                </span>
+              </div>
+              <div className="rounded-2xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/50 dark:border-[#1E3A6D] p-3">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">
+                  {t("payroll.kpiPayable")}
+                </span>
+                <span dir="ltr" className="text-base font-black text-[#0D47A1] dark:text-[#90CAF9] mt-0.5 inline-block">
+                  {formatMoney(data.payrollSummary.payableAmount, data.payrollSummary.rateCurrency)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-white dark:bg-[#0B1730] border border-emerald-200 dark:border-emerald-800/60 p-3">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">
+                  {t("payroll.kpiPaid")}
+                </span>
+                <span dir="ltr" className="text-base font-black text-emerald-700 dark:text-emerald-400 mt-0.5 inline-block">
+                  {formatMoney(data.payrollSummary.paidAmount, data.payrollSummary.rateCurrency)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-white dark:bg-[#0B1730] border border-amber-200 dark:border-amber-800/60 p-3">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">
+                  {t("payroll.kpiDue")}
+                </span>
+                <span dir="ltr" className="text-base font-black text-amber-700 dark:text-amber-400 mt-0.5 inline-block">
+                  {formatMoney(data.payrollSummary.dueAmount, data.payrollSummary.rateCurrency)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Filter Bar + Ledger Table */}
         <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] print:bg-white border border-[#90CAF9]/75 dark:border-[#1E3A6D] print:border-slate-300 p-5 sm:p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.12)] print:shadow-none space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 print:hidden">
@@ -399,14 +492,38 @@ export default function RoleFinanceHistoryClient({
                         <span dir="ltr">{formatMoney(tx.amount, tx.currency)}</span>
                       </td>
                       <td className="p-3 text-end print:hidden">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedVoucher(tx)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] dark:hover:bg-[#2196F3] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>{t("finance.histReceiptBtn")}</span>
-                        </button>
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {isTeacher && tx.type === "expense" && (
+                            tx.teacherConfirmed ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-1.5 text-[11px] font-bold">
+                                <BadgeCheck className="w-3.5 h-3.5" />
+                                <span>{t("payroll.confirmedReceived")}</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={confirmingTxId === tx._id}
+                                onClick={() => handleConfirmSalaryReceipt(tx._id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-60"
+                              >
+                                {confirmingTxId === tx._id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                )}
+                                <span>{t("payroll.confirmReceivedBtn")}</span>
+                              </button>
+                            )
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedVoucher(tx)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] dark:hover:bg-[#2196F3] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>{t("finance.histReceiptBtn")}</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -533,6 +650,30 @@ export default function RoleFinanceHistoryClient({
                   <strong>{t("vouchers.description")}:</strong> {selectedVoucher.note}
                 </p>
               )}
+
+              {/* Official Seal & Signature Block */}
+              <div className="grid grid-cols-2 gap-6 pt-6 mt-2 border-t border-slate-200 text-center text-[10px]">
+                <div className="space-y-1">
+                  <div className="h-10 flex items-end justify-center">
+                    <div className="w-16 h-16 rounded-full border-2 border-dashed border-[#0D47A1]/40 flex items-center justify-center text-[8px] font-black uppercase tracking-wider text-[#0D47A1]/60 leading-tight px-1">
+                      {siteConfig.identity.name.shortEn}
+                    </div>
+                  </div>
+                  <div className="border-t border-slate-400 pt-1 font-bold text-slate-600">
+                    {t("payroll.officialSeal")}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="h-10 flex items-end justify-center">
+                    <span className="font-serif italic text-sm text-[#072B66]">
+                      {siteConfig.identity.leadership.chairman.nameEn}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-400 pt-1 font-bold text-slate-600">
+                    {t("payroll.authorizedSignature")}
+                  </div>
+                </div>
+              </div>
 
               <p className="text-center text-[9px] text-slate-400 pt-2 border-t border-slate-100">
                 {t("vouchers.footerNote")}

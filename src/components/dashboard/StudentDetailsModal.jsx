@@ -35,6 +35,7 @@ import {
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { getCachedData, swrFetchJson } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
+import OnlineStatusDot from "@/components/shared/OnlineStatusDot";
 
 function hasVal(v) {
   if (v === undefined || v === null) return false;
@@ -536,7 +537,7 @@ export default function StudentDetailsModal({
 
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                 {/* Profile Avatar */}
-                <div className="shrink-0">
+                <div className="relative shrink-0">
                   {photoSrc ? (
                     <img
                       src={photoSrc}
@@ -548,6 +549,11 @@ export default function StudentDetailsModal({
                       {String(displayName).charAt(0).toUpperCase()}
                     </div>
                   )}
+                  <OnlineStatusDot
+                    isOnline={Boolean(studentUserDoc?.isOnline)}
+                    size="lg"
+                    className="absolute -bottom-1 -end-1 print:hidden"
+                  />
                 </div>
 
                 {/* Primary Identity Details */}
@@ -574,6 +580,24 @@ export default function StudentDetailsModal({
                       )}
                       <span>{formatStatusLabel(statusRaw, isAdmissionMode)}</span>
                     </span>
+                    {!isAdmissionMode && studentUserDoc?.attendanceMetrics && (
+                      <>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/15 text-amber-200 border border-white/25">
+                          <CalendarDays className="w-3 h-3" />
+                          <span>
+                            {t("attendanceCounters.approvedLeaveDays")}:{" "}
+                            {formatNumber(studentUserDoc.attendanceMetrics.approvedLeaveDays || 0)}
+                          </span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/15 text-rose-200 border border-white/25">
+                          <AlertCircle className="w-3 h-3" />
+                          <span>
+                            {t("attendanceCounters.missedClasses")}:{" "}
+                            {formatNumber(studentUserDoc.attendanceMetrics.missedClasses || 0)}
+                          </span>
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   {isAdmissionMode && admissionDoc?.courseTitle && (

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
+import { useReactToPrint } from "react-to-print";
 import {
   ResponsiveContainer,
   BarChart,
@@ -29,15 +30,18 @@ import {
   Sparkles,
   PlusCircle,
   Bell,
+  Printer,
+  FileText,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import AdminStudentDispatcherModal from "@/components/dashboard/AdminStudentDispatcherModal";
 
 export default function AdminStudentFeeTrackerClient({ initialData }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, dir, formatNumber } = useLanguage();
   const { isDark } = useTheme();
 
   const [month, setMonth] = useState(
@@ -71,6 +75,24 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
   const [recordingKey, setRecordingKey] = useState(null);
   const [dispatcherOpen, setDispatcherOpen] = useState(false);
   const [dispatcherPreselect, setDispatcherPreselect] = useState(null);
+  const [printDocModal, setPrintDocModal] = useState(null); // { mode: "receipt" | "due", student }
+  const printDocRef = useRef(null);
+
+  const handlePrintStudentDoc = useReactToPrint({
+    contentRef: printDocRef,
+    documentTitle: `${
+      printDocModal?.mode === "receipt" ? "Fee-Receipt" : "Due-Notice"
+    }-${printDocModal?.student?.studentId || printDocModal?.student?.name || "Student"}-${month}`,
+  });
+
+  const docHeaderPrimary =
+    lang === "ar"
+      ? siteConfig.documents.voucherHeaderAr
+      : lang === "bn"
+      ? siteConfig.documents.voucherHeaderBn
+      : siteConfig.documents.voucherHeaderEn;
+  const docHeaderSecondary =
+    lang === "en" ? siteConfig.documents.voucherHeaderAr : siteConfig.documents.voucherHeaderEn;
 
   const formatMoney = (amount, currency = "BDT") => {
     const num = Number(amount || 0);
@@ -726,7 +748,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                       </td>
                       <td className="p-3.5 text-end">
                         {isPaid ? (
-                          <div className="inline-flex items-center justify-end gap-2">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                               {st.voucherNo ? (
                                 <>
@@ -737,6 +759,15 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                                 st.lastPaymentDate || t("finance.feeCompleted")
                               )}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => setPrintDocModal({ mode: "receipt", student: st })}
+                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                              title={t("finance.histReceiptBtn")}
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>{t("finance.histReceiptBtn")}</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -754,6 +785,15 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
                           </div>
                         ) : (
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPrintDocModal({ mode: "due", student: st })}
+                              className="inline-flex items-center gap-1 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/60 px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                              title={t("finance.dueNoticeLetterBtn")}
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>{t("finance.dueNoticeLetterBtn")}</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -885,6 +925,172 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
               </div>
 
               {renderBarChart(360)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PRINTABLE PAID RECEIPT VOUCHER / DUE REMINDER LETTER MODAL */}
+      {printDocModal?.student && (
+        <div
+          className="fixed inset-0 z-50 bg-[#072B66]/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPrintDocModal(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-[#90CAF9]/80 dark:border-[#1E3A6D] space-y-4 max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E3A6D] pb-3 print:hidden">
+              <span className="text-xs font-extrabold text-[#072B66] dark:text-white flex items-center gap-1.5">
+                {printDocModal.mode === "receipt" ? (
+                  <Printer className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <FileText className="w-4 h-4 text-rose-600" />
+                )}
+                <span>
+                  {printDocModal.mode === "receipt"
+                    ? t("finance.paidReceiptVoucherTitle")
+                    : t("finance.dueNoticeTitle")}
+                </span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrintStudentDoc}
+                  className="btn-primary py-1.5 px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{t("vouchers.printBtn")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintDocModal(null)}
+                  className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              ref={printDocRef}
+              dir={dir}
+              className="p-6 bg-white border-2 border-slate-300 rounded-2xl space-y-4 text-slate-800 print:border-none print:rounded-none print:p-8"
+            >
+              <div className="text-center border-b-2 border-[#0D47A1] pb-3 space-y-1">
+                <h2 className="text-lg font-black text-[#0D47A1]">{docHeaderPrimary}</h2>
+                <p className="text-xs font-semibold text-slate-600">{docHeaderSecondary}</p>
+                <span
+                  className={`inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-extrabold border ${
+                    printDocModal.mode === "receipt"
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+                      : "bg-rose-50 border-rose-300 text-rose-700"
+                  }`}
+                >
+                  {printDocModal.mode === "receipt"
+                    ? t("finance.paidReceiptBadge")
+                    : t("finance.dueNoticeBadge")}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="space-y-0.5">
+                  {printDocModal.mode === "due" && (
+                    <p className="font-bold text-[#072B66]">{t("finance.dueNoticeGuardianGreeting")}</p>
+                  )}
+                  <p>
+                    <strong>{t("finance.feeColStudentId")}:</strong> {printDocModal.student.name}
+                  </p>
+                  <p>
+                    <strong>{t("vouchers.studentId")}:</strong>{" "}
+                    <span dir="ltr" className="font-mono font-bold text-[#0D47A1]">
+                      {printDocModal.student.studentId || "N/A"}
+                    </span>
+                  </p>
+                  <p>
+                    <strong>{t("finance.feeColCourse")}:</strong> {printDocModal.student.courseTitle || "—"}
+                  </p>
+                </div>
+                <div className="text-end space-y-0.5">
+                  {printDocModal.student.voucherNo && (
+                    <p>
+                      <strong>{t("vouchers.voucherNo")}:</strong>{" "}
+                      <span dir="ltr" className="font-mono font-bold text-[#0D47A1]">
+                        {printDocModal.student.voucherNo}
+                      </span>
+                    </p>
+                  )}
+                  <p>
+                    <strong>{t("vouchers.billingMonth")}:</strong>{" "}
+                    <span dir="ltr">{month}</span>
+                  </p>
+                  <p>
+                    <strong>{t("vouchers.date")}:</strong>{" "}
+                    <span dir="ltr">
+                      {printDocModal.student.lastPaymentDate || new Date().toISOString().split("T")[0]}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              {printDocModal.mode === "due" && (
+                <p className="text-xs text-slate-700 leading-relaxed">{t("finance.dueNoticeBody")}</p>
+              )}
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
+                <table className="w-full text-start">
+                  <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold">
+                    <tr>
+                      <th className="p-2.5 text-start">{t("finance.expectedFee")}</th>
+                      <th className="p-2.5 text-start">{t("finance.paidFee")}</th>
+                      <th className="p-2.5 text-end">{t("finance.dueFee")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="font-bold">
+                      <td className="p-2.5" dir="ltr">
+                        {formatMoney(printDocModal.student.expectedFee, printDocModal.student.currency)}
+                      </td>
+                      <td className="p-2.5 text-emerald-700" dir="ltr">
+                        {formatMoney(printDocModal.student.paidAmount, printDocModal.student.currency)}
+                      </td>
+                      <td className="p-2.5 text-end text-rose-700 font-black" dir="ltr">
+                        {formatMoney(
+                          printDocModal.mode === "receipt"
+                            ? 0
+                            : printDocModal.student.dueAmount || printDocModal.student.expectedFee,
+                          printDocModal.student.currency
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pt-6 grid grid-cols-2 gap-6 text-center text-[10px] text-slate-600 items-end">
+                <div className="flex flex-col items-center">
+                  <div className="w-16 h-16 rounded-full border-2 border-dashed border-[#0D47A1]/45 flex items-center justify-center text-[8px] font-black uppercase tracking-wider text-[#0D47A1]/65 leading-tight px-1 mb-1">
+                    {siteConfig.identity.name.shortEn}
+                  </div>
+                  <div className="w-full border-t border-slate-300 pt-1 font-bold">
+                    {t("payroll.officialSeal")}
+                  </div>
+                </div>
+                <div>
+                  <div className="h-10 flex items-end justify-center pb-1">
+                    <span className="font-serif italic text-sm text-[#072B66]">
+                      {siteConfig.identity.leadership.chairman.nameEn}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-300 pt-1 font-bold">
+                    {t("payroll.authorizedSignature")}
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-center text-[9px] text-slate-400 pt-2 border-t border-slate-100">
+                {t("vouchers.footerNote")}
+              </p>
             </div>
           </div>
         </div>

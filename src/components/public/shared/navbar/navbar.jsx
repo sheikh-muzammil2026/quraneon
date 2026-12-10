@@ -1,9 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, Menu, X, LogIn, LayoutDashboard, LogOut } from "lucide-react";
+import {
+  BookOpen,
+  Menu,
+  X,
+  LogIn,
+  LayoutDashboard,
+  LogOut,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
 import { getCurrentUser, logoutUser, initStore } from "@/lib/store";
 import { useLanguage } from "@/context/LanguageContext";
 import ThemeLangControls from "@/components/shared/ThemeLangControls";
@@ -16,6 +25,10 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [user, setUser] = useState(null);
+  const [openDropdownKey, setOpenDropdownKey] = useState(null);
+  const [mobileExpandedKey, setMobileExpandedKey] = useState(null);
+  const navRef = useRef(null);
+  const closeTimeoutRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -29,22 +42,97 @@ export default function Navbar() {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 15);
     };
+    const handleClickOutside = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenDropdownKey(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpenDropdownKey(null);
+        setIsOpen(false);
+      }
+    };
+
     window.addEventListener("scroll", handleScroll);
     window.addEventListener("storage", syncUser);
+    document.addEventListener("pointerdown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       active = false;
+      if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("storage", syncUser);
+      document.removeEventListener("pointerdown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
   const navLinks = [
-    { key: "courses", name: t("nav.courses"), href: "/courses" },
-    { key: "ebooks", name: t("nav.ebooks"), href: "/ebooks" },
-    { key: "about", name: t("nav.about"), href: "/about" },
-    { key: "career", name: t("nav.career"), href: "/career" },
-    { key: "donation", name: t("nav.donation"), href: "/donation" },
-    { key: "contact", name: t("nav.contact"), href: "/contact" },
+    {
+      key: "courses",
+      name: t("nav.courses"),
+      href: "/courses",
+      sections: [
+        { label: t("navDropdown.coursesAll"), href: "/courses#all-courses" },
+        { label: t("navDropdown.coursesQuranHifz"), href: "/courses?dept=quran-hifz#all-courses" },
+        { label: t("navDropdown.coursesArabic"), href: "/courses?dept=arabic#all-courses" },
+        { label: t("navDropdown.coursesFiqhAqeedah"), href: "/courses?dept=fiqh-aqeedah#all-courses" },
+        { label: t("navDropdown.coursesIslamicStudies"), href: "/courses?dept=islamic-studies#all-courses" },
+        { label: t("navDropdown.coursesMethodology"), href: "/courses#teaching-methodology" },
+        { label: t("navDropdown.coursesAdmissionPolicy"), href: "/policies#admission" },
+      ],
+    },
+    {
+      key: "ebooks",
+      name: t("nav.ebooks"),
+      href: "/ebooks",
+      sections: [
+        { label: t("navDropdown.ebooksLibrary"), href: "/ebooks#ebooks-library" },
+        { label: t("navDropdown.ebooksSearch"), href: "/ebooks#ebooks-filter" },
+      ],
+    },
+    {
+      key: "about",
+      name: t("nav.about"),
+      href: "/about",
+      sections: [
+        { label: t("navDropdown.aboutIntro"), href: "/about#introduction" },
+        { label: t("navDropdown.aboutVisionMission"), href: "/about#vision-mission" },
+        { label: t("navDropdown.aboutCoreValues"), href: "/about#core-values" },
+        { label: t("navDropdown.aboutRoadmap"), href: "/about#roadmap" },
+      ],
+    },
+    {
+      key: "career",
+      name: t("nav.career"),
+      href: "/career",
+      sections: [
+        { label: t("navDropdown.careerBenefits"), href: "/career#teacher-benefits" },
+        { label: t("navDropdown.careerApplyForm"), href: "/career#teacher-application" },
+        { label: t("navDropdown.careerPolicy"), href: "/policies#conduct" },
+      ],
+    },
+    {
+      key: "donation",
+      name: t("nav.donation"),
+      href: "/donation",
+      sections: [
+        { label: t("navDropdown.donationFunds"), href: "/donation#sadaqah-funds" },
+        { label: t("navDropdown.donationAccounts"), href: "/donation#payment-accounts" },
+        { label: t("navDropdown.donationFaq"), href: "/donation#donation-faq" },
+      ],
+    },
+    {
+      key: "contact",
+      name: t("nav.contact"),
+      href: "/contact",
+      sections: [
+        { label: t("navDropdown.contactChannels"), href: "/contact#contact-channels" },
+        { label: t("navDropdown.contactForm"), href: "/contact#contact-form" },
+        { label: t("navDropdown.contactFaq"), href: "/faq" },
+      ],
+    },
   ];
 
   const userRole = user?.role?.toLowerCase() || "student";
@@ -60,11 +148,34 @@ export default function Navbar() {
     logoutUser();
     setUser(null);
     setIsOpen(false);
+    setOpenDropdownKey(null);
     router.push("/login");
+  };
+
+  const handleMouseEnter = (key) => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+    setOpenDropdownKey(key);
+  };
+
+  const handleMouseLeave = () => {
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    closeTimeoutRef.current = setTimeout(() => {
+      setOpenDropdownKey(null);
+    }, 150);
+  };
+
+  const handleSectionNavigate = () => {
+    setOpenDropdownKey(null);
+    setIsOpen(false);
+    setMobileExpandedKey(null);
   };
 
   return (
     <nav
+      ref={navRef}
       className={`sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0B1730]/95 backdrop-blur-md border-b border-[#90CAF9]/50 dark:border-[#90CAF9]/20 transition-all duration-200 ${isScrolled ? "shadow-sm dark:shadow-black/40 py-2" : "py-3"
         }`}
     >
@@ -72,36 +183,98 @@ export default function Navbar() {
         <div className="flex items-center justify-between gap-3">
           {/* Logo & Institute Title */}
           <Link href="/" className="flex items-center gap-3 group shrink-0">
-            <div className="w-10 h-10 rounded-full bg-[#E3F2FD] dark:bg-[#132544] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#2196F3] dark:text-[#64B5F6] group-hover:bg-[#0D47A1] group-hover:text-white transition-all shadow-xs">
+            <div className="w-10 h-10 rounded-full bg-[#E3F2FD] dark:bg-[#132544] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#2196F3] dark:text-[#64B5F6] group-hover:bg-[#0D47A1] group-hover:text-white transition-all shadow-xs shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="flex flex-col">
               <span className="font-extrabold text-sm sm:text-base text-[#0D47A1] dark:text-[#90CAF9] tracking-tight leading-tight">
                 {t("brand.short")}
               </span>
-
+              <span className="text-[10px] sm:text-[11px] font-bold tracking-wide text-[#2196F3] dark:text-sky-300/90 leading-tight mt-0.5">
+                {t("brand.instituteSubtitle")}
+              </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-5 xl:gap-6">
+          {/* Desktop Navigation Links with Accessible Section Dropdowns */}
+          <div className="hidden lg:flex items-center gap-4 xl:gap-5">
             {navLinks.map((link) => {
-              const isActive = pathname === link.href;
+              const isActive =
+                pathname === link.href ||
+                (link.href !== "/" && pathname?.startsWith(`${link.href}/`));
+              const isDropdownOpen = openDropdownKey === link.key;
+              const hasSections = Array.isArray(link.sections) && link.sections.length > 0;
+
               return (
-                <Link
+                <div
                   key={link.key}
-                  href={link.href}
-                  className={`inline-flex items-center gap-1 text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 whitespace-nowrap ${isActive
-                    ? "text-[#2196F3] dark:text-sky-400"
-                    : "text-[#0D47A1] dark:text-slate-200 hover:text-[#2196F3] dark:hover:text-sky-300"
-                    }`}
+                  className="relative"
+                  onMouseEnter={() => hasSections && handleMouseEnter(link.key)}
+                  onMouseLeave={() => hasSections && handleMouseLeave()}
                 >
-                  <span>{link.name}</span>
-                  <LinkPendingIndicator className="w-3 h-3" />
-                  {isActive && (
-                    <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#2196F3] dark:bg-sky-400 rounded-full" />
+                  <div className="inline-flex items-center">
+                    <Link
+                      href={link.href}
+                      onClick={handleSectionNavigate}
+                      className={`inline-flex items-center text-xs sm:text-sm font-bold transition-colors duration-150 relative py-1 whitespace-nowrap ${isActive
+                        ? "text-[#2196F3] dark:text-sky-400"
+                        : "text-[#0D47A1] dark:text-slate-200 hover:text-[#2196F3] dark:hover:text-sky-300"
+                        }`}
+                    >
+                      <span>{link.name}</span>
+                      <LinkPendingIndicator className="w-3 h-3" />
+                      {isActive && (
+                        <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#2196F3] dark:bg-sky-400 rounded-full" />
+                      )}
+                    </Link>
+
+                    {hasSections && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenDropdownKey((prev) =>
+                            prev === link.key ? null : link.key
+                          )
+                        }
+                        aria-label={`${link.name} sections`}
+                        aria-expanded={isDropdownOpen}
+                        aria-haspopup="menu"
+                        className={`p-1 rounded-md transition-colors cursor-pointer ${isActive || isDropdownOpen
+                          ? "text-[#2196F3] dark:text-sky-400"
+                          : "text-[#0D47A1]/75 dark:text-slate-300 hover:text-[#2196F3] dark:hover:text-sky-300"
+                          }`}
+                      >
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""
+                            }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Dropdown Panel */}
+                  {hasSections && isDropdownOpen && (
+                    <div
+                      role="menu"
+                      className="absolute start-0 top-full pt-2 w-60 z-50"
+                    >
+                      <div className="rounded-2xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] shadow-[0_18px_40px_-12px_rgba(13,71,161,0.22)] dark:shadow-black/50 p-2 space-y-0.5">
+                        {link.sections.map((sec) => (
+                          <Link
+                            key={`${link.key}-${sec.href}`}
+                            href={sec.href}
+                            role="menuitem"
+                            onClick={handleSectionNavigate}
+                            className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] hover:text-[#2196F3] dark:hover:text-sky-300 transition-colors"
+                          >
+                            <span>{sec.label}</span>
+                            <ChevronRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 rtl:rotate-180 rtl:translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#2196F3] dark:text-sky-400 shrink-0" />
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
                   )}
-                </Link>
+                </div>
               );
             })}
           </div>
@@ -147,8 +320,6 @@ export default function Navbar() {
 
           {/* Mobile / Tablet Controls */}
           <div className="flex items-center gap-2 lg:hidden">
-            {/* <ThemeLangControls compact className="hidden sm:inline-flex" /> */}
-
             {user ? (
               <Link
                 href={getDashboardLink()}
@@ -183,23 +354,68 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu */}
+        {/* Mobile Dropdown Menu with Expandable Section Accordions */}
         {isOpen && (
-          <div className="lg:hidden border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 mt-3 pt-3 pb-4 space-y-2">
-            {navLinks.map((link) => (
-              <Link
-                key={link.key}
-                href={link.href}
-                onClick={() => setIsOpen(false)}
-                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-bold transition ${pathname === link.href
-                  ? "bg-[#E3F2FD] dark:bg-[#132544] text-[#2196F3] dark:text-sky-300"
-                  : "text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD]/50 dark:hover:bg-[#132544]/70"
-                  }`}
-              >
-                <span>{link.name}</span>
-                <LinkPendingIndicator />
-              </Link>
-            ))}
+          <div className="lg:hidden border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 mt-3 pt-3 pb-4 space-y-1.5 max-h-[75vh] overflow-y-auto">
+            {navLinks.map((link) => {
+              const isExpanded = mobileExpandedKey === link.key;
+              const hasSections = Array.isArray(link.sections) && link.sections.length > 0;
+              const isActive =
+                pathname === link.href ||
+                (link.href !== "/" && pathname?.startsWith(`${link.href}/`));
+
+              return (
+                <div key={link.key} className="space-y-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <Link
+                      href={link.href}
+                      onClick={handleSectionNavigate}
+                      className={`flex-1 flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-bold transition ${isActive
+                        ? "bg-[#E3F2FD] dark:bg-[#132544] text-[#2196F3] dark:text-sky-300"
+                        : "text-[#0D47A1] dark:text-slate-200 hover:bg-[#E3F2FD]/50 dark:hover:bg-[#132544]/70"
+                        }`}
+                    >
+                      <span>{link.name}</span>
+                      <LinkPendingIndicator />
+                    </Link>
+
+                    {hasSections && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMobileExpandedKey((prev) =>
+                            prev === link.key ? null : link.key
+                          )
+                        }
+                        aria-expanded={isExpanded}
+                        aria-label={`${link.name} sections`}
+                        className="p-2 rounded-lg text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD]/60 dark:hover:bg-[#132544] transition cursor-pointer"
+                      >
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""
+                            }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+
+                  {hasSections && isExpanded && (
+                    <div className="ps-4 pe-2 pb-1.5 space-y-1 border-s-2 border-[#90CAF9]/50 dark:border-[#244785] ms-3">
+                      {link.sections.map((sec) => (
+                        <Link
+                          key={`mob-${link.key}-${sec.href}`}
+                          href={sec.href}
+                          onClick={handleSectionNavigate}
+                          className="block px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-[#E3F2FD]/60 dark:hover:bg-[#162C54] hover:text-[#0D47A1] dark:hover:text-sky-300 transition"
+                        >
+                          {sec.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             <div className="pt-3 border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 flex flex-wrap items-center justify-between gap-3 px-2">
               <ThemeLangControls compact />
@@ -216,7 +432,7 @@ export default function Navbar() {
               ) : (
                 <Link
                   href="/login"
-                  onClick={() => setIsOpen(false)}
+                  onClick={handleSectionNavigate}
                   className="btn-primary py-1.5 px-3 text-xs"
                 >
                   <LogIn className="w-3.5 h-3.5" />

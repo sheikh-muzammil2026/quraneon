@@ -19,6 +19,9 @@ import {
   Building,
   CheckCircle,
   UserCheck,
+  GraduationCap,
+  Landmark,
+  AlertCircle,
   BarChart3,
   Loader2,
   ShieldAlert,
@@ -72,6 +75,17 @@ export default function AdminFinanceClient({
   );
 
   // Form State
+  const emptyPayoutDetails = {
+    bankName: "",
+    branchName: "",
+    accountHolderName: "",
+    accountNumber: "",
+    routingNumber: "",
+    mfsProvider: "",
+    mfsNumber: "",
+    otherGateway: "",
+  };
+
   const [formData, setFormData] = useState({
     categoryId: "",
     categoryName: "",
@@ -87,18 +101,29 @@ export default function AdminFinanceClient({
     recipientRole: "",
     recipientEmail: "",
     teacherId: "",
+    studentId: "",
+    courseTitle: "",
     recipientDepartment: "",
     recipientDesignation: "",
     salaryMonth: new Date().toISOString().slice(0, 7),
+    payoutDetails: emptyPayoutDetails,
   });
 
-  // Teacher Auto-Lookup state for Expense Voucher
+  // Teacher / Admin Auto-Lookup state for Expense Voucher
   const [teacherLookupQuery, setTeacherLookupQuery] = useState("");
   const [teacherLookupResults, setTeacherLookupResults] = useState([]);
   const [lookingUpTeacher, setLookingUpTeacher] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState(null);
 
+  // Student Auto-Lookup state for Income / Fee Collection
+  const [studentLookupQuery, setStudentLookupQuery] = useState("");
+  const [studentLookupResults, setStudentLookupResults] = useState([]);
+  const [lookingUpStudent, setLookingUpStudent] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [dueNoticeStudent, setDueNoticeStudent] = useState(null);
+
   const voucherPrintRef = useRef(null);
+  const dueNoticePrintRef = useRef(null);
 
   const formatMoney = (amount, currency = "BDT") => {
     const num = Number(amount || 0);
@@ -173,15 +198,33 @@ export default function AdminFinanceClient({
     setSelectedTeacher(teacher);
     setTeacherLookupResults([]);
     setTeacherLookupQuery(teacher.teacherId || teacher.email || teacher.name || "");
+    const pd = teacher.paymentDetails || {};
+    const autoPayout = {
+      bankName: pd.bankName || "",
+      branchName: pd.branchName || "",
+      accountHolderName: pd.accountHolderName || teacher.name || "",
+      accountNumber: pd.accountNumber || "",
+      routingNumber: pd.routingNumber || "",
+      mfsProvider: pd.mfsProvider || "",
+      mfsNumber: pd.mfsNumber || "",
+      otherGateway: pd.otherGateway || "",
+    };
+    const preferredMethod =
+      !autoPayout.accountNumber && autoPayout.mfsNumber
+        ? "Mobile Banking"
+        : "Bank Transfer";
+
     setFormData((prev) => ({
       ...prev,
       paidTo: teacher.name || prev.paidTo,
       recipientUserId: teacher._id || teacher.id || "",
-      recipientRole: "teacher",
+      recipientRole: teacher.role || "teacher",
       recipientEmail: teacher.email || "",
       teacherId: teacher.teacherId || "",
-      recipientDepartment: teacher.department || "",
+      recipientDepartment: teacher.department || teacher.teacherCategory || "",
       recipientDesignation: teacher.designation || "",
+      paymentMethod: preferredMethod,
+      payoutDetails: autoPayout,
     }));
     toast.success(
       t("finance.teacherLinked", {
@@ -203,6 +246,85 @@ export default function AdminFinanceClient({
       teacherId: "",
       recipientDepartment: "",
       recipientDesignation: "",
+      payoutDetails: emptyPayoutDetails,
+    }));
+  };
+
+  const handleLookupStudent = async (queryOverride) => {
+    const q = typeof queryOverride === "string" ? queryOverride : studentLookupQuery;
+    setLookingUpStudent(true);
+    try {
+      const monthParam = formData.salaryMonth || new Date().toISOString().slice(0, 7);
+      const res = await fetch(
+        buildApiUrl(
+          `/api/finance/lookup-student?q=${encodeURIComponent(q.trim())}&month=${encodeURIComponent(monthParam)}`
+        ),
+        { headers: buildClientAuthHeaders() }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        const list = Array.isArray(data.students) ? data.students : [];
+        setStudentLookupResults(list);
+        if (list.length === 1 && q.trim()) {
+          handleSelectStudent(list[0]);
+        } else if (list.length === 0) {
+          toast.info(t("finance.studentNotFound"));
+        }
+      } else {
+        toast.error(data.message || t("finance.serverError"));
+      }
+    } catch {
+      toast.error(t("finance.serverError"));
+    } finally {
+      setLookingUpStudent(false);
+    }
+  };
+
+  const handleSelectStudent = (student) => {
+    if (!student) return;
+    setSelectedStudent(student);
+    setStudentLookupResults([]);
+    setStudentLookupQuery(student.studentId || student.name || student.email || "");
+    const suggestedAmount =
+      Number(student.dueAmount) > 0
+        ? String(student.dueAmount)
+        : Number(student.expectedFee) > 0
+        ? String(student.expectedFee)
+        : "";
+    setFormData((prev) => ({
+      ...prev,
+      receivedFrom: student.name || prev.receivedFrom,
+      recipientUserId: student._id || "",
+      recipientRole: "student",
+      recipientEmail: student.email || "",
+      studentId: student.studentId || "",
+      courseTitle: student.courseTitle || "",
+      amount: suggestedAmount || prev.amount,
+      currency: student.currency || prev.currency || "BDT",
+      note:
+        prev.note ||
+        `${student.courseTitle || "Monthly Fee"} (${prev.salaryMonth || new Date().toISOString().slice(0, 7)})`,
+    }));
+    toast.success(
+      t("finance.studentLinked", {
+        name: student.name || "",
+        id: student.studentId || student.email || "",
+      })
+    );
+  };
+
+  const handleClearSelectedStudent = () => {
+    setSelectedStudent(null);
+    setStudentLookupQuery("");
+    setStudentLookupResults([]);
+    setFormData((prev) => ({
+      ...prev,
+      receivedFrom: "",
+      recipientUserId: "",
+      recipientRole: "",
+      recipientEmail: "",
+      studentId: "",
+      courseTitle: "",
     }));
   };
 
@@ -252,6 +374,9 @@ export default function AdminFinanceClient({
     setSelectedTeacher(null);
     setTeacherLookupQuery("");
     setTeacherLookupResults([]);
+    setSelectedStudent(null);
+    setStudentLookupQuery("");
+    setStudentLookupResults([]);
 
     setFormData({
       categoryId: defaultCat._id || "",
@@ -268,9 +393,12 @@ export default function AdminFinanceClient({
       recipientRole: "",
       recipientEmail: "",
       teacherId: "",
+      studentId: "",
+      courseTitle: "",
       recipientDepartment: "",
       recipientDesignation: "",
       salaryMonth: new Date().toISOString().slice(0, 7),
+      payoutDetails: emptyPayoutDetails,
     });
     setEntryModalOpen(true);
   };
@@ -306,6 +434,9 @@ export default function AdminFinanceClient({
         toast.success(data.message || t("finance.saveSuccess"));
         setEntryModalOpen(false);
         fetchTransactions();
+        if (data.transaction) {
+          setViewingVoucher(data.transaction);
+        }
       } else {
         toast.error(data.message || t("finance.saveFailed"));
       }
@@ -365,6 +496,11 @@ export default function AdminFinanceClient({
   const handlePrint = useReactToPrint({
     contentRef: voucherPrintRef,
     documentTitle: `Voucher-${viewingVoucher?.voucherNo || "Receipt"}`,
+  });
+
+  const handlePrintDueNotice = useReactToPrint({
+    contentRef: dueNoticePrintRef,
+    documentTitle: `Due-Reminder-${dueNoticeStudent?.studentId || dueNoticeStudent?.name || "Notice"}`,
   });
 
   return (
@@ -688,7 +824,161 @@ export default function AdminFinanceClient({
             </div>
 
             <form onSubmit={handleSaveTransaction} className="space-y-3 text-xs">
-              {/* Teacher Auto-Lookup Section (Expense Vouchers only) */}
+              {/* Student Auto-Lookup Section (Income / Fee Collection) */}
+              {entryType === "income" && (
+                <div className="rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
+                      <GraduationCap className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>{t("finance.studentLookupTitle")}</span>
+                    </span>
+                    {selectedStudent && (
+                      <button
+                        type="button"
+                        onClick={handleClearSelectedStudent}
+                        className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                      >
+                        {t("finance.clearBtn")}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={studentLookupQuery}
+                      onChange={(e) => setStudentLookupQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleLookupStudent();
+                        }
+                      }}
+                      placeholder={t("finance.lookupStudentPlaceholder")}
+                      className="flex-1 px-3 py-2 border border-emerald-300 dark:border-emerald-700/70 rounded-xl bg-white dark:bg-[#0B1730] text-xs text-[#072B66] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={lookingUpStudent}
+                      onClick={() => handleLookupStudent()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-60 shrink-0"
+                    >
+                      {lookingUpStudent ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Search className="w-3.5 h-3.5" />
+                      )}
+                      <span>{t("finance.searchBtn")}</span>
+                    </button>
+                  </div>
+
+                  {selectedStudent && (
+                    <div className="rounded-xl bg-white dark:bg-[#0B1730] border border-emerald-300 dark:border-emerald-700/70 p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-extrabold text-[#072B66] dark:text-white flex items-center gap-1.5">
+                            <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>{selectedStudent.name}</span>
+                            {selectedStudent.studentId && (
+                              <span dir="ltr" className="font-mono text-[10px] bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] px-1.5 py-0.5 rounded">
+                                {selectedStudent.studentId}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {selectedStudent.courseTitle || "—"} • <span dir="ltr">{selectedStudent.email}</span>
+                          </p>
+                        </div>
+                        {Number(selectedStudent.dueAmount) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setDueNoticeStudent(selectedStudent)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/60 px-2.5 py-1 text-[10px] font-bold transition cursor-pointer"
+                          >
+                            <AlertCircle className="w-3 h-3" />
+                            <span>{t("finance.dueNoticeLetterBtn")}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                        <div className="rounded-lg bg-[#F4F9FF] dark:bg-[#13264A] p-2">
+                          <span className="text-slate-500 dark:text-slate-400 block text-[10px]">{t("finance.expectedFee")}</span>
+                          <strong dir="ltr" className="text-[#072B66] dark:text-white">
+                            {formatMoney(selectedStudent.expectedFee, selectedStudent.currency)}
+                          </strong>
+                        </div>
+                        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 p-2">
+                          <span className="text-emerald-700 dark:text-emerald-300 block text-[10px]">{t("finance.paidFee")}</span>
+                          <strong dir="ltr" className="text-emerald-700 dark:text-emerald-400">
+                            {formatMoney(selectedStudent.paidAmount, selectedStudent.currency)}
+                          </strong>
+                        </div>
+                        <div className="rounded-lg bg-rose-50 dark:bg-rose-950/50 p-2">
+                          <span className="text-rose-700 dark:text-rose-300 block text-[10px]">{t("finance.dueFee")}</span>
+                          <strong dir="ltr" className="text-rose-700 dark:text-rose-400">
+                            {formatMoney(selectedStudent.dueAmount, selectedStudent.currency)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      {Array.isArray(selectedStudent.recentHistory) && selectedStudent.recentHistory.length > 0 && (
+                        <div className="pt-1.5 border-t border-slate-100 dark:border-[#1E3A6D]">
+                          <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                            {t("finance.recentFeeHistory")}
+                          </p>
+                          <div className="space-y-1 max-h-20 overflow-y-auto">
+                            {selectedStudent.recentHistory.slice(0, 4).map((h, i) => (
+                              <div key={i} className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-300">
+                                <span dir="ltr" className="font-mono">{h.voucherNo || h.date}</span>
+                                <span>{h.salaryMonth || h.date}</span>
+                                <span dir="ltr" className="font-bold text-emerald-700 dark:text-emerald-400">
+                                  {formatMoney(h.amount, h.currency)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {studentLookupResults.length > 0 && (
+                    <div className="max-h-36 overflow-y-auto space-y-1.5 pt-1">
+                      {studentLookupResults.map((st) => (
+                        <button
+                          key={st._id}
+                          type="button"
+                          onClick={() => handleSelectStudent(st)}
+                          className="w-full text-start rounded-lg bg-white dark:bg-[#0B1730] hover:bg-emerald-50 dark:hover:bg-[#162C54] border border-emerald-200 dark:border-[#244785] px-3 py-2 flex items-center justify-between gap-2 transition cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#072B66] dark:text-white truncate">
+                              {st.name}{" "}
+                              {st.studentId && (
+                                <span dir="ltr" className="font-mono text-[10px] text-[#0D47A1] dark:text-[#90CAF9]">
+                                  ({st.studentId})
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              {st.courseTitle || "—"} • {t("finance.dueFee")}:{" "}
+                              <span dir="ltr" className="font-bold text-rose-600 dark:text-rose-400">
+                                {formatMoney(st.dueAmount, st.currency)}
+                              </span>
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                            {t("finance.selectBtn")}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Teacher / Admin Auto-Lookup Section (Expense Vouchers only) */}
               {entryType === "expense" && (
                 <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -797,18 +1087,110 @@ export default function AdminFinanceClient({
                   )}
 
                   {selectedTeacher && (
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                        {t("finance.salaryMonthLabel")}
-                      </label>
-                      <input
-                        type="month"
-                        value={formData.salaryMonth}
-                        onChange={(e) =>
-                          setFormData({ ...formData, salaryMonth: e.target.value })
-                        }
-                        className="w-full p-2 border border-[#90CAF9] dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-xs text-[#072B66] dark:text-slate-100"
-                      />
+                    <div className="space-y-2.5 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                          {t("finance.salaryMonthLabel")}
+                        </label>
+                        <input
+                          type="month"
+                          value={formData.salaryMonth}
+                          onChange={(e) =>
+                            setFormData({ ...formData, salaryMonth: e.target.value })
+                          }
+                          className="w-full p-2 border border-[#90CAF9] dark:border-[#244785] rounded-xl bg-white dark:bg-[#0B1730] text-xs text-[#072B66] dark:text-slate-100"
+                        />
+                      </div>
+
+                      {/* Auto-Loaded Editable Bank / MFS Payout Details */}
+                      <div className="rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] p-3 space-y-2">
+                        <p className="text-[11px] font-extrabold text-[#072B66] dark:text-[#90CAF9] flex items-center gap-1.5">
+                          <Landmark className="w-3.5 h-3.5 text-[#2196F3]" />
+                          <span>{t("payroll.autoLoadedPaymentDetails")}</span>
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={formData.payoutDetails?.bankName || ""}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                payoutDetails: { ...formData.payoutDetails, bankName: e.target.value },
+                              })
+                            }
+                            placeholder={t("payroll.bankNamePlaceholder")}
+                            className="p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg bg-[#F8FBFF] dark:bg-[#13264A] text-[11px] text-slate-800 dark:text-slate-100"
+                          />
+                          <input
+                            type="text"
+                            value={formData.payoutDetails?.branchName || ""}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                payoutDetails: { ...formData.payoutDetails, branchName: e.target.value },
+                              })
+                            }
+                            placeholder={t("payroll.branchPlaceholder")}
+                            className="p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg bg-[#F8FBFF] dark:bg-[#13264A] text-[11px] text-slate-800 dark:text-slate-100"
+                          />
+                          <input
+                            type="text"
+                            value={formData.payoutDetails?.accountHolderName || ""}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                payoutDetails: {
+                                  ...formData.payoutDetails,
+                                  accountHolderName: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder={t("payroll.accountHolderPlaceholder")}
+                            className="p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg bg-[#F8FBFF] dark:bg-[#13264A] text-[11px] text-slate-800 dark:text-slate-100"
+                          />
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={formData.payoutDetails?.accountNumber || ""}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                payoutDetails: {
+                                  ...formData.payoutDetails,
+                                  accountNumber: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder={t("payroll.accountNoPlaceholder")}
+                            className="p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg bg-[#F8FBFF] dark:bg-[#13264A] text-[11px] font-mono text-slate-800 dark:text-slate-100"
+                          />
+                          <input
+                            type="text"
+                            value={formData.payoutDetails?.mfsProvider || ""}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                payoutDetails: { ...formData.payoutDetails, mfsProvider: e.target.value },
+                              })
+                            }
+                            placeholder={t("payroll.mfsProviderPlaceholder")}
+                            className="p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg bg-[#F8FBFF] dark:bg-[#13264A] text-[11px] text-slate-800 dark:text-slate-100"
+                          />
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={formData.payoutDetails?.mfsNumber || ""}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                payoutDetails: { ...formData.payoutDetails, mfsNumber: e.target.value },
+                              })
+                            }
+                            placeholder={t("payroll.mfsNumberPlaceholder")}
+                            className="p-2 border border-[#90CAF9]/60 dark:border-[#244785] rounded-lg bg-[#F8FBFF] dark:bg-[#13264A] text-[11px] font-mono text-slate-800 dark:text-slate-100"
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1126,21 +1508,67 @@ export default function AdminFinanceClient({
                 </table>
               </div>
 
-              {/* Signatures */}
-              <div className="pt-8 grid grid-cols-3 gap-4 text-center text-[10px] text-slate-600">
-                <div className="border-t border-slate-300 pt-1.5">
-                  <p className="font-bold text-slate-800">{t("vouchers.preparedBy")}</p>
-                  <p className="text-slate-500">
-                    {viewingVoucher.createdBy || t("vouchers.preparedByRole")}
-                  </p>
+              {/* Payout Account Details on Voucher (if saved) */}
+              {viewingVoucher.payoutDetails &&
+                (viewingVoucher.payoutDetails.bankName ||
+                  viewingVoucher.payoutDetails.accountNumber ||
+                  viewingVoucher.payoutDetails.mfsNumber) && (
+                  <div className="rounded-lg bg-[#F8FBFF] border border-[#90CAF9]/60 p-3 text-[11px] space-y-1">
+                    <p className="font-extrabold text-[#072B66]">{t("payroll.payoutDetailsHeading")}</p>
+                    <div className="grid grid-cols-2 gap-1.5 text-slate-700">
+                      {viewingVoucher.payoutDetails.bankName && (
+                        <span>
+                          <strong>{t("payroll.bankLabel")}:</strong> {viewingVoucher.payoutDetails.bankName}
+                          {viewingVoucher.payoutDetails.branchName
+                            ? ` (${viewingVoucher.payoutDetails.branchName})`
+                            : ""}
+                        </span>
+                      )}
+                      {viewingVoucher.payoutDetails.accountNumber && (
+                        <span dir="ltr" className="font-mono">
+                          <strong>A/C:</strong> {viewingVoucher.payoutDetails.accountNumber}
+                        </span>
+                      )}
+                      {viewingVoucher.payoutDetails.mfsNumber && (
+                        <span dir="ltr" className="font-mono">
+                          <strong>{viewingVoucher.payoutDetails.mfsProvider || "MFS"}:</strong>{" "}
+                          {viewingVoucher.payoutDetails.mfsNumber}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+              {/* Signatures & Official Seal */}
+              <div className="pt-6 grid grid-cols-3 gap-4 text-center text-[10px] text-slate-600 items-end">
+                <div>
+                  <div className="h-10" />
+                  <div className="border-t border-slate-300 pt-1.5">
+                    <p className="font-bold text-slate-800">{t("vouchers.preparedBy")}</p>
+                    <p className="text-slate-500">
+                      {viewingVoucher.createdBy || t("vouchers.preparedByRole")}
+                    </p>
+                  </div>
                 </div>
-                <div className="border-t border-slate-300 pt-1.5">
-                  <p className="font-bold text-slate-800">{t("vouchers.verifiedBy")}</p>
-                  <p className="text-slate-500">{t("vouchers.verifiedByRole")}</p>
+                <div className="flex flex-col items-center">
+                  <div className="w-16 h-16 rounded-full border-2 border-dashed border-[#0D47A1]/45 flex items-center justify-center text-[8px] font-black uppercase tracking-wider text-[#0D47A1]/65 leading-tight px-1 mb-1">
+                    {siteConfig.identity.name.shortEn}
+                  </div>
+                  <div className="w-full border-t border-slate-300 pt-1.5">
+                    <p className="font-bold text-slate-800">{t("payroll.officialSeal")}</p>
+                    <p className="text-slate-500">{t("vouchers.verifiedByRole")}</p>
+                  </div>
                 </div>
-                <div className="border-t border-slate-300 pt-1.5">
-                  <p className="font-bold text-slate-800">{t("vouchers.approvedBy")}</p>
-                  <p className="text-slate-500">{t("vouchers.approvedByRole")}</p>
+                <div>
+                  <div className="h-10 flex items-end justify-center pb-1">
+                    <span className="font-serif italic text-sm text-[#072B66]">
+                      {siteConfig.identity.leadership.chairman.nameEn}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-300 pt-1.5">
+                    <p className="font-bold text-slate-800">{t("payroll.authorizedSignature")}</p>
+                    <p className="text-slate-500">{t("vouchers.approvedByRole")}</p>
+                  </div>
                 </div>
               </div>
 
@@ -1158,6 +1586,134 @@ export default function AdminFinanceClient({
               >
                 {t("vouchers.closeBtn")}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PRINTABLE STUDENT FEE DUE REMINDER NOTICE MODAL */}
+      {dueNoticeStudent && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setDueNoticeStudent(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] space-y-4 max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E3A6D] pb-3 print:hidden">
+              <span className="text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                <FileText className="w-4 h-4" />
+                <span>{t("finance.dueNoticeTitle")}</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrintDueNotice}
+                  className="btn-primary py-1.5 px-3.5 text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{t("vouchers.printBtn")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDueNoticeStudent(null)}
+                  className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              ref={dueNoticePrintRef}
+              dir={dir}
+              className="p-6 bg-white border-2 border-slate-300 rounded-xl space-y-4 text-slate-800 print:border-none print:rounded-none print:p-8"
+            >
+              <div className="text-center border-b-2 border-[#0D47A1] pb-3 space-y-1">
+                <h2 className="text-lg font-black text-[#0D47A1]">{voucherHeaderPrimary}</h2>
+                <p className="text-xs font-semibold text-slate-600">{voucherHeaderSecondary}</p>
+                <span className="inline-block mt-1 px-3 py-0.5 rounded-full bg-rose-50 border border-rose-300 text-rose-700 text-xs font-extrabold">
+                  {t("finance.dueNoticeBadge")}
+                </span>
+              </div>
+
+              <div className="flex justify-between text-xs">
+                <div>
+                  <p className="font-bold text-[#072B66]">{t("finance.dueNoticeGuardianGreeting")}</p>
+                  <p className="text-slate-600 mt-0.5">
+                    <strong>{t("finance.feeColStudentId")}:</strong> {dueNoticeStudent.name}{" "}
+                    {dueNoticeStudent.studentId ? `(${dueNoticeStudent.studentId})` : ""}
+                  </p>
+                  <p className="text-slate-600">
+                    <strong>{t("finance.feeColCourse")}:</strong> {dueNoticeStudent.courseTitle || "—"}
+                  </p>
+                </div>
+                <div className="text-end text-slate-600">
+                  <p>
+                    <strong>{t("vouchers.date")}:</strong>{" "}
+                    <span dir="ltr">{new Date().toISOString().split("T")[0]}</span>
+                  </p>
+                  <p>
+                    <strong>{t("vouchers.billingMonth")}:</strong>{" "}
+                    <span dir="ltr">{formData.salaryMonth || new Date().toISOString().slice(0, 7)}</span>
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-700 leading-relaxed">
+                {t("finance.dueNoticeBody")}
+              </p>
+
+              <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
+                <table className="w-full text-start">
+                  <thead className="bg-[#E3F2FD] text-[#0D47A1] font-bold">
+                    <tr>
+                      <th className="p-2.5 text-start">{t("finance.expectedFee")}</th>
+                      <th className="p-2.5 text-start">{t("finance.paidFee")}</th>
+                      <th className="p-2.5 text-end">{t("finance.dueFee")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="font-bold">
+                      <td className="p-2.5" dir="ltr">
+                        {formatMoney(dueNoticeStudent.expectedFee, dueNoticeStudent.currency)}
+                      </td>
+                      <td className="p-2.5 text-emerald-700" dir="ltr">
+                        {formatMoney(dueNoticeStudent.paidAmount, dueNoticeStudent.currency)}
+                      </td>
+                      <td className="p-2.5 text-end text-rose-700 text-sm font-black" dir="ltr">
+                        {formatMoney(dueNoticeStudent.dueAmount, dueNoticeStudent.currency)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pt-6 grid grid-cols-2 gap-6 text-center text-[10px] text-slate-600 items-end">
+                <div className="flex flex-col items-center">
+                  <div className="w-16 h-16 rounded-full border-2 border-dashed border-[#0D47A1]/45 flex items-center justify-center text-[8px] font-black uppercase tracking-wider text-[#0D47A1]/65 leading-tight px-1 mb-1">
+                    {siteConfig.identity.name.shortEn}
+                  </div>
+                  <div className="w-full border-t border-slate-300 pt-1 font-bold">
+                    {t("payroll.officialSeal")}
+                  </div>
+                </div>
+                <div>
+                  <div className="h-10 flex items-end justify-center pb-1">
+                    <span className="font-serif italic text-sm text-[#072B66]">
+                      {siteConfig.identity.leadership.chairman.nameEn}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-300 pt-1 font-bold">
+                    {t("payroll.authorizedSignature")}
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-center text-[9px] text-slate-400 pt-2 border-t border-slate-100">
+                {siteConfig.contact.email} • {siteConfig.contact.phoneDisplay}
+              </p>
             </div>
           </div>
         </div>

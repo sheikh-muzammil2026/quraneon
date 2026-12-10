@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { toast } from "react-toastify";
 import {
   MessageSquare,
@@ -103,6 +103,10 @@ export default function MessagesClient({
   const [sending, setSending] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [attachment, setAttachment] = useState(null);
+  const [typingUsers, setTypingUsers] = useState([]);
+  const lastTypingSentAtRef = useRef(0);
+  const typingStopTimerRef = useRef(null);
+  const isSelfTypingRef = useRef(false);
 
   // Modals
   const [newChatModalOpen, setNewChatModalOpen] = useState(false);
@@ -321,6 +325,20 @@ export default function MessagesClient({
           knownIds: new Set(nextMessages.map((m) => String(m.id || m._id || "")).filter(Boolean)),
         };
         setMessages(nextMessages);
+        setTypingUsers(Array.isArray(data.typingUsers) ? data.typingUsers : []);
+        if (data.conversation?.recipient) {
+          setActiveConversation((prev) =>
+            prev && String(prev.id) === convKey
+              ? {
+                  ...prev,
+                  recipient: {
+                    ...(prev.recipient || {}),
+                    ...data.conversation.recipient,
+                  },
+                }
+              : prev
+          );
+        }
       }
     } catch (err) {
       if (!silent) console.error("Error loading messages:", err);
@@ -344,6 +362,49 @@ export default function MessagesClient({
     }
   };
 
+  const sendTypingSignal = useCallback((convId, isTyping) => {
+    if (!convId) return;
+    isSelfTypingRef.current = isTyping;
+    fetch(buildApiUrl(`/api/messages/${convId}/typing`), {
+      method: "POST",
+      headers: buildClientAuthHeaders(),
+      body: JSON.stringify({ isTyping }),
+    }).catch(() => {});
+  }, []);
+
+  const notifyTypingActivity = useCallback(
+    (nextText) => {
+      const convId = activeConversation?.id;
+      if (!convId) return;
+
+      const hasText = Boolean(String(nextText || "").trim());
+      if (!hasText) {
+        if (typingStopTimerRef.current) {
+          clearTimeout(typingStopTimerRef.current);
+          typingStopTimerRef.current = null;
+        }
+        if (isSelfTypingRef.current) {
+          sendTypingSignal(convId, false);
+        }
+        return;
+      }
+
+      const now = new Date().getTime();
+      if (!isSelfTypingRef.current || now - lastTypingSentAtRef.current > 2500) {
+        lastTypingSentAtRef.current = now;
+        sendTypingSignal(convId, true);
+      }
+
+      if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = setTimeout(() => {
+        if (isSelfTypingRef.current) {
+          sendTypingSignal(convId, false);
+        }
+      }, 3000);
+    },
+    [activeConversation?.id, sendTypingSignal]
+  );
+
   useEffect(() => {
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
@@ -352,13 +413,21 @@ export default function MessagesClient({
           fetchMessages(activeConversation.id, true);
         }
       }
-    }, 4500);
+    }, 2500);
 
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversation?.id]);
 
   const handleSelectConversation = (conv) => {
+    if (activeConversation?.id && isSelfTypingRef.current) {
+      sendTypingSignal(activeConversation.id, false);
+    }
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    setTypingUsers(Array.isArray(conv.typingUsers) ? conv.typingUsers : []);
     setActiveConversation(conv);
     setMobileShowChat(true);
     isNearBottomRef.current = true;
@@ -412,6 +481,12 @@ export default function MessagesClient({
 
     const textToSend = inputText.trim();
     const attachmentToSend = attachment;
+
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    isSelfTypingRef.current = false;
 
     setInputText("");
     setAttachment(null);
@@ -853,9 +928,15 @@ export default function MessagesClient({
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex-1 min-w-0">
-                          {conv.lastMessage?.text || t("messages.startChatHint")}
-                        </p>
+                        {conv.isRecipientTyping ? (
+                          <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 truncate flex-1 min-w-0 animate-pulse">
+                            {t("presence.typing")}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex-1 min-w-0">
+                            {conv.lastMessage?.text || t("messages.startChatHint")}
+                          </p>
+                        )}
                         <span
                           className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${roleMeta.badgeClass}`}
                         >
@@ -940,7 +1021,11 @@ export default function MessagesClient({
                       <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785] shrink-0">
                         {getRoleLabel(activeConversation.recipient?.role)}
                       </span>
-                      {activeConversation.recipient?.isOnline ? (
+                      {typingUsers.length > 0 ? (
+                        <span className="text-[10px] font-bold text-[#2196F3] dark:text-sky-400 flex items-center gap-1 shrink-0 animate-pulse">
+                          <span>{t("presence.typing")}</span>
+                        </span>
+                      ) : activeConversation.recipient?.isOnline ? (
                         <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 shrink-0">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                           <span>{t("messages.online")}</span>
@@ -1201,6 +1286,25 @@ export default function MessagesClient({
                     </p>
                   </div>
                 )}
+                {typingUsers.length > 0 && (
+                  <div className="flex items-center gap-2 justify-start pt-1">
+                    <div className="inline-flex items-center gap-2 rounded-2xl rounded-es-xs bg-white dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] px-3.5 py-2 shadow-xs">
+                      <span className="flex items-center gap-1" aria-hidden="true">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#2196F3] animate-bounce [animation-delay:0ms]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#2196F3] animate-bounce [animation-delay:150ms]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#2196F3] animate-bounce [animation-delay:300ms]" />
+                      </span>
+                      <span className="text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                        {t("presence.userIsTyping", {
+                          name:
+                            typingUsers[0]?.name ||
+                            activeConversation.recipient?.name ||
+                            t("messages.defaultUser"),
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -1327,7 +1431,15 @@ export default function MessagesClient({
                   <textarea
                     rows={1}
                     value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
+                    onChange={(e) => {
+                      setInputText(e.target.value);
+                      notifyTypingActivity(e.target.value);
+                    }}
+                    onBlur={() => {
+                      if (activeConversation?.id && isSelfTypingRef.current) {
+                        sendTypingSignal(activeConversation.id, false);
+                      }
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();

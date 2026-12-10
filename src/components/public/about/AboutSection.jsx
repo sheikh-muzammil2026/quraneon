@@ -320,7 +320,7 @@ export default function AboutSection({ isFullPage = true }) {
       {/* MAIN CONTENT SECTIONS */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-16 sm:space-y-20">
         {/* SECTION 1: INTRODUCTION */}
-        <section className="space-y-8">
+        <section id="introduction" className="space-y-8 scroll-mt-24">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
             <div className="space-y-2.5 max-w-2xl">
               <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs">
@@ -430,7 +430,7 @@ export default function AboutSection({ isFullPage = true }) {
         </section>
 
         {/* SECTION 2: VISION & MISSION */}
-        <section className="space-y-8">
+        <section id="vision-mission" className="space-y-8 scroll-mt-24">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
             <div className="space-y-2.5">
               <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs">
@@ -584,7 +584,7 @@ export default function AboutSection({ isFullPage = true }) {
         </section>
 
         {/* SECTION 3: CORE VALUES */}
-        <section className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 sm:p-8 lg:p-10 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 space-y-8">
+        <section id="core-values" className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 sm:p-8 lg:p-10 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 space-y-8 scroll-mt-24">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full bg-[#F4F9FF] dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
@@ -640,7 +640,7 @@ export default function AboutSection({ isFullPage = true }) {
         </section>
 
         {/* SECTION 4: FUTURE ROADMAP */}
-        <section className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 sm:p-8 lg:p-10 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 space-y-8">
+        <section id="roadmap" className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 sm:p-8 lg:p-10 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 space-y-8 scroll-mt-24">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full bg-[#F4F9FF] dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">

@@ -110,7 +110,7 @@ export default function TeachingMethodology() {
   const secondaryPillars = philosophyPillars.filter((p) => !p.isSpotlight);
 
   return (
-    <section className="relative overflow-hidden py-16 sm:py-20 bg-gradient-to-b from-[#F4F9FF] via-white to-[#E3F2FD]/50 dark:from-[#0B1730] dark:via-[#081226] dark:to-[#0F1F3D] border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] font-bornomala transition-colors duration-200">
+    <section id="teaching-methodology" className="relative overflow-hidden py-16 sm:py-20 bg-gradient-to-b from-[#F4F9FF] via-white to-[#E3F2FD]/50 dark:from-[#0B1730] dark:via-[#081226] dark:to-[#0F1F3D] border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] font-bornomala transition-colors duration-200 scroll-mt-24">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 end-12 h-80 w-80 rounded-full bg-[#2196F3]/10 blur-3xl"

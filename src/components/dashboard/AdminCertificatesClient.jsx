@@ -15,9 +15,15 @@ import {
   RectangleVertical,
   Search,
   CheckCircle2,
+  Save,
+  Trash2,
+  ExternalLink,
+  Loader2,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
+import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 import CertificateTemplate from "@/components/dashboard/CertificateTemplate";
 
@@ -40,6 +46,8 @@ function getTodayIsoDate() {
 export default function AdminCertificatesClient({
   initialEnrollments = [],
   initialStudents = [],
+  initialCertificates = [],
+  initialNextSerial = "",
 }) {
   const { lang, t, formatNumber } = useLanguage();
   const certificateRef = useRef(null);
@@ -48,6 +56,15 @@ export default function AdminCertificatesClient({
   const defaultToday = useMemo(() => getTodayIsoDate(), []);
 
   const [orientation, setOrientation] = useState("landscape"); // "landscape" | "portrait"
+  const [issuedCertificates, setIssuedCertificates] = useState(
+    Array.isArray(initialCertificates) ? initialCertificates : []
+  );
+  const [nextSerialPreview, setNextSerialPreview] = useState(
+    initialNextSerial || `${siteConfig.certificates.idPrefix}-CERT-${new Date().getFullYear()}-0001`
+  );
+  const [issuing, setIssuing] = useState(false);
+  const [deletingCertId, setDeletingCertId] = useState(null);
+  const [registrySearch, setRegistrySearch] = useState("");
   const students = useMemo(() => {
     const merged = [];
     const seenKeys = new Set();
@@ -111,15 +128,23 @@ export default function AdminCertificatesClient({
 
   const [formData, setFormData] = useState(() => ({
     studentName: "",
+    studentNameAr: "",
     fatherName: "",
     motherName: "",
     studentId: "0401",
+    studentEmail: "",
     courseName: siteConfig.courses[0]?.titleEn || "",
+    courseNameAr: "برنامج القرآن الكريم والعلوم الإسلامية",
     completionDate: defaultToday,
     grade: GRADE_PRESETS[0],
-    certificateId: `${siteConfig.certificates.idPrefix}-${new Date().getFullYear()}-0401`,
-    certificateHeading: "",
+    gradeAr: "ممتاز مع مرتبة الشرف",
+    certificateId:
+      initialNextSerial ||
+      `${siteConfig.certificates.idPrefix}-CERT-${new Date().getFullYear()}-0001`,
+    certificateHeading: "CERTIFICATE OF COMPLETION",
+    certificateHeadingAr: "شهادة إتمام وتقدير",
     citationText: "",
+    citationTextAr: "",
     signatoryName: siteConfig.identity.leadership.chairman.nameEn,
     signatoryRole: `${siteConfig.identity.leadership.chairman.roleEn} / Principal`,
     coordinatorName: "Academic Controller",
@@ -151,12 +176,108 @@ export default function AdminCertificatesClient({
       fatherName: found.fatherName || "",
       motherName: found.motherName || "",
       studentId: found.studentId || prev.studentId,
+      studentEmail: found.email || "",
       courseName: found.courseName || prev.courseName,
-      certificateId: `${siteConfig.certificates.idPrefix}-${year}-${idToken || "CERT"}`,
+      certificateId: nextSerialPreview || `${siteConfig.certificates.idPrefix}-CERT-${year}-${idToken || "0001"}`,
     }));
 
     toast.success(t("certificates.autoFilledToast", { name: found.name }));
   };
+
+  const handleIssueAndPersist = async () => {
+    if (!formData.studentName.trim()) {
+      toast.error(t("certificates.errStudentNameReq"));
+      return;
+    }
+    setIssuing(true);
+    try {
+      const res = await fetch(buildApiUrl("/api/certificates"), {
+        method: "POST",
+        headers: buildClientAuthHeaders(),
+        body: JSON.stringify({ ...formData, orientation }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success && json.certificate) {
+        const saved = json.certificate;
+        setIssuedCertificates((prev) => [saved, ...prev]);
+        if (json.nextSerialPreview) setNextSerialPreview(json.nextSerialPreview);
+        setFormData((prev) => ({
+          ...prev,
+          certificateId: saved.serialNumber,
+          serialNumber: saved.serialNumber,
+        }));
+        toast.success(
+          t("certificates.issuedSavedToast", { serial: saved.serialNumber })
+        );
+      } else {
+        toast.error(json.message || t("finance.serverError"));
+      }
+    } catch {
+      toast.error(t("finance.serverError"));
+    } finally {
+      setIssuing(false);
+    }
+  };
+
+  const handleDeleteIssued = async (certId) => {
+    setDeletingCertId(certId);
+    try {
+      const res = await fetch(buildApiUrl(`/api/certificates/${certId}`), {
+        method: "DELETE",
+        headers: buildClientAuthHeaders(),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        setIssuedCertificates((prev) => prev.filter((c) => c._id !== certId));
+        toast.success(t("certificates.deletedToast"));
+      } else {
+        toast.error(json.message || t("finance.serverError"));
+      }
+    } catch {
+      toast.error(t("finance.serverError"));
+    } finally {
+      setDeletingCertId(null);
+    }
+  };
+
+  const handleLoadIssuedToPreview = (cert) => {
+    setOrientation(cert.orientation === "portrait" ? "portrait" : "landscape");
+    setFormData({
+      studentName: cert.studentName || "",
+      studentNameAr: cert.studentNameAr || "",
+      fatherName: cert.fatherName || "",
+      motherName: cert.motherName || "",
+      studentId: cert.studentId || "",
+      studentEmail: cert.studentEmail || "",
+      courseName: cert.courseName || "",
+      courseNameAr: cert.courseNameAr || "",
+      completionDate: cert.completionDate || defaultToday,
+      grade: cert.grade || GRADE_PRESETS[0],
+      gradeAr: cert.gradeAr || "ممتاز مع مرتبة الشرف",
+      certificateId: cert.serialNumber || cert.certificateId || "",
+      serialNumber: cert.serialNumber || cert.certificateId || "",
+      certificateHeading: cert.certificateHeading || "CERTIFICATE OF COMPLETION",
+      certificateHeadingAr: cert.certificateHeadingAr || "شهادة إتمام وتقدير",
+      citationText: cert.citationText || "",
+      citationTextAr: cert.citationTextAr || "",
+      signatoryName: cert.signatoryName || siteConfig.identity.leadership.chairman.nameEn,
+      signatoryRole: cert.signatoryRole || `${siteConfig.identity.leadership.chairman.roleEn} / Principal`,
+      coordinatorName: cert.coordinatorName || "Academic Controller",
+    });
+    toast.info(t("certificates.loadedForReprint", { serial: cert.serialNumber }));
+  };
+
+  const filteredRegistry = useMemo(() => {
+    const q = registrySearch.trim().toLowerCase();
+    if (!q) return issuedCertificates;
+    return issuedCertificates.filter(
+      (c) =>
+        String(c.serialNumber || "").toLowerCase().includes(q) ||
+        String(c.studentName || "").toLowerCase().includes(q) ||
+        String(c.studentId || "").toLowerCase().includes(q) ||
+        String(c.courseName || "").toLowerCase().includes(q)
+    );
+  }, [issuedCertificates, registrySearch]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -388,16 +509,30 @@ export default function AdminCertificatesClient({
             </div>
 
             <div className="space-y-3.5">
-              <div>
-                <label className="form-label">{t("certificates.studentFullNameLabel")}</label>
-                <input
-                  name="studentName"
-                  type="text"
-                  value={formData.studentName}
-                  onChange={handleChange}
-                  placeholder={t("certificates.studentNamePlaceholder")}
-                  className="form-input"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">{t("certificates.studentFullNameLabel")}</label>
+                  <input
+                    name="studentName"
+                    type="text"
+                    value={formData.studentName}
+                    onChange={handleChange}
+                    placeholder={t("certificates.studentNamePlaceholder")}
+                    className="form-input"
+                  />
+                </div>
+                <div>
+                  <label className="form-label">{t("certificates.studentNameArLabel")}</label>
+                  <input
+                    name="studentNameAr"
+                    type="text"
+                    dir="rtl"
+                    value={formData.studentNameAr || ""}
+                    onChange={handleChange}
+                    placeholder={t("certificates.studentNameArPh")}
+                    className="form-input font-arabic"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -462,40 +597,68 @@ export default function AdminCertificatesClient({
                 </div>
               </div>
 
-              <div>
-                <label className="form-label">{t("certificates.courseClassLabel")}</label>
-                <input
-                  name="courseName"
-                  list="qk-course-presets"
-                  type="text"
-                  value={formData.courseName}
-                  onChange={handleChange}
-                  placeholder={t("certificates.courseClassPlaceholder")}
-                  className="form-input"
-                />
-                <datalist id="qk-course-presets">
-                  {courseOptions.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">{t("certificates.courseClassLabel")}</label>
+                  <input
+                    name="courseName"
+                    list="qk-course-presets"
+                    type="text"
+                    value={formData.courseName}
+                    onChange={handleChange}
+                    placeholder={t("certificates.courseClassPlaceholder")}
+                    className="form-input"
+                  />
+                  <datalist id="qk-course-presets">
+                    {courseOptions.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="form-label">{t("certificates.courseNameArLabel")}</label>
+                  <input
+                    name="courseNameAr"
+                    type="text"
+                    dir="rtl"
+                    value={formData.courseNameAr || ""}
+                    onChange={handleChange}
+                    placeholder={t("certificates.courseNameArPh")}
+                    className="form-input font-arabic"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="form-label">{t("certificates.gradeLabel")}</label>
-                <input
-                  name="grade"
-                  list="qk-grade-presets"
-                  type="text"
-                  value={formData.grade}
-                  onChange={handleChange}
-                  placeholder={t("certificates.gradePlaceholder")}
-                  className="form-input"
-                />
-                <datalist id="qk-grade-presets">
-                  {GRADE_PRESETS.map((g) => (
-                    <option key={g} value={g} />
-                  ))}
-                </datalist>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">{t("certificates.gradeLabel")}</label>
+                  <input
+                    name="grade"
+                    list="qk-grade-presets"
+                    type="text"
+                    value={formData.grade}
+                    onChange={handleChange}
+                    placeholder={t("certificates.gradePlaceholder")}
+                    className="form-input"
+                  />
+                  <datalist id="qk-grade-presets">
+                    {GRADE_PRESETS.map((g) => (
+                      <option key={g} value={g} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="form-label">{t("certificates.gradeArLabel")}</label>
+                  <input
+                    name="gradeAr"
+                    type="text"
+                    dir="rtl"
+                    value={formData.gradeAr || ""}
+                    onChange={handleChange}
+                    placeholder={t("certificates.gradeArPh")}
+                    className="form-input font-arabic"
+                  />
+                </div>
               </div>
 
               <div>
@@ -544,14 +707,29 @@ export default function AdminCertificatesClient({
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={onTriggerPrint}
-                className="btn-primary w-full py-3 text-xs sm:text-sm rounded-xl"
-              >
-                <Printer className="w-4 h-4" />
-                <span>{t("certificates.printFullBtn")}</span>
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={issuing}
+                  onClick={handleIssueAndPersist}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold w-full py-3 px-4 text-xs rounded-xl inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+                >
+                  {issuing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  <span>{t("certificates.issuePersistBtn")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onTriggerPrint}
+                  className="btn-primary w-full py-3 text-xs rounded-xl"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>{t("certificates.printFullBtn")}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -593,6 +771,106 @@ export default function AdminCertificatesClient({
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Persisted Issued Certificates Registry */}
+      <div className="card-white p-5! space-y-4 print:hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-[#0D47A1] dark:text-white flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span>
+                {t("certificates.registryTitle")} ({formatNumber(issuedCertificates.length)})
+              </span>
+            </h2>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {t("certificates.registrySubtitle")}
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={registrySearch}
+              onChange={(e) => setRegistrySearch(e.target.value)}
+              placeholder={t("certificates.registrySearchPh")}
+              className="form-input ps-8 py-2 text-xs"
+            />
+          </div>
+        </div>
+
+        {filteredRegistry.length === 0 ? (
+          <p className="text-xs text-center text-slate-500 dark:text-slate-400 py-8">
+            {t("certificates.registryEmpty")}
+          </p>
+        ) : (
+          <div className="overflow-x-auto border border-[#90CAF9]/45 dark:border-[#1E3A6D] rounded-xl">
+            <table className="w-full text-start text-xs">
+              <thead className="bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] font-bold">
+                <tr>
+                  <th className="p-3 text-start">{t("certificates.colSerial")}</th>
+                  <th className="p-3 text-start">{t("certificates.colStudent")}</th>
+                  <th className="p-3 text-start">{t("certificates.colCourse")}</th>
+                  <th className="p-3 text-start">{t("certificates.colDate")}</th>
+                  <th className="p-3 text-end">{t("common.actions")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-[#1E3A6D]/70">
+                {filteredRegistry.map((cert) => (
+                  <tr key={cert._id} className="hover:bg-[#F8FBFF] dark:hover:bg-[#13264A]/60">
+                    <td className="p-3 font-mono font-extrabold text-[#0D47A1] dark:text-[#90CAF9]" dir="ltr">
+                      {cert.serialNumber}
+                    </td>
+                    <td className="p-3">
+                      <span className="font-bold text-[#072B66] dark:text-white block">
+                        {cert.studentName}
+                      </span>
+                      {cert.studentId && (
+                        <span dir="ltr" className="text-[10px] font-mono text-slate-500">
+                          ID: {cert.studentId}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3 text-slate-700 dark:text-slate-300">
+                      {cert.courseName || "—"}
+                    </td>
+                    <td className="p-3 font-mono text-[11px] text-slate-500" dir="ltr">
+                      {cert.completionDate || cert.issuedAt}
+                    </td>
+                    <td className="p-3 text-end">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleLoadIssuedToPreview(cert)}
+                          className="px-2.5 py-1 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#0D47A1] hover:text-white text-[11px] font-bold transition cursor-pointer"
+                        >
+                          {t("certificates.loadPrintBtn")}
+                        </button>
+                        <Link
+                          href={`/verify/${encodeURIComponent(cert.serialNumber)}`}
+                          target="_blank"
+                          className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition"
+                          title={t("idCard.openVerifyLink")}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={deletingCertId === cert._id}
+                          onClick={() => handleDeleteIssued(cert._id)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                          title={t("common.delete")}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

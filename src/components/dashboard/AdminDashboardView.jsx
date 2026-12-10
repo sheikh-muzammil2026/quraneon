@@ -25,6 +25,7 @@ import { getCurrentUser } from "@/lib/store";
 import { deleteUserAction } from "@/app/actions/userActions";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
+import OnlineStatusDot, { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
 
 export default function AdminDashboardView({
   section = "overview",
@@ -48,6 +49,7 @@ export default function AdminDashboardView({
   initialTeacherLeaves = [],
 }) {
   const { lang, t, formatNumber } = useLanguage();
+  const { isUserOnlineNow, onlineCount } = useOnlinePresence(true);
   const activeTab = section;
   const currentUser = sessionUser;
   const [loadingUsers, setLoadingUsers] = useState(false);
@@ -467,6 +469,60 @@ export default function AdminDashboardView({
         </div>
       </div>
 
+      {/* Live Presence, Approved Leave Days & Missed Classes Summary Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="card-white-sm flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+              {t("attendanceCounters.onlineUsersNow")}
+            </p>
+            <h3 className="text-xl font-black text-emerald-700 dark:text-emerald-400 mt-0.5">
+              {formatNumber(onlineCount || stats.onlineUsersCount || 0)}
+            </h3>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>{t("presence.online")}</span>
+          </span>
+        </div>
+
+        <div className="card-white-sm space-y-0.5">
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+            {t("attendanceCounters.instituteLeaveDays")}
+          </p>
+          <h3 className="text-xl font-black text-amber-700 dark:text-amber-400">
+            {formatNumber(stats.totalApprovedLeaveDays || 0)}{" "}
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              {t("attendanceCounters.daysUnit")}
+            </span>
+          </h3>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {t("attendanceCounters.teacherStudentSplit", {
+              teachers: formatNumber(stats.teacherApprovedLeaveDays || 0),
+              students: formatNumber(stats.studentApprovedLeaveDays || 0),
+            })}
+          </p>
+        </div>
+
+        <div className="card-white-sm space-y-0.5">
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+            {t("attendanceCounters.instituteMissedClasses")}
+          </p>
+          <h3 className="text-xl font-black text-rose-700 dark:text-rose-400">
+            {formatNumber(stats.totalMissedClasses || 0)}{" "}
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              {t("attendanceCounters.classesUnit")}
+            </span>
+          </h3>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {t("attendanceCounters.teacherStudentSplit", {
+              teachers: formatNumber(stats.teacherMissedClasses || 0),
+              students: formatNumber(stats.studentMissedClasses || 0),
+            })}
+          </p>
+        </div>
+      </div>
+
       {/* Tab 1: Courses Management */}
       {activeTab === "overview" && (
         <div id="courses" className="space-y-4">
@@ -633,7 +689,34 @@ export default function AdminDashboardView({
                     return (
                       <tr key={userId} className="hover:bg-[#E3F2FD]/20 dark:hover:bg-[#13264A]">
                         <td className="table-td font-semibold text-[#0D47A1] dark:text-white">
-                          {u.name}
+                          <div className="flex items-center gap-2">
+                            <div className="relative shrink-0">
+                              {u.image ? (
+                                <img
+                                  src={u.image}
+                                  alt={u.name}
+                                  className="w-7 h-7 rounded-full object-cover border border-[#90CAF9]"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] font-bold text-[11px] flex items-center justify-center border border-[#90CAF9]/70 dark:border-[#244785]">
+                                  {u.name ? u.name.charAt(0).toUpperCase() : "U"}
+                                </div>
+                              )}
+                              <OnlineStatusDot
+                                isOnline={isUserOnlineNow(u)}
+                                size="xs"
+                                className="absolute -bottom-0.5 -end-0.5"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="block truncate">{u.name}</span>
+                              {["student", "teacher"].includes(String(u.role || "").toLowerCase()) && u.attendanceMetrics && (
+                                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
+                                  {t("attendanceCounters.approvedLeaveDays")}: {formatNumber(u.attendanceMetrics.approvedLeaveDays || 0)} &bull; {t("attendanceCounters.missedClasses")}: {formatNumber(u.attendanceMetrics.missedClasses || 0)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </td>
                         <td className="table-td text-slate-600 dark:text-slate-300" dir="ltr">
                           {u.email}

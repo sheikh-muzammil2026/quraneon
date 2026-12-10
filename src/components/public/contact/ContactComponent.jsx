@@ -184,7 +184,7 @@ export default function ContactComponent({
       </section>
 
       {/* OVERLAPPING FLOATING CONTACT CHANNEL CARDS */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20">
+      <div id="contact-channels" className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20 scroll-mt-28">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <a
             href={`mailto:${contactInfo.email}`}
@@ -258,7 +258,7 @@ export default function ContactComponent({
       </div>
 
       {/* MAIN 12-COLUMN BENTO SECTION */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-10">
+      <div id="contact-form" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-10 scroll-mt-24">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
           <div className="space-y-2.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs">

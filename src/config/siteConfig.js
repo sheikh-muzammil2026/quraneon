@@ -49,7 +49,7 @@ export const siteConfig = {
     },
     description: {
       bn: `${BRAND_BN} (${BRAND_EN}) একটি আন্তর্জাতিক অনলাইনভিত্তিক ইসলামিক শিক্ষাপ্রতিষ্ঠান। পবিত্র কুরআন ও সুন্নাহর আলোকে বিশুদ্ধ ইসলামিক জ্ঞান প্রচার, নৈতিক ও চারিত্রিক উৎকর্ষ সাধন এবং বিশ্বব্যাপী মুসলিম জনগোষ্ঠীর জন্য মানসম্মত দ্বীনি শিক্ষার সুযোগ সৃষ্টি করাই এ প্রতিষ্ঠানের মূল উদ্দেশ্য। শিশু-কিশোর, তরুণ-তরুণী, প্রাপ্তবয়স্ক এবং উচ্চশিক্ষায় অধ্যয়নরত শিক্ষার্থীদের জন্য বয়স, যোগ্যতা ও প্রয়োজন অনুযায়ী বিভিন্ন স্তরের শিক্ষাকার্যক্রম পরিচালনা করা হয়। ইংরেজি, আরবি ও বাংলা—এই তিনটি ভাষায় শিক্ষার সুযোগ প্রদানের মাধ্যমে বিশ্বের বিভিন্ন দেশের শিক্ষার্থীদের কাছে ইসলামিক জ্ঞান সহজলভ্য করে তোলার উদ্যোগ গ্রহণ করা হয়েছে।`,
-      en: `${BRAND_EN} is an international online Islamic institution dedicated to providing authentic Islamic education based on the Noble Quran and Sunnah to learners worldwide in English, Arabic, and Bengali.`,
+      en: `${BRAND_EN} is an International Islamic Institute dedicated to authentic online education in the Noble Quran, Hifz, Arabic Language, Fiqh, Aqeedah, and Islamic Studies for learners worldwide in English, Arabic, and Bengali.`,
       ar: `${BRAND_AR} (${BRAND_EN}) مؤسسة تعليمية إسلامية دولية عبر الإنترنت، تهدف إلى تقديم التعليم الإسلامي الأصيل القائم على القرآن الكريم والسنة النبوية للطلاب في جميع أنحاء العالم باللغات الإنجليزية والعربية والبنغالية.`,
     },
     logo: "/images/logo.png",
@@ -57,7 +57,7 @@ export const siteConfig = {
     establishedYear: 2026,
     founder: {
       name: "শায়েখ তারেক জামিল (হাফি)",
-      nameEn: "Shaykh Tariq Jamil",
+      nameEn: "Shaykh Tarek Jamil",
       nameAr: "الشيخ طارق جميل (حفظه الله)",
       roleBn: "চেয়ারম্যান",
       roleEn: "Chairman",
@@ -69,7 +69,7 @@ export const siteConfig = {
     leadership: {
       chairman: {
         name: "শায়েখ তারেক জামিল (হাফি)",
-        nameEn: "Shaykh Tariq Jamil",
+        nameEn: "Shaykh Tarek Jamil",
         nameAr: "الشيخ طارق جميل (حفظه الله)",
         roleBn: "চেয়ারম্যান",
         roleEn: "Chairman",
@@ -100,57 +100,7 @@ export const siteConfig = {
       `${BRAND_EN} is an online international Islamic institute, dedicated to making authentic Islamic education accessible to learners around the world.`,
   },
 
-  // Faculty / Teachers Registry
-  faculty: [
-    {
-      id: "fac-1",
-      name: "ক্বারী মাওলানা আহমদ উল্লাহ",
-      nameEn: "Qari Mawlana Ahmadullah",
-      designation: "বিভাগীয় প্রধান ও সিনিয়র প্রশিক্ষক",
-      department: "কুরআন পাঠ ও তাজবীদ বিভাগ",
-      qualification: "আল-আজহার বিশ্ববিদ্যালয় (মিসর) সনদপ্রাপ্ত, আন্তর্জাতিক ক্বিরাত বিশেষজ্ঞ",
-      experience: "১২+ বছরের শিক্ষকতা অভিজ্ঞতা",
-      specialty: "মাখরাজ, সিফাত ও সহীহ তারতীল",
-      gender: "male",
-      image: "https://images.unsplash.com/photo-1544717305-2782549b5136?q=80&w=500&auto=format&fit=crop",
-    },
-    {
-      id: "fac-2",
-      name: "হাফেজ মাওলানা আবদুল্লাহ আল-মাহমুদ",
-      nameEn: "Hafiz Mawlana Abdullah Al-Mahmud",
-      designation: "প্রধান প্রশিক্ষক",
-      department: "আন্তর্জাতিক হিফজুল কুরআন বিভাগ",
-      qualification: "দাওরায়ে হাদীস ও আন্তর্জাতিক হিফজুল কুরআন সনদধারী",
-      experience: "১০+ বছরের আন্তর্জাতিক হিফজ তত্ত্বাবধান",
-      specialty: "ওয়ান টু ওয়ান হিফজ মাশক ও আমুখতা তদারকি",
-      gender: "male",
-      image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=500&auto=format&fit=crop",
-    },
-    {
-      id: "fac-3",
-      name: "উস্তাজা উম্মে কুলসুম ফাতিমা",
-      nameEn: "Ustadhah Umme Kulsum Fatima",
-      designation: "প্রধান শিক্ষিকা (মহিলা ও শিশু শাখা)",
-      department: "তাজবীদুল কুরআন ও মহিলা একাডেমি",
-      qualification: "মদিনা মুনাওয়ারা সিলেবাস সনদপ্রাপ্ত ও কামিল (হাদীস)",
-      experience: "৮+ বছরের ওয়ান টু ওয়ান মহিলা ও শিশু শিক্ষাদান",
-      specialty: "শারঈ পর্দায় নারী ও শিশুদের যত্নশীল পাঠদান",
-      gender: "female",
-      image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=500&auto=format&fit=crop",
-    },
-    {
-      id: "fac-4",
-      name: "মুফতি মুহাম্মদ তানভীর হাসান",
-      nameEn: "Mufti Muhammad Tanvir Hasan",
-      designation: "সিনিয়র শিক্ষক ও গবেষক",
-      department: "ইসলামিক স্টাডিজ ও ভাষা বিভাগ",
-      qualification: "ইফতা ও আরবি ভাষা ডিপ্লোমা (উম্মুল কুরা বিশ্ববিদ্যালয়)",
-      experience: "৭+ বছরের আরবি ব্যাকরণ ও মাসআলা শিক্ষা",
-      specialty: "কুরআনিক আরবি ও প্রাত্যহিক আহকাম",
-      gender: "male",
-      image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=500&auto=format&fit=crop",
-    },
-  ],
+
 
   // Contact Information
   contact: {
@@ -164,7 +114,7 @@ export const siteConfig = {
       ar: "دعم عبر الإنترنت وواتساب على مدار الساعة 24/7",
     },
     socialLinks: {
-      facebook: "https://facebook.com",
+      facebook: "https://www.facebook.com/profile.php?id=61597142242586",
       youtube: "https://youtube.com",
       whatsapp: `https://wa.me/${BRAND_WHATSAPP_DIGITS}`,
       tiktok: "https://tiktok.com",
@@ -276,8 +226,17 @@ export const siteConfig = {
     adminMySalary: {
       title: `আমার বেতন হিস্ট্রি | ${BRAND_BN} অ্যাডমিন`,
     },
+    adminPayroll: {
+      title: `শিক্ষক ঘণ্টাভিত্তিক বেতন ও পে-রোল | ${BRAND_BN} অ্যাডমিন`,
+    },
+    adminSadaqah: {
+      title: `সাদাকাহ ও ব্যাংক অ্যাকাউন্ট ব্যবস্থাপনা | ${BRAND_BN}`,
+    },
     adminGallery: {
       title: `ফটো ও ভিডিও গ্যালারি ব্যবস্থাপনা | ${BRAND_BN}`,
+    },
+    adminReviews: {
+      title: `রিভিউ ও মতামত ব্যবস্থাপনা | ${BRAND_BN}`,
     },
     adminEbooks: {
       title: `ই-বুক লাইব্রেরি ব্যবস্থাপনা | ${BRAND_BN}`,
@@ -450,21 +409,21 @@ export const siteConfig = {
 
   // Centralized Course Departments / Bivag (Shared by Admin & Teacher Course Forms + Public Filters)
   courseDepartments: [
-    { value: "আকীদা ও ফালসাফা", labelBn: "আকীদা ও ফালসাফা", labelEn: "Aqidah & Falsafa" },
-    { value: "তাফসীর", labelBn: "তাফসীর", labelEn: "Tafsir" },
-    { value: "হাদীস", labelBn: "হাদীস", labelEn: "Hadith" },
-    { value: "ফিকহ ও উসূলে ফিকহ", labelBn: "ফিকহ ও উসূলে ফিকহ", labelEn: "Fiqh & Usul al-Fiqh" },
-    { value: "নাহু ও ছরফ", labelBn: "নাহু ও ছরফ", labelEn: "Nahu & Sarf" },
-    { value: "হিফজুল কুরআন", labelBn: "হিফজুল কুরআন", labelEn: "Hifzul Quran" },
-    { value: "মাআনিল কুরআন / কুরআন অনুবাদ", labelBn: "মাআনিল কুরআন / কুরআন অনুবাদ", labelEn: "Ma'anil Quran" },
-    { value: "সীরাত ও ইসলামি ইতিহাস", labelBn: "সীরাত ও ইসলামি ইতিহাস", labelEn: "Sirat & Islamic History" },
-    { value: "শিশুদের কুরআনিক শিক্ষা", labelBn: "শিশুদের কুরআনিক শিক্ষা", labelEn: "Children's Quranic Education" },
-    { value: "কুরআন শিক্ষা বিভাগ", labelBn: "কুরআন শিক্ষা বিভাগ", labelEn: "Quran Education" },
-    { value: "তাজবীদুল কুরআন বিভাগ", labelBn: "তাজবীদুল কুরআন বিভাগ", labelEn: "Tajweedul Quran" },
-    { value: "আন্তর্জাতিক হিফজুল কুরআন বিভাগ", labelBn: "আন্তর্জাতিক হিফজুল কুরআন বিভাগ", labelEn: "International Hifzul Quran" },
-    { value: "হিফজুল কুরআন বিভাগ", labelBn: "হিফজুল কুরআন বিভাগ", labelEn: "Hifzul Quran Department" },
-    { value: "আরবি ভাষা ও ব্যাকরণ বিভাগ", labelBn: "আরবি ভাষা ও ব্যাকরণ বিভাগ", labelEn: "Arabic Language & Grammar" },
-    { value: "ইসলামিক স্টাডিজ ও ফিকহ বিভাগ", labelBn: "ইসলামিক স্টাডিজ ও ফিকহ বিভাগ", labelEn: "Islamic Studies & Fiqh" },
+    { value: "আকীদা ও ফালসাফা", labelBn: "আকীদা ও ফালসাফা", labelEn: "Aqidah & Falsafa", labelAr: "العقيدة والفلسفة" },
+    { value: "তাফসীর", labelBn: "তাফসীর", labelEn: "Tafsir", labelAr: "التفسير" },
+    { value: "হাদীস", labelBn: "হাদীস", labelEn: "Hadith", labelAr: "الحديث الشريف" },
+    { value: "ফিকহ ও উসূলে ফিকহ", labelBn: "ফিকহ ও উসূলে ফিকহ", labelEn: "Fiqh & Usul al-Fiqh", labelAr: "الفقه وأصول الفقه" },
+    { value: "নাহু ও ছরফ", labelBn: "নাহু ও ছরফ", labelEn: "Nahu & Sarf", labelAr: "النحو والصرف" },
+    { value: "হিফজুল কুরআন", labelBn: "হিফজুল কুরআন", labelEn: "Hifzul Quran", labelAr: "تحفيظ القرآن الكريم" },
+    { value: "মাআনিল কুরআন / কুরআন অনুবাদ", labelBn: "মাআনিল কুরআন / কুরআন অনুবাদ", labelEn: "Ma'anil Quran", labelAr: "معاني القرآن الكريم" },
+    { value: "সীরাত ও ইসলামি ইতিহাস", labelBn: "সীরাত ও ইসলামি ইতিহাস", labelEn: "Sirat & Islamic History", labelAr: "السيرة والتاريخ الإسلامي" },
+    { value: "শিশুদের কুরআনিক শিক্ষা", labelBn: "শিশুদের কুরআনিক শিক্ষা", labelEn: "Children's Quranic Education", labelAr: "تعليم القرآن للأطفال" },
+    { value: "কুরআন শিক্ষা বিভাগ", labelBn: "কুরআন শিক্ষা বিভাগ", labelEn: "Quran Education", labelAr: "قسم تعليم القرآن" },
+    { value: "তাজবীদুল কুরআন বিভাগ", labelBn: "তাজবীদুল কুরআন বিভাগ", labelEn: "Tajweedul Quran", labelAr: "قسم تجويد القرآن" },
+    { value: "আন্তর্জাতিক হিফজুল কুরআন বিভাগ", labelBn: "আন্তর্জাতিক হিফজুল কুরআন বিভাগ", labelEn: "International Hifzul Quran", labelAr: "القسم الدولي لتحفيظ القرآن" },
+    { value: "হিফজুল কুরআন বিভাগ", labelBn: "হিফজুল কুরআন বিভাগ", labelEn: "Hifzul Quran Department", labelAr: "قسم تحفيظ القرآن" },
+    { value: "আরবি ভাষা ও ব্যাকরণ বিভাগ", labelBn: "আরবি ভাষা ও ব্যাকরণ বিভাগ", labelEn: "Arabic Language & Grammar", labelAr: "قسم اللغة العربية وقواعدها" },
+    { value: "ইসলামিক স্টাডিজ ও ফিকহ বিভাগ", labelBn: "ইসলামিক স্টাডিজ ও ফিকহ বিভাগ", labelEn: "Islamic Studies & Fiqh", labelAr: "قسم الدراسات الإسلامية والفقه" },
   ],
 
   // 6 Academic Departments from doc Section 07 (Pure Bengali)
@@ -939,8 +898,11 @@ export const siteConfig = {
     "/dashboard/admin/finance/reports": ["admin", "super_admin", "accountant"],
     "/dashboard/admin/finance/student-fees": ["admin", "super_admin", "accountant"],
     "/dashboard/admin/finance/my-salary": ["admin", "super_admin"],
+    "/dashboard/admin/finance/payroll": ["admin", "super_admin", "accountant"],
     "/dashboard/admin/finance/category-management": ["admin", "super_admin", "accountant"],
+    "/dashboard/admin/sadaqah": ["admin", "super_admin"],
     "/dashboard/admin/gallery": ["admin", "super_admin"],
+    "/dashboard/admin/reviews": ["admin", "super_admin"],
     "/dashboard/admin/ebooks": ["admin", "super_admin"],
     "/dashboard/admin/notices": ["admin", "super_admin"],
     "/dashboard/admin/certificates": ["admin", "super_admin"],
@@ -968,6 +930,7 @@ export const siteConfig = {
     "/dashboard/profile/general": ["student", "teacher", "accountant", "admin", "super_admin"],
     "/dashboard/profile/security": ["student", "teacher", "accountant", "admin", "super_admin"],
     "/dashboard/profile/email": ["student", "teacher", "accountant", "admin", "super_admin"],
+    "/dashboard/id-card": ["student", "teacher", "accountant", "admin", "super_admin"],
     "/dashboard/messages": ["student", "teacher", "accountant", "admin", "super_admin"],
   },
 
@@ -1039,6 +1002,7 @@ export const siteConfig = {
         basePath: "/dashboard/admin/finance",
         children: [
           { title: "আয়-ব্যয় ও লেনদেন", href: "/dashboard/admin/finance", icon: "DollarSign" },
+          { title: "শিক্ষক ঘণ্টাভিত্তিক বেতন", href: "/dashboard/admin/finance/payroll", icon: "Wallet" },
           { title: "শিক্ষার্থী মাসিক ফি ট্র্যাকার", href: "/dashboard/admin/finance/student-fees", icon: "BarChart3" },
           { title: "মাসিক আয়-ব্যয় রিপোর্ট", href: "/dashboard/admin/finance/reports", icon: "FileSpreadsheet" },
           { title: "আমার বেতন হিস্ট্রি", href: "/dashboard/admin/finance/my-salary", icon: "Wallet" },
@@ -1046,6 +1010,8 @@ export const siteConfig = {
         ],
       },
       { title: "গ্যালারি ব্যবস্থাপনা", href: "/dashboard/admin/gallery", icon: "Images" },
+      { title: "সাদাকাহ ও ব্যাংক অ্যাকাউন্ট", href: "/dashboard/admin/sadaqah", icon: "Landmark" },
+      { title: "রিভিউ ও মতামত", href: "/dashboard/admin/reviews", icon: "Star" },
       { title: "ই-বুক লাইব্রেরি", href: "/dashboard/admin/ebooks", icon: "Library" },
       { title: "নোটিশ ব্যবস্থাপনা", href: "/dashboard/admin/notices", icon: "Bell" },
       { title: "সার্টিফিকেট জেনারেটর", href: "/dashboard/admin/certificates", icon: "Award" },
@@ -1057,6 +1023,7 @@ export const siteConfig = {
         basePath: "/dashboard/profile",
         children: [
           { title: "সাধারণ তথ্য", href: "/dashboard/profile/general", icon: "User" },
+          { title: "ডিজিটাল আইডি কার্ড", href: "/dashboard/id-card", icon: "CreditCard" },
           { title: "পাসওয়ার্ড ও নিরাপত্তা", href: "/dashboard/profile/security", icon: "KeyRound" },
           { title: "ইমেইল পরিবর্তন", href: "/dashboard/profile/email", icon: "Mail" },
         ],
@@ -1116,6 +1083,7 @@ export const siteConfig = {
         basePath: "/dashboard/admin/finance",
         children: [
           { title: "আয়-ব্যয় ও লেনদেন", href: "/dashboard/admin/finance", icon: "DollarSign" },
+          { title: "শিক্ষক ঘণ্টাভিত্তিক বেতন", href: "/dashboard/admin/finance/payroll", icon: "Wallet" },
           { title: "শিক্ষার্থী মাসিক ফি ট্র্যাকার", href: "/dashboard/admin/finance/student-fees", icon: "BarChart3" },
           { title: "মাসিক আয়-ব্যয় রিপোর্ট", href: "/dashboard/admin/finance/reports", icon: "FileSpreadsheet" },
           { title: "আমার বেতন হিস্ট্রি", href: "/dashboard/admin/finance/my-salary", icon: "Wallet" },
@@ -1123,6 +1091,8 @@ export const siteConfig = {
         ],
       },
       { title: "গ্যালারি ব্যবস্থাপনা", href: "/dashboard/admin/gallery", icon: "Images" },
+      { title: "সাদাকাহ ও ব্যাংক অ্যাকাউন্ট", href: "/dashboard/admin/sadaqah", icon: "Landmark" },
+      { title: "রিভিউ ও মতামত", href: "/dashboard/admin/reviews", icon: "Star" },
       { title: "ই-বুক লাইব্রেরি", href: "/dashboard/admin/ebooks", icon: "Library" },
       { title: "নোটিশ ব্যবস্থাপনা", href: "/dashboard/admin/notices", icon: "Bell" },
       { title: "সার্টিফিকেট জেনারেটর", href: "/dashboard/admin/certificates", icon: "Award" },
@@ -1134,6 +1104,7 @@ export const siteConfig = {
         basePath: "/dashboard/profile",
         children: [
           { title: "সাধারণ তথ্য", href: "/dashboard/profile/general", icon: "User" },
+          { title: "ডিজিটাল আইডি কার্ড", href: "/dashboard/id-card", icon: "CreditCard" },
           { title: "পাসওয়ার্ড ও নিরাপত্তা", href: "/dashboard/profile/security", icon: "KeyRound" },
           { title: "ইমেইল পরিবর্তন", href: "/dashboard/profile/email", icon: "Mail" },
         ],
@@ -1172,6 +1143,7 @@ export const siteConfig = {
         basePath: "/dashboard/profile",
         children: [
           { title: "সাধারণ তথ্য", href: "/dashboard/profile/general", icon: "User" },
+          { title: "ডিজিটাল আইডি কার্ড", href: "/dashboard/id-card", icon: "CreditCard" },
           { title: "পাসওয়ার্ড ও নিরাপত্তা", href: "/dashboard/profile/security", icon: "KeyRound" },
           { title: "ইমেইল পরিবর্তন", href: "/dashboard/profile/email", icon: "Mail" },
         ],
@@ -1210,6 +1182,7 @@ export const siteConfig = {
         basePath: "/dashboard/profile",
         children: [
           { title: "সাধারণ তথ্য", href: "/dashboard/profile/general", icon: "User" },
+          { title: "ডিজিটাল আইডি কার্ড", href: "/dashboard/id-card", icon: "CreditCard" },
           { title: "পাসওয়ার্ড ও নিরাপত্তা", href: "/dashboard/profile/security", icon: "KeyRound" },
           { title: "ইমেইল পরিবর্তন", href: "/dashboard/profile/email", icon: "Mail" },
         ],

@@ -31,6 +31,7 @@ import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import LeavePolicyManagerClient from "@/components/dashboard/LeavePolicyManagerClient";
 import { useLanguage } from "@/context/LanguageContext";
+import { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
 
 export default function SuperAdminDashboardView({
   section = "overview",
@@ -41,6 +42,7 @@ export default function SuperAdminDashboardView({
   initialLeavePolicy = null,
 }) {
   const { lang, t, formatNumber, formatDate } = useLanguage();
+  const { onlineCount } = useOnlinePresence(true);
   const activeTab = section;
   const currentUser = sessionUser;
 
@@ -292,6 +294,60 @@ export default function SuperAdminDashboardView({
           </p>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
             {t("superAdmin.whiteLabelSub")}
+          </span>
+        </div>
+      </div>
+
+      {/* Live Presence, Approved Leave Days & Missed Classes Summary Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-soft flex items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              {t("attendanceCounters.onlineUsersNow")}
+            </span>
+            <p className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">
+              {formatNumber(onlineCount || stats.onlineUsersCount || 0)}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>{t("presence.online")}</span>
+          </span>
+        </div>
+
+        <div className="bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-soft space-y-1">
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            {t("attendanceCounters.instituteLeaveDays")}
+          </span>
+          <p className="text-2xl font-black text-amber-700 dark:text-amber-400">
+            {formatNumber(stats.totalApprovedLeaveDays || 0)}{" "}
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              {t("attendanceCounters.daysUnit")}
+            </span>
+          </p>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+            {t("attendanceCounters.teacherStudentSplit", {
+              teachers: formatNumber(stats.teacherApprovedLeaveDays || 0),
+              students: formatNumber(stats.studentApprovedLeaveDays || 0),
+            })}
+          </span>
+        </div>
+
+        <div className="bg-white dark:bg-[#0F1F3D] p-5 rounded-2xl border border-[#90CAF9]/60 dark:border-[#1E3A6D] shadow-soft space-y-1">
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            {t("attendanceCounters.instituteMissedClasses")}
+          </span>
+          <p className="text-2xl font-black text-rose-700 dark:text-rose-400">
+            {formatNumber(stats.totalMissedClasses || 0)}{" "}
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              {t("attendanceCounters.classesUnit")}
+            </span>
+          </p>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+            {t("attendanceCounters.teacherStudentSplit", {
+              teachers: formatNumber(stats.teacherMissedClasses || 0),
+              students: formatNumber(stats.studentMissedClasses || 0),
+            })}
           </span>
         </div>
       </div>
@@ -575,14 +631,14 @@ export default function SuperAdminDashboardView({
                 className="form-select text-xs py-1.5 h-auto"
               >
                 <option value="all">{t("superAdmin.allActionsOption")}</option>
-                <option value="USER_ROLE_UPDATED">USER_ROLE_UPDATED</option>
-                <option value="USER_STATUS_TOGGLED">USER_STATUS_TOGGLED</option>
-                <option value="COURSE_ENROLLMENT_APPROVED">COURSE_ENROLLMENT_APPROVED</option>
-                <option value="COURSE_ENROLLMENT_REJECTED">COURSE_ENROLLMENT_REJECTED</option>
-                <option value="TEACHER_APPLICATION_APPROVED">TEACHER_APPLICATION_APPROVED</option>
-                <option value="TEACHER_APPLICATION_REJECTED">TEACHER_APPLICATION_REJECTED</option>
-                <option value="ATTENDANCE_RECORDED">ATTENDANCE_RECORDED</option>
-                <option value="LEAVE_POLICY_UPDATED">LEAVE_POLICY_UPDATED</option>
+                <option value="USER_ROLE_UPDATED">{t("superAdmin.actionUserRoleUpdated")}</option>
+                <option value="USER_STATUS_TOGGLED">{t("superAdmin.actionUserStatusToggled")}</option>
+                <option value="COURSE_ENROLLMENT_APPROVED">{t("superAdmin.actionEnrollmentApproved")}</option>
+                <option value="COURSE_ENROLLMENT_REJECTED">{t("superAdmin.actionEnrollmentRejected")}</option>
+                <option value="TEACHER_APPLICATION_APPROVED">{t("superAdmin.actionTeacherAppApproved")}</option>
+                <option value="TEACHER_APPLICATION_REJECTED">{t("superAdmin.actionTeacherAppRejected")}</option>
+                <option value="ATTENDANCE_RECORDED">{t("superAdmin.actionAttendanceRecorded")}</option>
+                <option value="LEAVE_POLICY_UPDATED">{t("superAdmin.actionLeavePolicyUpdated")}</option>
               </select>
 
               <button onClick={fetchAuditLogs} className="btn-primary py-1.5 px-3 text-xs">

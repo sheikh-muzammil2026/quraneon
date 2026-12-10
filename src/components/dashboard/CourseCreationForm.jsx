@@ -78,7 +78,7 @@ export default function CourseCreationForm({
   onCancel,
   compact = false,
 }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, formatNumber } = useLanguage();
   const router = useRouter();
   const formRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -375,7 +375,11 @@ export default function CourseCreationForm({
                   )}
                 {(siteConfig.courseDepartments || []).map((dept) => (
                   <option key={dept.value} value={dept.value}>
-                    {dept.labelEn} ({dept.labelBn})
+                    {lang === "bn"
+                      ? dept.labelBn
+                      : lang === "ar"
+                      ? dept.labelAr || dept.labelEn
+                      : dept.labelEn}
                   </option>
                 ))}
               </select>
