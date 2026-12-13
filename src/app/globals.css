@@ -6,9 +6,12 @@
   --color-accent: #2196F3;
   --color-secondary: #90CAF9;
   --color-surface: #E3F2FD;
-  
+
   --color-navy-dark: #0D47A1;
   --color-navy-deep: #09357A;
+
+  --font-sans: var(--font-epilogue), sans-serif;
+  --font-heading: var(--font-cinzel), cursive;
 }
 
 :root {
@@ -25,8 +28,7 @@
   --color-bg-ice: #E3F2FD;
   --bg-page: #E3F2FD;
   --text-slate: #1E293B;
-  /* Font Stacks */
-  --font-geist-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Font Stacks (English via next/font --font-epilogue & --font-cinzel; Bengali & Arabic preserved) */
   --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-reem-kufi: "Reem Kufi", "Traditional Arabic", "Amiri", serif;
   --font-hind-siliguri: "Hind Siliguri", "Noto Sans Bengali", "Kalpurush", sans-serif;
@@ -36,14 +38,54 @@ html {
   scroll-behavior: smooth;
 }
 
-body {
-  font-family: var(--font-hind-siliguri), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: #E3F2FD;
-  color: #1E293B;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  body {
+    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #E3F2FD;
+    color: #1E293B;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  p,
+  button,
+  input,
+  textarea,
+  select,
+  span,
+  a {
+    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-cinzel), cursive;
+  }
+
+  h1 span,
+  h2 span,
+  h3 span,
+  h4 span,
+  h5 span,
+  h6 span,
+  h1 a,
+  h2 a,
+  h3 a,
+  h4 a,
+  h5 a,
+  h6 a {
+    font-family: inherit;
+  }
 }
 
 /* Custom Font Utilities */
+@utility font-heading {
+  font-family: var(--font-cinzel), cursive;
+}
+
 @utility font-arabic {
   font-family: var(--font-reem-kufi), serif;
 }
@@ -551,12 +593,23 @@ body {
    Scholarly About & Profile Semantic Design Classes
    ========================================================================== */
 
-.font-bornomala {
-  font-family: var(--font-hind-siliguri), "Noto Sans Bengali", "Kalpurush", sans-serif;
-}
+@layer base {
+  .font-bornomala {
+    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
 
-.font-ubuntu-sans {
-  font-family: var(--font-geist-sans), "Ubuntu Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  h1.font-bornomala,
+  h2.font-bornomala,
+  h3.font-bornomala,
+  h4.font-bornomala,
+  h5.font-bornomala,
+  h6.font-bornomala {
+    font-family: var(--font-cinzel), cursive;
+  }
+
+  .font-ubuntu-sans {
+    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
 }
 
 .section-card {
@@ -824,15 +877,140 @@ body {
    RTL / Multilingual Typography Support
    ========================================================================== */
 
-html[dir="rtl"] body,
-html[data-lang="ar"] body,
-html[data-lang="ar"] .font-bornomala {
-  font-family: "Cairo", "Noto Sans Arabic", "Amiri", "Traditional Arabic", "Segoe UI", Tahoma, sans-serif;
-}
+@layer base {
+  html[lang="en"] body,
+  html[lang="en"] p,
+  html[lang="en"] button,
+  html[lang="en"] input,
+  html[lang="en"] textarea,
+  html[lang="en"] select,
+  html[lang="en"] span,
+  html[lang="en"] a,
+  html[lang="en"] .font-bornomala,
+  html[data-lang="en"] body,
+  html[data-lang="en"] p,
+  html[data-lang="en"] button,
+  html[data-lang="en"] input,
+  html[data-lang="en"] textarea,
+  html[data-lang="en"] select,
+  html[data-lang="en"] span,
+  html[data-lang="en"] a,
+  html[data-lang="en"] .font-bornomala {
+    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
 
-html[data-lang="en"] body,
-html[data-lang="en"] .font-bornomala {
-  font-family: var(--font-geist-sans), "Ubuntu Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  html[lang="en"] h1,
+  html[lang="en"] h2,
+  html[lang="en"] h3,
+  html[lang="en"] h4,
+  html[lang="en"] h5,
+  html[lang="en"] h6,
+  html[lang="en"] h1.font-bornomala,
+  html[lang="en"] h2.font-bornomala,
+  html[lang="en"] h3.font-bornomala,
+  html[lang="en"] h4.font-bornomala,
+  html[lang="en"] h5.font-bornomala,
+  html[lang="en"] h6.font-bornomala,
+  html[data-lang="en"] h1,
+  html[data-lang="en"] h2,
+  html[data-lang="en"] h3,
+  html[data-lang="en"] h4,
+  html[data-lang="en"] h5,
+  html[data-lang="en"] h6,
+  html[data-lang="en"] h1.font-bornomala,
+  html[data-lang="en"] h2.font-bornomala,
+  html[data-lang="en"] h3.font-bornomala,
+  html[data-lang="en"] h4.font-bornomala,
+  html[data-lang="en"] h5.font-bornomala,
+  html[data-lang="en"] h6.font-bornomala {
+    font-family: var(--font-cinzel), cursive;
+  }
+
+  html[lang="en"] :where(h1, h2, h3, h4, h5, h6) span,
+  html[lang="en"] :where(h1, h2, h3, h4, h5, h6) a,
+  html[data-lang="en"] :where(h1, h2, h3, h4, h5, h6) span,
+  html[data-lang="en"] :where(h1, h2, h3, h4, h5, h6) a {
+    font-family: inherit;
+  }
+
+  html[lang="bn"] body,
+  html[lang="bn"] p,
+  html[lang="bn"] button,
+  html[lang="bn"] input,
+  html[lang="bn"] textarea,
+  html[lang="bn"] select,
+  html[lang="bn"] span,
+  html[lang="bn"] a,
+  html[lang="bn"] h1,
+  html[lang="bn"] h2,
+  html[lang="bn"] h3,
+  html[lang="bn"] h4,
+  html[lang="bn"] h5,
+  html[lang="bn"] h6,
+  html[lang="bn"] .font-bornomala,
+  html[data-lang="bn"] body,
+  html[data-lang="bn"] p,
+  html[data-lang="bn"] button,
+  html[data-lang="bn"] input,
+  html[data-lang="bn"] textarea,
+  html[data-lang="bn"] select,
+  html[data-lang="bn"] span,
+  html[data-lang="bn"] a,
+  html[data-lang="bn"] h1,
+  html[data-lang="bn"] h2,
+  html[data-lang="bn"] h3,
+  html[data-lang="bn"] h4,
+  html[data-lang="bn"] h5,
+  html[data-lang="bn"] h6,
+  html[data-lang="bn"] .font-bornomala {
+    font-family: var(--font-hind-siliguri), "Noto Sans Bengali", "Kalpurush", sans-serif;
+  }
+
+  html[dir="rtl"] body,
+  html[dir="rtl"] p,
+  html[dir="rtl"] button,
+  html[dir="rtl"] input,
+  html[dir="rtl"] textarea,
+  html[dir="rtl"] select,
+  html[dir="rtl"] span,
+  html[dir="rtl"] a,
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4,
+  html[dir="rtl"] h5,
+  html[dir="rtl"] h6,
+  html[lang="ar"] body,
+  html[lang="ar"] p,
+  html[lang="ar"] button,
+  html[lang="ar"] input,
+  html[lang="ar"] textarea,
+  html[lang="ar"] select,
+  html[lang="ar"] span,
+  html[lang="ar"] a,
+  html[lang="ar"] h1,
+  html[lang="ar"] h2,
+  html[lang="ar"] h3,
+  html[lang="ar"] h4,
+  html[lang="ar"] h5,
+  html[lang="ar"] h6,
+  html[data-lang="ar"] body,
+  html[data-lang="ar"] p,
+  html[data-lang="ar"] button,
+  html[data-lang="ar"] input,
+  html[data-lang="ar"] textarea,
+  html[data-lang="ar"] select,
+  html[data-lang="ar"] span,
+  html[data-lang="ar"] a,
+  html[data-lang="ar"] h1,
+  html[data-lang="ar"] h2,
+  html[data-lang="ar"] h3,
+  html[data-lang="ar"] h4,
+  html[data-lang="ar"] h5,
+  html[data-lang="ar"] h6,
+  html[data-lang="ar"] .font-bornomala {
+    font-family: "Cairo", "Noto Sans Arabic", "Amiri", "Traditional Arabic", "Segoe UI", Tahoma, sans-serif;
+  }
 }
 
 /* ==========================================================================

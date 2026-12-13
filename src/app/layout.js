@@ -1,6 +1,21 @@
+import { Cinzel_Decorative, Epilogue } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/Providers/providers";
 import { siteConfig } from "@/config/siteConfig";
+
+const cinzelDecorative = Cinzel_Decorative({
+  weight: ["400", "700", "900"],
+  subsets: ["latin"],
+  variable: "--font-cinzel",
+  display: "swap",
+});
+
+const epilogue = Epilogue({
+  weight: ["300", "400", "500", "600", "700"],
+  subsets: ["latin"],
+  variable: "--font-epilogue",
+  display: "swap",
+});
 
 export const metadata = {
   title: `${siteConfig.identity.name.bn} (${siteConfig.identity.name.en}) | ${siteConfig.identity.tagline.en}`,
@@ -58,7 +73,7 @@ export default function RootLayout({ children }) {
       lang="en"
       dir="ltr"
       data-lang="en"
-      className="h-full antialiased dark"
+      className={`${cinzelDecorative.variable} ${epilogue.variable} h-full antialiased dark`}
       suppressHydrationWarning
     >
       <head>
