@@ -16,6 +16,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
@@ -100,7 +101,7 @@ export default function AdminFinanceReportClient({ initialReport }) {
           transactions: Array.isArray(data.transactions) ? data.transactions : [],
         });
       } else {
-        toast.error(data.message || t("finance.repLoadFailed"));
+        toast.error(resolveApiMessage(data.message, t("finance.repLoadFailed"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));

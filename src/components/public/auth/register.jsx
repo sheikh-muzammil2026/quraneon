@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { FcGoogle } from "react-icons/fc";
 import {
   BookOpen,
@@ -186,7 +187,7 @@ export default function RegisterComponent() {
         callbackURL: `/auth/callback?role=${encodeURIComponent(formData.role || "student")}`,
       });
       if (result?.error) {
-        toast.error(result.error.message || t("auth.errGoogleRegister"));
+        toast.error(resolveApiMessage(result.error.message, t("auth.errGoogleRegister"), t));
         setIsGoogleLoading(false);
       }
     } catch (err) {
@@ -242,7 +243,7 @@ export default function RegisterComponent() {
       toast.success(t("auth.avatarUploadSuccess"));
     } catch (err) {
       console.error("Avatar upload error:", err);
-      toast.error(err.message || t("auth.errAvatarUpload"));
+      toast.error(resolveApiMessage(err.message, t("auth.errAvatarUpload"), t));
       setAvatarPreview(null);
       setAvatarUrl("");
     } finally {
@@ -298,7 +299,7 @@ export default function RegisterComponent() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         if (data.retryAfterSeconds) setResendSeconds(data.retryAfterSeconds);
-        toast.error(data.message || t("auth.errRegisterOtpSend"));
+        toast.error(resolveApiMessage(data.message, t("auth.errRegisterOtpSend"), t));
         return;
       }
 
@@ -339,7 +340,7 @@ export default function RegisterComponent() {
       toast.success(t("auth.registerSuccessToast"));
       router.push("/login");
     } else {
-      toast.error(res.message || t("auth.registerFailedToast"));
+      toast.error(resolveApiMessage(res.message, t("auth.registerFailedToast"), t));
     }
   };
 

@@ -22,58 +22,51 @@ import {
   Download,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { triggerClientTagRevalidation } from "@/lib/client-cache";
+import {
+  EBOOK_CATEGORY_OPTIONS,
+  getEbookCategoryKey,
+  getEbookCategoryLabel,
+  matchesEbookCategory,
+} from "@/lib/ebook-categories";
+import { getEditableField, getLocalizedText } from "@/lib/localized-content";
+import TrilingualField from "@/components/shared/TrilingualField";
 import { useLanguage } from "@/context/LanguageContext";
 
 const DEFAULT_COVER =
   "https://images.unsplash.com/photo-1609599006353-e629aaabfeae?q=80&w=600&auto=format&fit=crop";
 
-const EBOOK_CATEGORY_OPTIONS = [
-  { value: "তাজবীদ ও মাখরাজ", key: "adminEbooks.catTajweed" },
-  { value: "তাফসীর ও কুরআন অনুবাদ", key: "adminEbooks.catTafsir" },
-  { value: "হাদীস ও সুন্নাহ", key: "adminEbooks.catHadith" },
-  { value: "ফিকহ ও মাসআলা", key: "adminEbooks.catFiqh" },
-  { value: "আকীদা ও আখলাক", key: "adminEbooks.catAqeedah" },
-  { value: "নাহু ও ছরফ (আরবি ভাষা)", key: "adminEbooks.catArabic" },
-  { value: "সীরাত ও ইতিহাস", key: "adminEbooks.catSeerah" },
-  { value: "দোয়া ও যিকির", key: "adminEbooks.catDua" },
-  { value: "শিশুদের কুরআনিক শিক্ষা", key: "adminEbooks.catKids" },
-  { value: "কুরআন শিক্ষা", key: "adminEbooks.catQuran" },
-];
-
 export default function AdminEbooksClient({ initialEbooks = [] }) {
   const { lang, t, formatNumber } = useLanguage();
 
-  const defaultAuthor = useMemo(() => {
-    const brandName =
-      lang === "bn"
-        ? siteConfig.identity.name.bn
-        : lang === "ar"
-        ? siteConfig.identity.name.ar || siteConfig.identity.name.en
-        : siteConfig.identity.name.en;
-    return `${brandName} ${t("adminEbooks.defaultAuthor")}`;
-  }, [lang, t]);
+  const defaultAuthorEn = `${siteConfig.identity.name.en} Education Panel`;
 
   const makeEmptyForm = () => ({
     title: "",
-    author: defaultAuthor,
+    titleBn: "",
+    titleAr: "",
+    author: defaultAuthorEn,
+    authorBn: "",
+    authorAr: "",
     category: EBOOK_CATEGORY_OPTIONS[0].value,
     description: "",
+    descriptionBn: "",
+    descriptionAr: "",
     coverImage: "",
     coverPublicId: null,
     pdfUrl: "",
     pdfPublicId: null,
     fileSize: "",
     pages: "",
-    price: t("adminEbooks.priceDefault"),
+    pagesBn: "",
+    pagesAr: "",
+    price: "Free",
   });
 
-  const translateCategory = (cat) => {
-    const match = EBOOK_CATEGORY_OPTIONS.find((c) => c.value === cat);
-    return match ? t(match.key) : cat;
-  };
+  const translateCategory = (cat) => getEbookCategoryLabel(cat, t);
 
   const [ebooks, setEbooks] = useState(Array.isArray(initialEbooks) ? initialEbooks : []);
   const [searchTerm, setSearchTerm] = useState("");
@@ -85,15 +78,23 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
   const [pdfMode, setPdfMode] = useState("upload"); // "upload" | "link"
   const [formData, setFormData] = useState(() => ({
     title: "",
-    author: siteConfig.identity.name.en,
+    titleBn: "",
+    titleAr: "",
+    author: defaultAuthorEn,
+    authorBn: "",
+    authorAr: "",
     category: EBOOK_CATEGORY_OPTIONS[0].value,
     description: "",
+    descriptionBn: "",
+    descriptionAr: "",
     coverImage: "",
     coverPublicId: null,
     pdfUrl: "",
     pdfPublicId: null,
     fileSize: "",
     pages: "",
+    pagesBn: "",
+    pagesAr: "",
     price: "Free",
   }));
   const [uploadingPdf, setUploadingPdf] = useState(false);
@@ -121,26 +122,47 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
   };
 
   const categoriesInUse = useMemo(() => {
-    const set = new Set(EBOOK_CATEGORY_OPTIONS.map((c) => c.value));
-    ebooks.forEach((b) => {
-      if (b?.category) set.add(b.category);
+    const seenKeys = new Set();
+    const list = [];
+    EBOOK_CATEGORY_OPTIONS.forEach((c) => {
+      seenKeys.add(c.key);
+      list.push(c.value);
     });
-    return Array.from(set);
+    ebooks.forEach((b) => {
+      const rawCat = String(b?.category || "").trim();
+      if (!rawCat) return;
+      const dedupeKey = getEbookCategoryKey(rawCat) || rawCat.toLowerCase();
+      if (!seenKeys.has(dedupeKey)) {
+        seenKeys.add(dedupeKey);
+        list.push(rawCat);
+      }
+    });
+    return list;
   }, [ebooks]);
 
   const filteredEbooks = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return ebooks.filter((b) => {
-      const matchesCat = categoryFilter === "all" || b.category === categoryFilter;
+      const matchesCat = matchesEbookCategory(b.category, categoryFilter);
+      const displayCategory = getEbookCategoryLabel(b.category, t);
+      const displayTitle = getLocalizedText(b, "title", lang, "");
+      const displayAuthor = getLocalizedText(b, "author", lang, "");
+      const displayDesc = getLocalizedText(b, "description", lang, "");
       const matchesQ =
         !q ||
+        displayTitle.toLowerCase().includes(q) ||
         (b.title || "").toLowerCase().includes(q) ||
+        (b.titleBn || "").toLowerCase().includes(q) ||
+        (b.titleAr || "").toLowerCase().includes(q) ||
+        displayAuthor.toLowerCase().includes(q) ||
         (b.author || "").toLowerCase().includes(q) ||
         (b.category || "").toLowerCase().includes(q) ||
+        displayCategory.toLowerCase().includes(q) ||
+        displayDesc.toLowerCase().includes(q) ||
         (b.description || "").toLowerCase().includes(q);
       return matchesCat && matchesQ;
     });
-  }, [ebooks, searchTerm, categoryFilter]);
+  }, [ebooks, searchTerm, categoryFilter, lang, t]);
 
   const openCreateModal = () => {
     setEditingBook(null);
@@ -151,18 +173,31 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
 
   const openEditModal = (book) => {
     setEditingBook(book);
+    const matchedOpt = EBOOK_CATEGORY_OPTIONS.find(
+      (opt) => opt.key === getEbookCategoryKey(book.category)
+    );
     setFormData({
-      title: book.title || "",
-      author: book.author || defaultAuthor,
-      category: book.category || EBOOK_CATEGORY_OPTIONS[0].value,
-      description: book.description || "",
+      title: getEditableField(book, "title", "en"),
+      titleBn: getEditableField(book, "title", "bn"),
+      titleAr: getEditableField(book, "title", "ar"),
+      author: getEditableField(book, "author", "en") || defaultAuthorEn,
+      authorBn: getEditableField(book, "author", "bn"),
+      authorAr: getEditableField(book, "author", "ar"),
+      category: matchedOpt
+        ? matchedOpt.value
+        : book.category || EBOOK_CATEGORY_OPTIONS[0].value,
+      description: getEditableField(book, "description", "en"),
+      descriptionBn: getEditableField(book, "description", "bn"),
+      descriptionAr: getEditableField(book, "description", "ar"),
       coverImage: book.coverImage || book.image || "",
       coverPublicId: book.coverPublicId || null,
       pdfUrl: book.pdfUrl || "",
       pdfPublicId: book.pdfPublicId || null,
       fileSize: book.fileSize || "",
-      pages: book.pages || "",
-      price: book.price || t("adminEbooks.priceDefault"),
+      pages: getEditableField(book, "pages", "en"),
+      pagesBn: getEditableField(book, "pages", "bn"),
+      pagesAr: getEditableField(book, "pages", "ar"),
+      price: book.price || "Free",
     });
     setPdfMode(book.pdfPublicId ? "upload" : "link");
     setModalOpen(true);
@@ -209,7 +244,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
         }));
         toast.success(t("adminEbooks.pdfUploadedToast"));
       } else {
-        toast.error(data.message || t("adminEbooks.errPdfUpload"));
+        toast.error(resolveApiMessage(data.message, t("adminEbooks.errPdfUpload"), t));
       }
     } catch (err) {
       console.error("PDF upload error:", err);
@@ -257,7 +292,7 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
         }));
         toast.success(t("adminEbooks.coverUploadedToast"));
       } else {
-        toast.error(data.message || t("adminEbooks.errCoverUpload"));
+        toast.error(resolveApiMessage(data.message, t("adminEbooks.errCoverUpload"), t));
       }
     } catch (err) {
       console.error("Cover upload error:", err);
@@ -287,25 +322,53 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
     try {
       const isEdit = Boolean(editingBook?._id);
       const endpoint = isEdit ? `/api/ebooks/${editingBook._id}` : "/api/ebooks";
+      const titleEn = formData.title.trim();
+      const titleBn = formData.titleBn.trim();
+      const titleAr = formData.titleAr.trim();
+      const authorEn = formData.author.trim() || defaultAuthorEn;
+      const authorBn = formData.authorBn.trim();
+      const authorAr = formData.authorAr.trim();
+      const pagesEn = formData.pages.trim();
+      const pagesBn = formData.pagesBn.trim();
+      const pagesAr = formData.pagesAr.trim();
+      const descEn = formData.description.trim();
+      const descBn = formData.descriptionBn.trim();
+      const descAr = formData.descriptionAr.trim();
+
       const res = await fetch(buildApiUrl(endpoint), {
         method: isEdit ? "PATCH" : "POST",
         headers: buildClientAuthHeaders(),
         body: JSON.stringify({
-          ...formData,
+          title: titleEn,
+          titleEn,
+          titleBn,
+          titleAr,
+          author: authorEn,
+          category: formData.category,
+          description: descEn,
           coverImage: formData.coverImage.trim(),
+          coverPublicId: formData.coverPublicId,
+          pdfUrl: formData.pdfUrl.trim(),
+          pdfPublicId: formData.pdfPublicId,
+          fileSize: formData.fileSize.trim(),
+          pages: pagesEn,
+          price: formData.price.trim() || "Free",
+          translations: {
+            en: { title: titleEn, author: authorEn, pages: pagesEn, description: descEn },
+            bn: { title: titleBn, author: authorBn, pages: pagesBn, description: descBn },
+            ar: { title: titleAr, author: authorAr, pages: pagesAr, description: descAr },
+          },
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(
-          data.message || (isEdit ? t("adminEbooks.updatedToast") : t("adminEbooks.publishedToast"))
-        );
+        toast.success(resolveApiMessage(data.message, (isEdit ? t("adminEbooks.updatedToast") : t("adminEbooks.publishedToast")), t));
         setModalOpen(false);
         setEditingBook(null);
         triggerClientTagRevalidation("ebooks");
         await fetchEbooks();
       } else {
-        toast.error(data.message || t("adminEbooks.errSave"));
+        toast.error(resolveApiMessage(data.message, t("adminEbooks.errSave"), t));
       }
     } catch (err) {
       console.error("Save ebook error:", err);
@@ -325,12 +388,12 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("adminEbooks.deletedToast"));
+        toast.success(resolveApiMessage(data.message, t("adminEbooks.deletedToast"), t));
         setDeleteTarget(null);
         triggerClientTagRevalidation("ebooks");
         await fetchEbooks();
       } else {
-        toast.error(data.message || t("adminEbooks.errDelete"));
+        toast.error(resolveApiMessage(data.message, t("adminEbooks.errDelete"), t));
       }
     } catch (err) {
       console.error("Delete ebook error:", err);
@@ -457,26 +520,30 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                     {formatNumber(idx + 1)} • {translateCategory(book.category)}
                   </span>
                   <span className="absolute top-3 end-3 rounded-full bg-[#2196F3] text-white px-2.5 py-0.5 text-[10px] font-extrabold">
-                    {book.price === "ফ্রি" || !book.price
+                    {!book.price ||
+                    book.price === "ফ্রি" ||
+                    book.price === "مجاني" ||
+                    book.price.toLowerCase() === "free"
                       ? t("adminEbooks.priceDefault")
                       : book.price}
                   </span>
                   <div className="absolute bottom-3 inset-x-3.5 text-white">
                     <h3 className="font-extrabold text-sm sm:text-base leading-snug line-clamp-1">
-                      {book.title}
+                      {getLocalizedText(book, "title", lang, "")}
                     </h3>
                     <p className="text-[11px] text-[#E3F2FD]/85 truncate">
-                      {t("adminEbooks.authorPrefix")} {book.author}
+                      {t("adminEbooks.authorPrefix")}{" "}
+                      {getLocalizedText(book, "author", lang, "")}
                     </p>
                   </div>
                 </div>
 
                 <div className="p-5 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    {book.pages && (
+                    {getLocalizedText(book, "pages", lang, "") && (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#1E3A6D] px-2.5 py-1 font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                         <FileText className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
-                        <span>{book.pages}</span>
+                        <span>{getLocalizedText(book, "pages", lang, "")}</span>
                       </span>
                     )}
                     {book.fileSize && (
@@ -485,9 +552,9 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                       </span>
                     )}
                   </div>
-                  {book.description && (
+                  {getLocalizedText(book, "description", lang, "") && (
                     <p className="text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                      {book.description}
+                      {getLocalizedText(book, "description", lang, "")}
                     </p>
                   )}
                 </div>
@@ -558,7 +625,9 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                   {editingBook ? t("adminEbooks.editBadge") : t("adminEbooks.newBadge")}
                 </span>
                 <h2 className="text-lg font-extrabold text-white">
-                  {editingBook ? editingBook.title : t("adminEbooks.createModalTitle")}
+                  {editingBook
+                    ? getLocalizedText(editingBook, "title", lang, "")
+                    : t("adminEbooks.createModalTitle")}
                 </h2>
               </div>
               <button
@@ -571,36 +640,34 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+              <TrilingualField
+                label={t("adminEbooks.bookTitleLabel")}
+                required
+                valueEn={formData.title}
+                valueBn={formData.titleBn}
+                valueAr={formData.titleAr}
+                onChangeEn={(val) => setFormData({ ...formData, title: val })}
+                onChangeBn={(val) => setFormData({ ...formData, titleBn: val })}
+                onChangeAr={(val) => setFormData({ ...formData, titleAr: val })}
+                placeholderEn="e.g. Easy Guide to Authentic Tajweed"
+                placeholderBn="যেমন: সহীহ তাজবীদের সহজ পাঠ"
+                placeholderAr="مثال: الدليل الميسّر لأحكام التجويد"
+              />
+
+              <TrilingualField
+                label={t("adminEbooks.authorLabel")}
+                valueEn={formData.author}
+                valueBn={formData.authorBn}
+                valueAr={formData.authorAr}
+                onChangeEn={(val) => setFormData({ ...formData, author: val })}
+                onChangeBn={(val) => setFormData({ ...formData, authorBn: val })}
+                onChangeAr={(val) => setFormData({ ...formData, authorAr: val })}
+                placeholderEn="e.g. Quraneon Education Panel"
+                placeholderBn="যেমন: কুরআনিওন শিক্ষা প্যানেল"
+                placeholderAr="مثال: الهيئة التعليمية لأكاديمية قرآنيون"
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                    {t("adminEbooks.bookTitleLabel")} <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder={t("adminEbooks.bookTitlePlaceholder")}
-                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                    {t("adminEbooks.authorLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.author}
-                    onChange={(e) => setFormData({ ...formData, author: e.target.value })}
-                    placeholder={t("adminEbooks.authorPlaceholder")}
-                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
                     {t("adminEbooks.categoryLabel")}
@@ -620,19 +687,6 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
 
                 <div className="space-y-1.5">
                   <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                    {t("adminEbooks.pagesLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.pages}
-                    onChange={(e) => setFormData({ ...formData, pages: e.target.value })}
-                    placeholder={t("adminEbooks.pagesPlaceholder")}
-                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
                     {t("adminEbooks.sizePriceLabel")}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -648,12 +702,25 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                       type="text"
                       value={formData.price}
                       onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      placeholder={t("adminEbooks.priceDefault")}
+                      placeholder="Free"
                       className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
                     />
                   </div>
                 </div>
               </div>
+
+              <TrilingualField
+                label={t("adminEbooks.pagesLabel")}
+                valueEn={formData.pages}
+                valueBn={formData.pagesBn}
+                valueAr={formData.pagesAr}
+                onChangeEn={(val) => setFormData({ ...formData, pages: val })}
+                onChangeBn={(val) => setFormData({ ...formData, pagesBn: val })}
+                onChangeAr={(val) => setFormData({ ...formData, pagesAr: val })}
+                placeholderEn="e.g. 96 Pages"
+                placeholderBn="যেমন: ৯৬ পৃষ্ঠা"
+                placeholderAr="مثال: 96 صفحة"
+              />
 
               {/* PDF Upload OR External Link */}
               <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/75 dark:border-[#1E3A6D] p-4 space-y-3">
@@ -784,19 +851,21 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                 />
               </div>
 
-              {/* Description */}
-              <div className="space-y-1.5">
-                <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                  {t("adminEbooks.descLabel")}
-                </label>
-                <textarea
-                  rows={3}
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder={t("adminEbooks.descPlaceholder")}
-                  className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#1E3A6D] bg-[#F4F9FF]/60 dark:bg-[#0B1730] focus:bg-white dark:focus:bg-[#13264A] px-3.5 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
-                />
-              </div>
+              {/* Description (3-Language) */}
+              <TrilingualField
+                label={t("adminEbooks.descLabel")}
+                as="textarea"
+                rows={3}
+                valueEn={formData.description}
+                valueBn={formData.descriptionBn}
+                valueAr={formData.descriptionAr}
+                onChangeEn={(val) => setFormData({ ...formData, description: val })}
+                onChangeBn={(val) => setFormData({ ...formData, descriptionBn: val })}
+                onChangeAr={(val) => setFormData({ ...formData, descriptionAr: val })}
+                placeholderEn="Briefly describe the topics and benefits of this e-book..."
+                placeholderBn="ই-বুকটির মূল আলোচ্য বিষয় ও উপকারিতা সম্পর্কে সংক্ষেপে লিখুন..."
+                placeholderAr="اكتب نبذة موجزة عن موضوعات الكتاب وفوائده..."
+              />
 
               <div className="pt-2 border-t border-slate-100 dark:border-[#1E3A6D] flex items-center justify-end gap-2.5">
                 <button
@@ -845,7 +914,9 @@ export default function AdminEbooksClient({ initialEbooks = [] }) {
                 {t("adminEbooks.deleteModalTitle")}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                {t("adminEbooks.deleteModalDesc", { title: deleteTarget.title })}
+                {t("adminEbooks.deleteModalDesc", {
+                  title: getLocalizedText(deleteTarget, "title", lang, ""),
+                })}
               </p>
             </div>
             <div className="flex items-center justify-center gap-2.5 pt-1">

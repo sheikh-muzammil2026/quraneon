@@ -60,6 +60,7 @@ function applyHtmlLangAttributes(langCode) {
 
 function resolveDocumentTitle(pathname, translate) {
   const brandName = translate("brand.name") || translate("brand.short") || "Quraneon";
+  const subtitle = translate("brand.instituteSubtitle");
   const tagline = translate("brand.tagline");
   const cleanPath = String(pathname || "/").split("?")[0].replace(/\/$/, "") || "/";
 
@@ -103,7 +104,8 @@ function resolveDocumentTitle(pathname, translate) {
     return `${translate("verifyPortal.portalTitle") || "Verification"} | ${brandName}`;
   }
 
-  return tagline ? `${brandName} | ${tagline}` : brandName;
+  const brandHeader = subtitle ? `${brandName} — ${subtitle}` : brandName;
+  return tagline ? `${brandHeader} | ${tagline}` : brandHeader;
 }
 
 export function LanguageProvider({ children }) {

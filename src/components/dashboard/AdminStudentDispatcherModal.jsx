@@ -17,6 +17,7 @@ import {
   Filter,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -244,7 +245,7 @@ export default function AdminStudentDispatcherModal({
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
         setLastResult(json);
-        toast.success(json.message || t("finance.dispSendSuccess"));
+        toast.success(resolveApiMessage(json.message, t("finance.dispSendSuccess"), t));
         if (typeof window !== "undefined") {
           window.dispatchEvent(new Event("qn:notices-updated"));
         }
@@ -252,7 +253,7 @@ export default function AdminStudentDispatcherModal({
           onDispatched(json);
         }
       } else {
-        toast.error(json.message || t("finance.dispSendFailed"));
+        toast.error(resolveApiMessage(json.message, t("finance.dispSendFailed"), t));
       }
     } catch (err) {
       console.error("Dispatch student message error:", err);

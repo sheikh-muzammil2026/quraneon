@@ -21,25 +21,24 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl } from "@/lib/api-client";
 import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import { normalizeVideoUrl } from "@/lib/media-utils";
+import {
+  GALLERY_CATEGORY_OPTIONS,
+  getGalleryCategoryLabel,
+  getGalleryTitleLabel,
+} from "@/lib/gallery-categories";
+import { getLocalizedText } from "@/lib/localized-content";
+import TrilingualField from "@/components/shared/TrilingualField";
 import { useLanguage } from "@/context/LanguageContext";
-
-const CATEGORY_OPTIONS = [
-  { value: "ক্লাসরুম ও পাঠদান", key: "adminGallery.catClassroom" },
-  { value: "তিলাওয়াত ও ক্বিরাত", key: "adminGallery.catRecitation" },
-  { value: "হিফজুল কুরআন", key: "adminGallery.catHifz" },
-  { value: "অনুষ্ঠান ও সেমিনার", key: "adminGallery.catEvents" },
-  { value: "শিক্ষার্থী সাফল্য", key: "adminGallery.catSuccess" },
-  { value: "সাধারণ", key: "adminGallery.catGeneral" },
-];
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB
 
 export default function AdminGalleryClient({ initialGallery = [] }) {
-  const { t, formatNumber, formatDate } = useLanguage();
+  const { lang, t, formatNumber, formatDate } = useLanguage();
   const [items, setItems] = useState(initialGallery);
   const [loading, setLoading] = useState(false);
   const [activeMode, setActiveMode] = useState("image"); // "image" | "video"
@@ -47,26 +46,44 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
   const [previewItem, setPreviewItem] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
-  // Image form state
+  // Image form state (3-language)
   const [imageTitle, setImageTitle] = useState("");
-  const [imageCategory, setImageCategory] = useState(CATEGORY_OPTIONS[0].value);
+  const [imageTitleBn, setImageTitleBn] = useState("");
+  const [imageTitleAr, setImageTitleAr] = useState("");
+  const [imageCategory, setImageCategory] = useState(
+    GALLERY_CATEGORY_OPTIONS[0].value
+  );
   const [imageDesc, setImageDesc] = useState("");
+  const [imageDescBn, setImageDescBn] = useState("");
+  const [imageDescAr, setImageDescAr] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
   const [localPreview, setLocalPreview] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef(null);
 
-  // Video form state
+  // Video form state (3-language)
   const [videoTitle, setVideoTitle] = useState("");
-  const [videoCategory, setVideoCategory] = useState(CATEGORY_OPTIONS[1].value);
+  const [videoTitleBn, setVideoTitleBn] = useState("");
+  const [videoTitleAr, setVideoTitleAr] = useState("");
+  const [videoCategory, setVideoCategory] = useState(
+    GALLERY_CATEGORY_OPTIONS[1].value
+  );
   const [videoDesc, setVideoDesc] = useState("");
+  const [videoDescBn, setVideoDescBn] = useState("");
+  const [videoDescAr, setVideoDescAr] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [savingVideo, setSavingVideo] = useState(false);
 
-  const translateCategory = (cat) => {
-    if (!cat) return t("adminGallery.catGeneral");
-    const match = CATEGORY_OPTIONS.find((c) => c.value === cat);
-    return match ? t(match.key) : cat;
+  const translateCategory = (cat) => getGalleryCategoryLabel(cat, t);
+  const resolveDisplayTitle = (item) =>
+    getGalleryTitleLabel(getLocalizedText(item, "title", lang, ""), item, t);
+  const resolveDisplayDesc = (item) =>
+    getLocalizedText(item, "description", lang, "");
+
+  const getVideoErrorMessage = (check) => {
+    if (!check || check.valid) return "";
+    if (check.reason === "empty") return t("adminGallery.errVideoUrlReq");
+    return t("adminGallery.errVideoUrlInvalid");
   };
 
   const parsedVideoPreview = useMemo(() => {
@@ -91,7 +108,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       if (res.ok && data.success && Array.isArray(data.items)) {
         setItems(data.items);
       } else {
-        toast.error(data.message || t("adminGallery.errLoad"));
+        toast.error(resolveApiMessage(data.message, t("adminGallery.errLoad"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -155,12 +172,22 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       const uploadData = await uploadRes.json().catch(() => ({}));
 
       if (!uploadRes.ok || !uploadData.success || !uploadData.url) {
-        toast.error(uploadData.message || t("adminGallery.errCloudinary"));
+        toast.error(resolveApiMessage(uploadData.message, t("adminGallery.errCloudinary"), t));
         setUploadingImage(false);
         return;
       }
 
       // Step 2: Save metadata in MongoDB gallery collection
+      const cleanImgTitleEn =
+        imageTitle.trim() ||
+        selectedFile?.name?.replace(/\.[^.]+$/, "") ||
+        "Academy Photo";
+      const cleanImgTitleBn = imageTitleBn.trim();
+      const cleanImgTitleAr = imageTitleAr.trim();
+      const cleanImgDescEn = imageDesc.trim();
+      const cleanImgDescBn = imageDescBn.trim();
+      const cleanImgDescAr = imageDescAr.trim();
+
       const createRes = await fetch(buildApiUrl("/api/gallery"), {
         method: "POST",
         headers: {
@@ -169,12 +196,17 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
         },
         body: JSON.stringify({
           type: "image",
-          title:
-            imageTitle.trim() ||
-            selectedFile?.name?.replace(/\.[^.]+$/, "") ||
-            t("adminGallery.defaultPhotoTitle"),
+          title: cleanImgTitleEn,
+          titleEn: cleanImgTitleEn,
+          titleBn: cleanImgTitleBn,
+          titleAr: cleanImgTitleAr,
           category: imageCategory,
-          description: imageDesc.trim(),
+          description: cleanImgDescEn,
+          translations: {
+            en: { title: cleanImgTitleEn, description: cleanImgDescEn },
+            bn: { title: cleanImgTitleBn, description: cleanImgDescBn },
+            ar: { title: cleanImgTitleAr, description: cleanImgDescAr },
+          },
           url: uploadData.url,
           publicId: uploadData.publicId || null,
         }),
@@ -182,14 +214,18 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       const createData = await createRes.json().catch(() => ({}));
 
       if (createRes.ok && createData.success && createData.item) {
-        toast.success(createData.message || t("adminGallery.photoAddedToast"));
+        toast.success(resolveApiMessage(createData.message, t("adminGallery.photoAddedToast"), t));
         triggerClientTagRevalidation("gallery");
         setItems((prev) => [createData.item, ...prev]);
         setImageTitle("");
+        setImageTitleBn("");
+        setImageTitleAr("");
         setImageDesc("");
+        setImageDescBn("");
+        setImageDescAr("");
         clearSelectedFile();
       } else {
-        toast.error(createData.message || t("adminGallery.errSavePhoto"));
+        toast.error(resolveApiMessage(createData.message, t("adminGallery.errSavePhoto"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -207,12 +243,19 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
     const check = normalizeVideoUrl(videoUrl);
     if (!check.valid) {
-      toast.error(check.message);
+      toast.error(getVideoErrorMessage(check));
       return;
     }
 
     setSavingVideo(true);
     try {
+      const cleanVidTitleEn = videoTitle.trim();
+      const cleanVidTitleBn = videoTitleBn.trim();
+      const cleanVidTitleAr = videoTitleAr.trim();
+      const cleanVidDescEn = videoDesc.trim();
+      const cleanVidDescBn = videoDescBn.trim();
+      const cleanVidDescAr = videoDescAr.trim();
+
       const res = await fetch(buildApiUrl("/api/gallery"), {
         method: "POST",
         headers: {
@@ -221,23 +264,35 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
         },
         body: JSON.stringify({
           type: "video",
-          title: videoTitle.trim(),
+          title: cleanVidTitleEn,
+          titleEn: cleanVidTitleEn,
+          titleBn: cleanVidTitleBn,
+          titleAr: cleanVidTitleAr,
           category: videoCategory,
-          description: videoDesc.trim(),
+          description: cleanVidDescEn,
+          translations: {
+            en: { title: cleanVidTitleEn, description: cleanVidDescEn },
+            bn: { title: cleanVidTitleBn, description: cleanVidDescBn },
+            ar: { title: cleanVidTitleAr, description: cleanVidDescAr },
+          },
           videoUrl: videoUrl.trim(),
         }),
       });
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success && data.item) {
-        toast.success(data.message || t("adminGallery.videoAddedToast"));
+        toast.success(resolveApiMessage(data.message, t("adminGallery.videoAddedToast"), t));
         triggerClientTagRevalidation("gallery");
         setItems((prev) => [data.item, ...prev]);
         setVideoTitle("");
+        setVideoTitleBn("");
+        setVideoTitleAr("");
         setVideoDesc("");
+        setVideoDescBn("");
+        setVideoDescAr("");
         setVideoUrl("");
       } else {
-        toast.error(data.message || t("adminGallery.errSaveVideo"));
+        toast.error(resolveApiMessage(data.message, t("adminGallery.errSaveVideo"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -261,14 +316,14 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || t("adminGallery.deletedToast"));
+        toast.success(resolveApiMessage(data.message, t("adminGallery.deletedToast"), t));
         triggerClientTagRevalidation("gallery");
         setItems((prev) => prev.filter((x) => (x._id || x.id) !== id));
         if (previewItem && (previewItem._id || previewItem.id) === id) {
           setPreviewItem(null);
         }
       } else {
-        toast.error(data.message || t("adminGallery.errDelete"));
+        toast.error(resolveApiMessage(data.message, t("adminGallery.errDelete"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -455,43 +510,49 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
             </div>
 
             <div className="lg:col-span-7 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="form-label">{t("adminGallery.titleOptLabel")}</label>
-                  <input
-                    type="text"
-                    value={imageTitle}
-                    onChange={(e) => setImageTitle(e.target.value)}
-                    placeholder={t("adminGallery.photoTitlePlaceholder")}
-                    className="form-input"
-                  />
-                </div>
-                <div>
-                  <label className="form-label">{t("adminGallery.categoryLabel")}</label>
-                  <select
-                    value={imageCategory}
-                    onChange={(e) => setImageCategory(e.target.value)}
-                    className="form-select"
-                  >
-                    {CATEGORY_OPTIONS.map((cat) => (
-                      <option key={cat.value} value={cat.value}>
-                        {t(cat.key)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <TrilingualField
+                label={t("adminGallery.titleOptLabel")}
+                required
+                valueEn={imageTitle}
+                valueBn={imageTitleBn}
+                valueAr={imageTitleAr}
+                onChangeEn={setImageTitle}
+                onChangeBn={setImageTitleBn}
+                onChangeAr={setImageTitleAr}
+                placeholderEn="e.g. Annual Quran Recitation Ceremony 2026"
+                placeholderBn="যেমন: হিফজ সমাপনী অনুষ্ঠান ২০২৬"
+                placeholderAr="مثال: حفل ختام حفظ القرآن الكريم 2026"
+              />
 
               <div>
-                <label className="form-label">{t("adminGallery.descOptLabel")}</label>
-                <textarea
-                  rows={3}
-                  value={imageDesc}
-                  onChange={(e) => setImageDesc(e.target.value)}
-                  placeholder={t("adminGallery.photoDescPlaceholder")}
-                  className="form-textarea"
-                />
+                <label className="form-label">{t("adminGallery.categoryLabel")}</label>
+                <select
+                  value={imageCategory}
+                  onChange={(e) => setImageCategory(e.target.value)}
+                  className="form-select"
+                >
+                  {GALLERY_CATEGORY_OPTIONS.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {t(cat.key)}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <TrilingualField
+                label={t("adminGallery.descOptLabel")}
+                as="textarea"
+                rows={2}
+                valueEn={imageDesc}
+                valueBn={imageDescBn}
+                valueAr={imageDescAr}
+                onChangeEn={setImageDesc}
+                onChangeBn={setImageDescBn}
+                onChangeAr={setImageDescAr}
+                placeholderEn="Write a brief caption for this photo..."
+                placeholderBn="ছবি সম্পর্কে ছোট বিবরণ লিখুন..."
+                placeholderAr="اكتب وصفاً موجزاً لهذه الصورة..."
+              />
 
               <div className="flex justify-end pt-1">
                 <button
@@ -543,50 +604,56 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 px-2.5 py-1 rounded-full">
                         <AlertCircle className="w-3.5 h-3.5" />
-                        <span>{parsedVideoPreview.message}</span>
+                        <span>{getVideoErrorMessage(parsedVideoPreview)}</span>
                       </span>
                     )}
                   </div>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="form-label">{t("adminGallery.videoTitleLabel")}</label>
-                  <input
-                    type="text"
-                    value={videoTitle}
-                    onChange={(e) => setVideoTitle(e.target.value)}
-                    placeholder={t("adminGallery.videoTitlePlaceholder")}
-                    className="form-input"
-                  />
-                </div>
-                <div>
-                  <label className="form-label">{t("adminGallery.categoryLabel")}</label>
-                  <select
-                    value={videoCategory}
-                    onChange={(e) => setVideoCategory(e.target.value)}
-                    className="form-select"
-                  >
-                    {CATEGORY_OPTIONS.map((cat) => (
-                      <option key={cat.value} value={cat.value}>
-                        {t(cat.key)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <TrilingualField
+                label={t("adminGallery.videoTitleLabel")}
+                required
+                valueEn={videoTitle}
+                valueBn={videoTitleBn}
+                valueAr={videoTitleAr}
+                onChangeEn={setVideoTitle}
+                onChangeBn={setVideoTitleBn}
+                onChangeAr={setVideoTitleAr}
+                placeholderEn="e.g. Live Tajweed & Makhraj Sample Class"
+                placeholderBn="যেমন: তাজবীদ ও মাখরাজ নমুনা ক্লাস"
+                placeholderAr="مثال: نموذج درس تجويد ومخارج حروف مباشر"
+              />
 
               <div>
-                <label className="form-label">{t("adminGallery.descOptLabel")}</label>
-                <textarea
-                  rows={2}
-                  value={videoDesc}
-                  onChange={(e) => setVideoDesc(e.target.value)}
-                  placeholder={t("adminGallery.videoDescPlaceholder")}
-                  className="form-textarea"
-                />
+                <label className="form-label">{t("adminGallery.categoryLabel")}</label>
+                <select
+                  value={videoCategory}
+                  onChange={(e) => setVideoCategory(e.target.value)}
+                  className="form-select"
+                >
+                  {GALLERY_CATEGORY_OPTIONS.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {t(cat.key)}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <TrilingualField
+                label={t("adminGallery.descOptLabel")}
+                as="textarea"
+                rows={2}
+                valueEn={videoDesc}
+                valueBn={videoDescBn}
+                valueAr={videoDescAr}
+                onChangeEn={setVideoDesc}
+                onChangeBn={setVideoDescBn}
+                onChangeAr={setVideoDescAr}
+                placeholderEn="Brief note about this video..."
+                placeholderBn="ভিডিওর বিষয়বস্তু সম্পর্কে সংক্ষিপ্ত নোট..."
+                placeholderAr="ملاحظة مختصرة حول محتوى الفيديو..."
+              />
 
               <div className="flex justify-end">
                 <button
@@ -753,11 +820,11 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                         )}
                       </div>
                       <h3 className="text-sm font-bold text-[#0D47A1] dark:text-white line-clamp-1">
-                        {item.title}
+                        {resolveDisplayTitle(item)}
                       </h3>
-                      {item.description && (
+                      {resolveDisplayDesc(item) && (
                         <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
-                          {item.description}
+                          {resolveDisplayDesc(item)}
                         </p>
                       )}
                     </div>
@@ -820,7 +887,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
                   {translateCategory(previewItem.category)}
                 </span>
                 <h3 className="text-sm sm:text-base font-extrabold text-[#0D47A1] dark:text-white truncate mt-1">
-                  {previewItem.title}
+                  {resolveDisplayTitle(previewItem)}
                 </h3>
               </div>
               <button
@@ -855,7 +922,7 @@ export default function AdminGalleryClient({ initialGallery = [] }) {
 
             <div className="px-5 py-3.5 bg-white dark:bg-[#0F1F3D] flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                {previewItem.description || t("adminGallery.defaultDesc")}
+                {resolveDisplayDesc(previewItem) || t("adminGallery.defaultDesc")}
               </p>
               <a
                 href={previewItem.url}

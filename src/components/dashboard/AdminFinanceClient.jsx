@@ -29,6 +29,7 @@ import {
   Lock,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
@@ -184,7 +185,7 @@ export default function AdminFinanceClient({
           toast.info(t("finance.teacherNotFound"));
         }
       } else {
-        toast.error(data.message || t("finance.teacherLookupFailed"));
+        toast.error(resolveApiMessage(data.message, t("finance.teacherLookupFailed"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));
@@ -271,7 +272,7 @@ export default function AdminFinanceClient({
           toast.info(t("finance.studentNotFound"));
         }
       } else {
-        toast.error(data.message || t("finance.serverError"));
+        toast.error(resolveApiMessage(data.message, t("finance.serverError"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));
@@ -431,14 +432,14 @@ export default function AdminFinanceClient({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || t("finance.saveSuccess"));
+        toast.success(resolveApiMessage(data.message, t("finance.saveSuccess"), t));
         setEntryModalOpen(false);
         fetchTransactions();
         if (data.transaction) {
           setViewingVoucher(data.transaction);
         }
       } else {
-        toast.error(data.message || t("finance.saveFailed"));
+        toast.error(resolveApiMessage(data.message, t("finance.saveFailed"), t));
       }
     } catch (err) {
       console.error("Save transaction error:", err);
@@ -482,7 +483,7 @@ export default function AdminFinanceClient({
         setDeleteConfirmEmail("");
         fetchTransactions();
       } else {
-        toast.error(data.message || t("finance.deleteFailed"));
+        toast.error(resolveApiMessage(data.message, t("finance.deleteFailed"), t));
       }
     } catch (err) {
       console.error("Delete transaction error:", err);

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import {
   BookOpen,
   LogIn,
@@ -246,7 +247,10 @@ export default function LoginComponent() {
       );
       redirectAfterLogin(res.user);
     } else {
-      const msg = res.message || t("auth.errInvalidCredentials");
+      const msg =
+        res.reason === "network_error"
+          ? t("toasts.networkError")
+          : resolveApiMessage(res.message, t("auth.errInvalidCredentials"), t);
       setErrorMessage(msg);
       toast.error(msg);
     }
@@ -295,7 +299,7 @@ export default function LoginComponent() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
-        const msg = data.message || t("auth.errResetCodeSend");
+        const msg = resolveApiMessage(data.message, t("auth.errResetCodeSend"), t);
         setErrorMessage(msg);
         toast.error(msg);
         return;
@@ -360,7 +364,7 @@ export default function LoginComponent() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
-        const msg = data.message || t("auth.errResetInvalidOtp");
+        const msg = resolveApiMessage(data.message, t("auth.errResetInvalidOtp"), t);
         setErrorMessage(msg);
         toast.error(msg);
         return;

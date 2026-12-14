@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
+import { getLocalizedText } from "@/lib/localized-content";
 
 export default function OfficialNoticePadModal({
   notice,
@@ -30,7 +31,7 @@ export default function OfficialNoticePadModal({
   onAcknowledge = null,
   acknowledging = false,
 }) {
-  const { t, locale, formatNumber } = useLanguage();
+  const { lang, t, locale, formatNumber } = useLanguage();
   const padRef = useRef(null);
   const [logoError, setLogoError] = useState(false);
   const [trackingTab, setTrackingTab] = useState("ack"); // "ack" | "read"
@@ -115,15 +116,17 @@ export default function OfficialNoticePadModal({
 
   const isUrgent = notice.priority === "urgent";
   const addressText = `${t("brand.mode")} • ${t("brand.serviceArea")}`;
+  const noticeTitle = getLocalizedText(notice, "title", lang, notice.title);
+  const noticeDescription = getLocalizedText(notice, "description", lang, notice.description);
 
   const signatoryName =
-    notice.signatoryName ||
+    getLocalizedText(notice, "signatoryName", lang, "") ||
     t("brand.chairmanName") ||
     notice.publishedBy ||
     t("notices.directorDefaultSignatory");
 
   const signatoryTitle =
-    notice.signatoryTitle ||
+    getLocalizedText(notice, "signatoryTitle", lang, "") ||
     t("brand.chairmanRole") ||
     t("notices.authorityDefaultTitle");
 
@@ -291,7 +294,7 @@ export default function OfficialNoticePadModal({
                 <div className="text-start border-s-4 border-[#0D47A1] bg-[#F8FBFF] px-4 py-3 rounded-e-xl space-y-1">
                   <p className="text-xs sm:text-sm font-extrabold text-[#072B66]">
                     <span className="text-[#2196F3] me-1.5">{t("notices.subject")}:</span>
-                    {notice.title}
+                    {noticeTitle}
                   </p>
                   <p className="text-[11px] text-slate-600 font-semibold">
                     <span className="text-slate-500 me-1">{t("notices.recipient")}:</span>
@@ -302,7 +305,7 @@ export default function OfficialNoticePadModal({
 
               {/* Formal Notice Body */}
               <div className="relative z-10 min-h-[180px] text-xs sm:text-sm text-slate-800 leading-[1.95] whitespace-pre-line px-1">
-                {notice.description}
+                {noticeDescription}
               </div>
 
               {/* Optional Attachment Link */}

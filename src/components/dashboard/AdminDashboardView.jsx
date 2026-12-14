@@ -20,6 +20,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { getCurrentUser } from "@/lib/store";
 import { deleteUserAction } from "@/app/actions/userActions";
@@ -177,13 +178,13 @@ export default function AdminDashboardView({
 
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("admin.leaveUpdatedToast"));
+        toast.success(resolveApiMessage(data.message, t("admin.leaveUpdatedToast"), t));
         setShowReviewModal(false);
         setSelectedLeave(null);
         setReviewRemarks("");
         fetchTeacherLeavesAdmin();
       } else {
-        toast.error(data.message || t("admin.errUpdate"));
+        toast.error(resolveApiMessage(data.message, t("admin.errUpdate"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -253,17 +254,14 @@ export default function AdminDashboardView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(
-          data.message ||
-            (newStatus === "active"
+        toast.success(resolveApiMessage(data.message, (newStatus === "active"
               ? t("admin.accountActivatedToast")
-              : t("admin.accountSuspendedToast"))
-        );
+              : t("admin.accountSuspendedToast")), t));
         setUsers((prev) =>
           prev.map((u) => (u._id === userId || u.id === userId ? { ...u, status: data.status } : u))
         );
       } else {
-        toast.error(data.message || t("admin.errStatusChange"));
+        toast.error(resolveApiMessage(data.message, t("admin.errStatusChange"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -278,12 +276,12 @@ export default function AdminDashboardView({
     try {
       const res = await deleteUserAction(targetId);
       if (res?.success) {
-        toast.success(res.message || t("admin.userDeletedToast"));
+        toast.success(resolveApiMessage(res.message, t("admin.userDeletedToast"), t));
         setUsers((prev) => prev.filter((u) => String(u._id || u.id) !== String(targetId)));
         setDeleteTargetUser(null);
         loadUsersAndStats();
       } else {
-        toast.error(res?.message || t("admin.errDeleteUser"));
+        toast.error(resolveApiMessage(res?.message, t("admin.errDeleteUser"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -301,7 +299,7 @@ export default function AdminDashboardView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("admin.roleChangedToast", { role: newRole }));
+        toast.success(resolveApiMessage(data.message, t("admin.roleChangedToast", { role: newRole }), t));
         setUsers((prev) =>
           prev.map((u) => (u._id === userId || u.id === userId ? { ...u, role: newRole } : u))
         );

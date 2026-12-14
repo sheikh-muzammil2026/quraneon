@@ -23,6 +23,12 @@ import {
 import CourseApplyModal from "@/components/public/courses/CourseApplyModal";
 import CoursesLoadingSkeleton from "@/components/public/courses/CoursesLoadingSkeleton";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  getCourseDepartmentLabel,
+  getCourseModeLabel,
+  getLocalizedList,
+  getLocalizedText,
+} from "@/lib/localized-content";
 
 function getHourlyDisplay(course, fallbackLabel) {
   const direct = String(course?.hourlyRate || course?.hourlyFee || "").trim();
@@ -60,10 +66,16 @@ export default function CoursesSection({
   const [featuredCourse, secondCourse, thirdCourse, ...extraCourses] = courses;
 
   const padNum = (n) => formatNumber(n < 10 ? `0${n}` : `${n}`);
-  const getCourseTitle = (c) =>
-    lang === "bn"
-      ? c?.titleBn || c?.titleEn || c?.title
-      : c?.titleEn || c?.titleBn || c?.title;
+  const getCourseTitle = (c) => getLocalizedText(c, "title", lang, "");
+  const getCourseBadge = (c) => getLocalizedText(c, "badge", lang, "");
+  const getCourseShortDesc = (c) => getLocalizedText(c, "shortDesc", lang, "");
+  const getCourseDuration = (c) => getLocalizedText(c, "duration", lang, "");
+  const getCourseClassDuration = (c) => getLocalizedText(c, "classDuration", lang, "");
+  const getCourseSpecialProvision = (c) =>
+    getLocalizedText(c, "specialProvision", lang, "");
+  const getCourseFeatures = (c) => getLocalizedList(c, "features", lang, []);
+  const getCourseDept = (c) => getCourseDepartmentLabel(c?.department, lang);
+  const getModeLabel = (m) => getCourseModeLabel(m, t);
 
   const handleRetry = () => {
     setRetrying(true);
@@ -245,7 +257,7 @@ export default function CoursesSection({
                     <div className="absolute top-4 inset-x-4 flex items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-1.5 rounded-full bg-white/95 dark:bg-[#081226]/90 backdrop-blur-md px-3.5 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] shadow-md border border-[#90CAF9]/50">
                         <Award className="w-3.5 h-3.5 text-[#2196F3]" />
-                        <span>{featuredCourse.badge}</span>
+                        <span>{getCourseBadge(featuredCourse)}</span>
                       </div>
 
                       <span className="rounded-full bg-[#072B66]/90 backdrop-blur-md border border-[#90CAF9]/40 px-3 py-1 text-xs font-black text-[#E3F2FD]">
@@ -256,7 +268,7 @@ export default function CoursesSection({
                     <div className="absolute bottom-4 start-4">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-3.5 py-1 text-[11px] font-extrabold tracking-wide text-white uppercase shadow-md">
                         <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                        {featuredCourse.department}
+                        {getCourseDept(featuredCourse)}
                       </span>
                     </div>
                   </div>
@@ -267,12 +279,12 @@ export default function CoursesSection({
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                           <Clock className="w-3.5 h-3.5 text-[#2196F3]" />
                           <span>
-                            {featuredCourse.classDuration} {t("home.perClass")}
+                            {getCourseClassDuration(featuredCourse)} {t("home.perClass")}
                           </span>
                         </span>
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                           <Calendar className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>{featuredCourse.duration}</span>
+                          <span>{getCourseDuration(featuredCourse)}</span>
                         </span>
                         {(
                           featuredCourse.courseModes || [
@@ -284,7 +296,7 @@ export default function CoursesSection({
                             className="inline-flex items-center gap-1.5 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9] dark:border-[#2196F3]/40 px-3.5 py-1 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
                           >
                             <Users className="w-3.5 h-3.5 text-[#2196F3]" />
-                            <span>{modeLabel}</span>
+                            <span>{getModeLabel(modeLabel)}</span>
                           </span>
                         ))}
                       </div>
@@ -294,21 +306,21 @@ export default function CoursesSection({
                           {getCourseTitle(featuredCourse)}
                         </h3>
                         <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {featuredCourse.shortDesc}
+                          {getCourseShortDesc(featuredCourse)}
                         </p>
                       </div>
 
-                      {featuredCourse.specialProvision && (
+                      {getCourseSpecialProvision(featuredCourse) && (
                         <div className="rounded-2xl bg-gradient-to-r from-[#E3F2FD] to-[#F4F8FD] dark:from-[#162C54] dark:to-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] px-4 py-3 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-2.5">
                           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0D47A1] to-[#2196F3] text-white shadow-xs">
                             <UserCheck className="w-4 h-4" />
                           </div>
-                          <span>{featuredCourse.specialProvision}</span>
+                          <span>{getCourseSpecialProvision(featuredCourse)}</span>
                         </div>
                       )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        {(featuredCourse.features || [])
+                        {getCourseFeatures(featuredCourse)
                           .slice(0, 4)
                           .map((feat, idx) => (
                             <div
@@ -395,13 +407,13 @@ export default function CoursesSection({
                     />
                     <div className="absolute top-3 start-3 inline-flex items-center gap-1.5 rounded-full bg-[#072B66]/90 backdrop-blur-md border border-[#90CAF9]/40 px-3 py-1 text-[11px] font-extrabold text-[#E3F2FD]">
                       <Layers className="w-3 h-3 text-[#90CAF9]" />
-                      <span>{secondCourse.badge}</span>
+                      <span>{getCourseBadge(secondCourse)}</span>
                     </div>
                     <div className="absolute top-3 end-3 rounded-full bg-white/95 px-3 py-0.5 text-[11px] font-black text-[#0D47A1]">
                       {padNum(2)}
                     </div>
                     <span className="absolute bottom-3 start-3 rounded-full bg-[#2196F3] px-3 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase shadow-sm">
-                      {secondCourse.department}
+                      {getCourseDept(secondCourse)}
                     </span>
                   </div>
 
@@ -410,7 +422,7 @@ export default function CoursesSection({
                       {getCourseTitle(secondCourse)}
                     </h3>
                     <p className="mt-2 text-xs sm:text-[13px] text-[#E3F2FD]/85 line-clamp-2 leading-relaxed">
-                      {secondCourse.shortDesc}
+                      {getCourseShortDesc(secondCourse)}
                     </p>
                   </div>
 
@@ -418,12 +430,12 @@ export default function CoursesSection({
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-bold text-white">
                       <Clock className="w-3.5 h-3.5 text-[#90CAF9]" />
                       <span>
-                        {secondCourse.classDuration} {t("home.perClass")}
+                        {getCourseClassDuration(secondCourse)} {t("home.perClass")}
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-bold text-white">
                       <Calendar className="w-3.5 h-3.5 text-[#90CAF9]" />
-                      <span>{secondCourse.duration}</span>
+                      <span>{getCourseDuration(secondCourse)}</span>
                     </span>
                     {(
                       secondCourse.courseModes || [t("home.defaultCourseMode")]
@@ -433,20 +445,20 @@ export default function CoursesSection({
                         className="inline-flex items-center gap-1.5 rounded-full bg-[#2196F3]/35 border border-[#90CAF9]/45 px-3 py-1 text-[11px] font-extrabold text-white"
                       >
                         <Users className="w-3.5 h-3.5 text-[#90CAF9]" />
-                        <span>{modeLabel}</span>
+                        <span>{getModeLabel(modeLabel)}</span>
                       </span>
                     ))}
                   </div>
 
-                  {secondCourse.specialProvision && (
+                  {getCourseSpecialProvision(secondCourse) && (
                     <div className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 px-3.5 py-2.5 text-[11px] font-semibold text-[#E3F2FD] flex items-center gap-2">
                       <UserCheck className="w-4 h-4 text-[#90CAF9] shrink-0" />
-                      <span>{secondCourse.specialProvision}</span>
+                      <span>{getCourseSpecialProvision(secondCourse)}</span>
                     </div>
                   )}
 
                   <div className="space-y-2 pt-1">
-                    {(secondCourse.features || [])
+                    {getCourseFeatures(secondCourse)
                       .slice(0, 2)
                       .map((feat, idx) => (
                         <div
@@ -504,7 +516,7 @@ export default function CoursesSection({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-3.5 py-1 text-[11px] font-extrabold text-white shadow-xs">
                       <Sparkles className="w-3 h-3 text-[#90CAF9]" />
-                      <span>{thirdCourse.badge}</span>
+                      <span>{getCourseBadge(thirdCourse)}</span>
                     </span>
                     <span className="text-xs font-black text-[#0D47A1] dark:text-[#90CAF9] bg-white dark:bg-[#081226] border border-[#90CAF9] dark:border-[#244785] px-3 py-0.5 rounded-full">
                       {t("home.courseNumber", { num: padNum(3) })}
@@ -519,7 +531,7 @@ export default function CoursesSection({
                     />
                     <div className="absolute bottom-3 start-3">
                       <span className="inline-block rounded-full bg-white/95 dark:bg-[#081226]/90 backdrop-blur-md border border-[#90CAF9]/50 px-3 py-1 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] uppercase shadow-xs">
-                        {thirdCourse.department}
+                        {getCourseDept(thirdCourse)}
                       </span>
                     </div>
                   </div>
@@ -532,7 +544,7 @@ export default function CoursesSection({
                         {getCourseTitle(thirdCourse)}
                       </h3>
                       <p className="mt-2 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                        {thirdCourse.shortDesc}
+                        {getCourseShortDesc(thirdCourse)}
                       </p>
                     </div>
 
@@ -540,12 +552,12 @@ export default function CoursesSection({
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                         <Clock className="w-3.5 h-3.5 text-[#2196F3]" />
                         <span>
-                          {thirdCourse.classDuration} {t("home.perClass")}
+                          {getCourseClassDuration(thirdCourse)} {t("home.perClass")}
                         </span>
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                         <Calendar className="w-3.5 h-3.5 text-[#2196F3]" />
-                        <span>{thirdCourse.duration}</span>
+                        <span>{getCourseDuration(thirdCourse)}</span>
                       </span>
                       {(
                         thirdCourse.courseModes || [t("home.defaultCourseMode")]
@@ -555,20 +567,20 @@ export default function CoursesSection({
                           className="inline-flex items-center gap-1.5 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9] dark:border-[#2196F3]/40 px-3 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
                         >
                           <Users className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>{modeLabel}</span>
+                          <span>{getModeLabel(modeLabel)}</span>
                         </span>
                       ))}
                     </div>
 
-                    {thirdCourse.specialProvision && (
+                    {getCourseSpecialProvision(thirdCourse) && (
                       <div className="rounded-2xl bg-[#E3F2FD]/75 dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-2.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-2">
                         <UserCheck className="w-4 h-4 text-[#2196F3] shrink-0" />
-                        <span>{thirdCourse.specialProvision}</span>
+                        <span>{getCourseSpecialProvision(thirdCourse)}</span>
                       </div>
                     )}
 
                     <div className="space-y-2 pt-1">
-                      {(thirdCourse.features || [])
+                      {getCourseFeatures(thirdCourse)
                         .slice(0, 2)
                         .map((feat, idx) => (
                           <div
@@ -638,13 +650,13 @@ export default function CoursesSection({
                   )}
                   <div className="p-6 space-y-3">
                     <span className="inline-block rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/60 dark:border-[#244785] px-3 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
-                      {course.badge || course.department}
+                      {getCourseBadge(course) || getCourseDept(course)}
                     </span>
                     <h3 className="text-xl font-black text-[#072B66] dark:text-white group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors">
                       {getCourseTitle(course)}
                     </h3>
                     <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                      {course.shortDesc}
+                      {getCourseShortDesc(course)}
                     </p>
                     {Array.isArray(course.courseModes) &&
                       course.courseModes.length > 0 && (
@@ -655,7 +667,7 @@ export default function CoursesSection({
                               className="inline-flex items-center gap-1 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
                             >
                               <Users className="w-3 h-3 text-[#2196F3]" />
-                              <span>{modeLabel}</span>
+                              <span>{getModeLabel(modeLabel)}</span>
                             </span>
                           ))}
                         </div>

@@ -27,9 +27,17 @@ import {
   Pencil,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import CourseCreationForm from "@/components/dashboard/CourseCreationForm";
 import { reviewCourseAction, deleteCourseAction } from "@/app/actions/courseActions";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  getCourseDepartmentLabel,
+  getCourseLevelLabel,
+  getCourseModeLabel,
+  getLocalizedList,
+  getLocalizedText,
+} from "@/lib/localized-content";
 
 export default function AdminCourseManagementClient({
   courses = [],
@@ -41,7 +49,7 @@ export default function AdminCourseManagementClient({
   initialSearch = "",
   serverError = null,
 }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, formatNumber } = useLanguage();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -79,7 +87,7 @@ export default function AdminCourseManagementClient({
         toast.success(t("adminCourses.approvedToast"));
         router.refresh();
       } else {
-        toast.error(res?.message || t("adminCourses.errApprove"));
+        toast.error(resolveApiMessage(res?.message, t("adminCourses.errApprove"), t));
       }
     });
   };
@@ -97,7 +105,7 @@ export default function AdminCourseManagementClient({
         setRejectReason("");
         router.refresh();
       } else {
-        toast.error(res?.message || t("adminCourses.errReject"));
+        toast.error(resolveApiMessage(res?.message, t("adminCourses.errReject"), t));
       }
     });
   };
@@ -113,7 +121,7 @@ export default function AdminCourseManagementClient({
         setDeleteModalCourse(null);
         router.refresh();
       } else {
-        toast.error(res?.message || t("adminCourses.errDelete"));
+        toast.error(resolveApiMessage(res?.message, t("adminCourses.errDelete"), t));
       }
     });
   };
@@ -400,7 +408,7 @@ export default function AdminCourseManagementClient({
                           <div className="lg:col-span-4 relative min-h-[220px] overflow-hidden bg-[#072B66]">
                             <img
                               src={course.image}
-                              alt={course.titleBn}
+                              alt={getLocalizedText(course, "title", lang, "")}
                               className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-500"
                             />
                             <div className="absolute top-4 start-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-[#072B66] shadow-sm">
@@ -416,11 +424,11 @@ export default function AdminCourseManagementClient({
                             <div className="space-y-3">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="rounded-lg bg-[#2196F3] px-3 py-1 text-[11px] font-bold text-white">
-                                  {course.department}
+                                  {getCourseDepartmentLabel(course.department, lang)}
                                 </span>
                                 <span className="rounded-lg bg-white/15 border border-white/20 px-3 py-1 text-[11px] font-bold text-[#E3F2FD]">
                                   {t("adminCourses.proposerLabel")}{" "}
-                                  {course.creatorName || course.instructor} (
+                                  {course.creatorName || getLocalizedText(course, "instructor", lang, "")} (
                                   {course.creatorRole === "teacher"
                                     ? t("common.teacher")
                                     : t("common.admin")}
@@ -429,20 +437,21 @@ export default function AdminCourseManagementClient({
                               </div>
 
                               <h3 className="text-xl sm:text-2xl font-extrabold text-white leading-snug">
-                                {course.titleBn}
+                                {getLocalizedText(course, "title", lang, "")}
                               </h3>
                               <p className="text-xs sm:text-sm text-[#E3F2FD]/85 line-clamp-2 leading-relaxed">
-                                {course.shortDesc || course.fullDesc}
+                                {getLocalizedText(course, "shortDesc", lang, "") ||
+                                  getLocalizedText(course, "fullDesc", lang, "")}
                               </p>
 
                               <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-bold">
                                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/20 px-3 py-1.5">
                                   <Clock className="w-3.5 h-3.5 text-[#90CAF9]" />
-                                  <span>{course.duration}</span>
+                                  <span>{getLocalizedText(course, "duration", lang, "")}</span>
                                 </span>
                                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/20 px-3 py-1.5">
                                   <Calendar className="w-3.5 h-3.5 text-[#90CAF9]" />
-                                  <span>{course.schedule}</span>
+                                  <span>{getLocalizedText(course, "schedule", lang, "")}</span>
                                 </span>
                                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/20 px-3 py-1.5">
                                   <Award className="w-3.5 h-3.5 text-[#90CAF9]" />
@@ -461,7 +470,7 @@ export default function AdminCourseManagementClient({
                                       className="inline-flex items-center gap-1 rounded-full bg-white/15 border border-white/25 px-2.5 py-0.5 text-[10px] font-bold text-[#E3F2FD]"
                                     >
                                       <Users className="w-3 h-3 text-[#90CAF9]" />
-                                      <span>{modeLabel}</span>
+                                      <span>{getCourseModeLabel(modeLabel, t)}</span>
                                     </span>
                                   ))}
                                 </div>
@@ -541,7 +550,7 @@ export default function AdminCourseManagementClient({
                         <div className="relative h-48 w-full overflow-hidden bg-[#E3F2FD] dark:bg-[#081226]">
                           <img
                             src={course.image}
-                            alt={course.titleBn}
+                            alt={getLocalizedText(course, "title", lang, "")}
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
                           <div
@@ -577,10 +586,10 @@ export default function AdminCourseManagementClient({
 
                           <div className="absolute bottom-3 start-3.5 end-3.5 flex items-center justify-between gap-2">
                             <span className="rounded-md bg-[#2196F3] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                              {course.department}
+                              {getCourseDepartmentLabel(course.department, lang)}
                             </span>
                             <span className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-[#0D47A1]">
-                              {course.level}
+                              {getCourseLevelLabel(course.level, t)}
                             </span>
                           </div>
                         </div>
@@ -589,10 +598,11 @@ export default function AdminCourseManagementClient({
                         <div className="p-6 space-y-3.5">
                           <div>
                             <h3 className="text-lg sm:text-xl font-extrabold text-[#0D47A1] dark:text-white leading-snug group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors">
-                              {course.titleBn}
+                              {getLocalizedText(course, "title", lang, "")}
                             </h3>
                             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                              {course.shortDesc || course.fullDesc}
+                              {getLocalizedText(course, "shortDesc", lang, "") ||
+                                getLocalizedText(course, "fullDesc", lang, "")}
                             </p>
                           </div>
 
@@ -600,7 +610,7 @@ export default function AdminCourseManagementClient({
                             <span className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1">
                               <UserCheck className="w-3.5 h-3.5 text-[#2196F3]" />
                               <span>
-                                {course.creatorName || course.instructor} (
+                                {course.creatorName || getLocalizedText(course, "instructor", lang, "")} (
                                 {course.creatorRole === "teacher"
                                   ? t("common.teacher")
                                   : t("common.admin")}
@@ -609,11 +619,11 @@ export default function AdminCourseManagementClient({
                             </span>
                             <span className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1">
                               <Clock className="w-3.5 h-3.5 text-[#2196F3]" />
-                              <span>{course.duration}</span>
+                              <span>{getLocalizedText(course, "duration", lang, "")}</span>
                             </span>
                             <span className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0B1730] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1">
                               <Video className="w-3.5 h-3.5 text-[#2196F3]" />
-                              <span>{course.classPlatform}</span>
+                              <span>{getLocalizedText(course, "classPlatform", lang, "")}</span>
                             </span>
                           </div>
 
@@ -625,7 +635,7 @@ export default function AdminCourseManagementClient({
                                   className="inline-flex items-center gap-1 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
                                 >
                                   <Users className="w-3 h-3 text-[#2196F3]" />
-                                  <span>{modeLabel}</span>
+                                  <span>{getCourseModeLabel(modeLabel, t)}</span>
                                 </span>
                               ))}
                             </div>
@@ -733,9 +743,11 @@ export default function AdminCourseManagementClient({
             <div className="bg-gradient-to-r from-[#072B66] to-[#0D47A1] px-6 py-4 text-white flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-bold text-[#90CAF9] uppercase">
-                  {syllabusModalCourse.department}
+                  {getCourseDepartmentLabel(syllabusModalCourse.department, lang)}
                 </span>
-                <h3 className="text-base font-extrabold">{syllabusModalCourse.titleBn}</h3>
+                <h3 className="text-base font-extrabold">
+                  {getLocalizedText(syllabusModalCourse, "title", lang, "")}
+                </h3>
               </div>
               <button
                 type="button"
@@ -749,7 +761,8 @@ export default function AdminCourseManagementClient({
 
             <div className="p-6 space-y-4 overflow-y-auto text-xs">
               <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                {syllabusModalCourse.fullDesc || syllabusModalCourse.shortDesc}
+                {getLocalizedText(syllabusModalCourse, "fullDesc", lang, "") ||
+                  getLocalizedText(syllabusModalCourse, "shortDesc", lang, "")}
               </p>
 
               <div className="grid grid-cols-2 gap-3">
@@ -758,7 +771,7 @@ export default function AdminCourseManagementClient({
                     {t("adminCourses.instructorLabel")}
                   </span>
                   <span className="font-extrabold text-[#0D47A1] dark:text-white">
-                    {syllabusModalCourse.instructor}
+                    {getLocalizedText(syllabusModalCourse, "instructor", lang, "")}
                   </span>
                 </div>
                 <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-3">
@@ -766,7 +779,8 @@ export default function AdminCourseManagementClient({
                     {t("adminCourses.feeAndDurationLabel")}
                   </span>
                   <span className="font-extrabold text-[#0D47A1] dark:text-white">
-                    {syllabusModalCourse.fee} &bull; {syllabusModalCourse.duration}
+                    {syllabusModalCourse.fee} &bull;{" "}
+                    {getLocalizedText(syllabusModalCourse, "duration", lang, "")}
                   </span>
                 </div>
               </div>
@@ -777,7 +791,8 @@ export default function AdminCourseManagementClient({
                   <span>{t("adminCourses.syllabusHeading")}</span>
                 </h4>
                 <ul className="space-y-2 rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#1E3A6D] p-4">
-                  {(syllabusModalCourse.syllabus || []).map((item, idx) => (
+                  {getLocalizedList(syllabusModalCourse, "syllabus", lang, []).map(
+                    (item, idx) => (
                     <li key={idx} className="flex items-start gap-2.5 text-slate-700 dark:text-slate-200">
                       <span className="h-5 w-5 shrink-0 rounded-md bg-[#0D47A1] text-white text-[10px] font-bold flex items-center justify-center">
                         {formatNumber(idx + 1)}
@@ -827,7 +842,7 @@ export default function AdminCourseManagementClient({
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {t("adminCourses.courseLabel")}{" "}
               <span className="font-extrabold text-[#0D47A1] dark:text-white">
-                {rejectModalCourse.titleBn}
+                {getLocalizedText(rejectModalCourse, "title", lang, "")}
               </span>
             </p>
 
@@ -885,10 +900,10 @@ export default function AdminCourseManagementClient({
 
             <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#1E3A6D] p-3.5 text-xs">
               <p className="font-extrabold text-[#0D47A1] dark:text-white">
-                {deleteModalCourse.titleBn}
+                {getLocalizedText(deleteModalCourse, "title", lang, "")}
               </p>
               <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-                {deleteModalCourse.department}
+                {getCourseDepartmentLabel(deleteModalCourse.department, lang)}
               </p>
             </div>
 

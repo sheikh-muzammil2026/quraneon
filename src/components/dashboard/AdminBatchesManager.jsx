@@ -21,6 +21,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -274,7 +275,7 @@ export default function AdminBatchesManager({
         setEditingBatch(null);
         loadAllData();
       } else {
-        toast.error(data.message || t("batches.errBatchSave"));
+        toast.error(resolveApiMessage(data.message, t("batches.errBatchSave"), t));
       }
     } catch (err) {
       console.error("Save batch error:", err);
@@ -305,7 +306,7 @@ export default function AdminBatchesManager({
         setQuickAddStudentMap((prev) => ({ ...prev, [batchId]: "" }));
         loadAllData();
       } else {
-        toast.error(data.message || t("batches.errStudentAdd"));
+        toast.error(resolveApiMessage(data.message, t("batches.errStudentAdd"), t));
       }
     } catch (err) {
       console.error("Quick add student error:", err);
@@ -337,7 +338,7 @@ export default function AdminBatchesManager({
         toast.info(t("batches.studentRemovedToast"));
         loadAllData();
       } else {
-        toast.error(data.message || t("batches.errStudentRemove"));
+        toast.error(resolveApiMessage(data.message, t("batches.errStudentRemove"), t));
       }
     } catch (err) {
       console.error("Remove student from batch error:", err);
@@ -402,7 +403,7 @@ export default function AdminBatchesManager({
         setEditingPair(null);
         loadAllData();
       } else {
-        toast.error(data.message || t("batches.errPairSave"));
+        toast.error(resolveApiMessage(data.message, t("batches.errPairSave"), t));
       }
     } catch (err) {
       console.error("Save 1-to-1 pair error:", err);
@@ -438,7 +439,7 @@ export default function AdminBatchesManager({
         toast.info(t("toasts.deletedSuccess"));
         loadAllData();
       } else {
-        toast.error(data.message || t("batches.errDelete"));
+        toast.error(resolveApiMessage(data.message, t("batches.errDelete"), t));
       }
     } catch (err) {
       console.error("Delete assignment error:", err);

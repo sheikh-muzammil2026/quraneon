@@ -17,9 +17,16 @@ import {
   Film,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  getGalleryCategoryKey,
+  getGalleryCategoryLabel,
+  getGalleryTitleLabel,
+  matchesGalleryCategory,
+} from "@/lib/gallery-categories";
+import { getLocalizedText } from "@/lib/localized-content";
 
 export default function GallerySection({ initialGallery = [] }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, formatNumber } = useLanguage();
   const items = useMemo(
     () => (Array.isArray(initialGallery) ? initialGallery : []),
     [initialGallery]
@@ -30,18 +37,23 @@ export default function GallerySection({ initialGallery = [] }) {
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
   const categories = useMemo(() => {
-    const set = new Set();
+    const seenKeys = new Set();
+    const list = [{ key: "all", label: t("home.galleryAllCats") }];
     items.forEach((item) => {
-      if (item.category) set.add(item.category);
+      const rawCat = String(item.category || "").trim();
+      if (!rawCat) return;
+      const dedupeKey = getGalleryCategoryKey(rawCat) || rawCat.toLowerCase();
+      if (seenKeys.has(dedupeKey)) return;
+      seenKeys.add(dedupeKey);
+      list.push({ key: rawCat, label: getGalleryCategoryLabel(rawCat, t) });
     });
-    return ["all", ...Array.from(set)];
-  }, [items]);
+    return list;
+  }, [items, t]);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       const matchesTab = activeTab === "all" || item.type === activeTab;
-      const matchesCat =
-        selectedCategory === "all" || item.category === selectedCategory;
+      const matchesCat = matchesGalleryCategory(item.category, selectedCategory);
       return matchesTab && matchesCat;
     });
   }, [items, activeTab, selectedCategory]);
@@ -164,13 +176,13 @@ export default function GallerySection({ initialGallery = [] }) {
         {!loading && items.length > 0 && categories.length > 2 && (
           <div className="flex flex-wrap items-center gap-2">
             {categories.map((cat) => {
-              const isSelected = selectedCategory === cat;
+              const isSelected = selectedCategory === cat.key;
               return (
                 <button
-                  key={cat}
+                  key={cat.key}
                   type="button"
                   onClick={() => {
-                    setSelectedCategory(cat);
+                    setSelectedCategory(cat.key);
                     setLightboxIndex(null);
                   }}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all duration-200 cursor-pointer ${
@@ -179,7 +191,7 @@ export default function GallerySection({ initialGallery = [] }) {
                       : "bg-white dark:bg-[#0F1F3D] text-[#0D47A1] dark:text-[#90CAF9] border-[#90CAF9]/70 dark:border-[#244785] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
                   }`}
                 >
-                  {cat === "all" ? t("home.galleryAllCats") : cat}
+                  {cat.label}
                 </button>
               );
             })}
@@ -219,6 +231,16 @@ export default function GallerySection({ initialGallery = [] }) {
                 ? "md:col-span-2 lg:col-span-5"
                 : "md:col-span-1 lg:col-span-4";
 
+              const displayTitle = getGalleryTitleLabel(
+                getLocalizedText(item, "title", lang, ""),
+                item,
+                t
+              );
+              const displayDescription = getLocalizedText(item, "description", lang, "");
+              const displayCategory = item.category
+                ? getGalleryCategoryLabel(item.category, t)
+                : "";
+
               if (isHeroFeature) {
                 return (
                   <article
@@ -229,14 +251,14 @@ export default function GallerySection({ initialGallery = [] }) {
                     {item.type === "image" ? (
                       <img
                         src={item.url}
-                        alt={item.title || t("home.galleryPhotoTag")}
+                        alt={displayTitle || t("home.galleryPhotoTag")}
                         loading="lazy"
                         className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                       />
                     ) : item.thumbnailUrl ? (
                       <img
                         src={item.thumbnailUrl}
-                        alt={item.title || "Video"}
+                        alt={displayTitle || t("adminGallery.badgeYtVideo")}
                         loading="lazy"
                         className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                       />
@@ -257,12 +279,12 @@ export default function GallerySection({ initialGallery = [] }) {
                           {item.type === "image"
                             ? t("home.galleryFeaturedPhoto")
                             : item.provider === "facebook"
-                            ? "Facebook Video"
-                            : "YouTube Video"}
+                            ? t("adminGallery.badgeFbVideo")
+                            : t("adminGallery.badgeYtVideo")}
                         </span>
-                        {item.category && (
+                        {displayCategory && (
                           <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-white/95 dark:bg-[#0F1F3D]/95 text-[#0D47A1] dark:text-[#90CAF9] backdrop-blur-md">
-                            {item.category}
+                            {displayCategory}
                           </span>
                         )}
                       </div>
@@ -278,11 +300,11 @@ export default function GallerySection({ initialGallery = [] }) {
 
                     <div className="absolute bottom-0 inset-x-0 z-10 p-5 sm:p-7 space-y-1.5">
                       <h3 className="text-lg sm:text-2xl font-extrabold text-white leading-snug group-hover:text-[#90CAF9] transition-colors line-clamp-1">
-                        {item.title}
+                        {displayTitle}
                       </h3>
-                      {item.description && (
+                      {displayDescription && (
                         <p className="text-xs sm:text-sm text-[#E3F2FD]/85 line-clamp-2 max-w-2xl leading-relaxed">
-                          {item.description}
+                          {displayDescription}
                         </p>
                       )}
                     </div>
@@ -307,14 +329,14 @@ export default function GallerySection({ initialGallery = [] }) {
                         {item.type === "image" ? (
                           <img
                             src={item.url}
-                            alt={item.title || t("home.galleryPhotoTag")}
+                            alt={displayTitle || t("home.galleryPhotoTag")}
                             loading="lazy"
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
                         ) : item.thumbnailUrl ? (
                           <img
                             src={item.thumbnailUrl}
-                            alt={item.title || "Video"}
+                            alt={displayTitle || t("adminGallery.badgeYtVideo")}
                             loading="lazy"
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
@@ -323,8 +345,8 @@ export default function GallerySection({ initialGallery = [] }) {
                             <Video className="w-9 h-9 text-[#90CAF9] mb-1.5" />
                             <span className="text-xs font-extrabold uppercase tracking-wider">
                               {item.provider === "facebook"
-                                ? "Facebook Video"
-                                : "YouTube Video"}
+                                ? t("adminGallery.badgeFbVideo")
+                                : t("adminGallery.badgeYtVideo")}
                             </span>
                           </div>
                         )}
@@ -355,19 +377,19 @@ export default function GallerySection({ initialGallery = [] }) {
                               ? "Facebook"
                               : "YouTube"}
                           </span>
-                          {item.category && (
+                          {displayCategory && (
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/15 text-[#E3F2FD] border border-white/15">
-                              {item.category}
+                              {displayCategory}
                             </span>
                           )}
                         </div>
 
                         <h3 className="text-base sm:text-lg font-extrabold text-white leading-snug line-clamp-1 group-hover:text-[#90CAF9] transition-colors">
-                          {item.title}
+                          {displayTitle}
                         </h3>
-                        {item.description && (
+                        {displayDescription && (
                           <p className="text-xs text-[#E3F2FD]/85 line-clamp-2 leading-relaxed">
-                            {item.description}
+                            {displayDescription}
                           </p>
                         )}
                       </div>
@@ -387,14 +409,14 @@ export default function GallerySection({ initialGallery = [] }) {
                       {item.type === "image" ? (
                         <img
                           src={item.url}
-                          alt={item.title || t("home.galleryPhotoTag")}
+                          alt={displayTitle || t("home.galleryPhotoTag")}
                           loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                         />
                       ) : item.thumbnailUrl ? (
                         <img
                           src={item.thumbnailUrl}
-                          alt={item.title || "Video"}
+                          alt={displayTitle || t("adminGallery.badgeYtVideo")}
                           loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                         />
@@ -403,8 +425,8 @@ export default function GallerySection({ initialGallery = [] }) {
                           <Video className="w-9 h-9 text-[#E3F2FD] mb-1.5" />
                           <span className="text-[11px] font-extrabold tracking-wide uppercase">
                             {item.provider === "facebook"
-                              ? "Facebook Video"
-                              : "YouTube Video"}
+                              ? t("adminGallery.badgeFbVideo")
+                              : t("adminGallery.badgeYtVideo")}
                           </span>
                         </div>
                       )}
@@ -417,9 +439,9 @@ export default function GallerySection({ initialGallery = [] }) {
                             ? "Facebook"
                             : "YouTube"}
                         </span>
-                        {item.category && (
+                        {displayCategory && (
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/95 dark:bg-[#0F1F3D]/95 text-[#0D47A1] dark:text-[#90CAF9] backdrop-blur-xs">
-                            {item.category}
+                            {displayCategory}
                           </span>
                         )}
                       </div>
@@ -449,11 +471,11 @@ export default function GallerySection({ initialGallery = [] }) {
 
                     <div className="pt-4 px-1 space-y-1.5">
                       <h3 className="text-sm sm:text-base font-extrabold text-[#0D47A1] dark:text-white line-clamp-1 group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors">
-                        {item.title}
+                        {displayTitle}
                       </h3>
-                      {item.description && (
+                      {displayDescription && (
                         <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                          {item.description}
+                          {displayDescription}
                         </p>
                       )}
                     </div>
@@ -470,7 +492,13 @@ export default function GallerySection({ initialGallery = [] }) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={activeLightboxItem.title || t("home.galleryPreviewAria")}
+          aria-label={
+            getGalleryTitleLabel(
+              getLocalizedText(activeLightboxItem, "title", lang, ""),
+              activeLightboxItem,
+              t
+            ) || t("home.galleryPreviewAria")
+          }
           className="fixed inset-0 z-[70] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 print:hidden"
           onClick={() => setLightboxIndex(null)}
         >
@@ -482,7 +510,7 @@ export default function GallerySection({ initialGallery = [] }) {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 rounded-full">
-                    {activeLightboxItem.category || t("home.galleryGeneralCat")}
+                    {getGalleryCategoryLabel(activeLightboxItem.category, t)}
                   </span>
                   <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     {formatNumber(lightboxIndex + 1)} /{" "}
@@ -490,7 +518,11 @@ export default function GallerySection({ initialGallery = [] }) {
                   </span>
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-[#0D47A1] dark:text-white truncate mt-1">
-                  {activeLightboxItem.title}
+                  {getGalleryTitleLabel(
+                    getLocalizedText(activeLightboxItem, "title", lang, ""),
+                    activeLightboxItem,
+                    t
+                  )}
                 </h3>
               </div>
 
@@ -556,7 +588,7 @@ export default function GallerySection({ initialGallery = [] }) {
 
             <div className="px-5 py-3.5 bg-white dark:bg-[#0F1F3D] flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                {activeLightboxItem.description ||
+                {getLocalizedText(activeLightboxItem, "description", lang, "") ||
                   t("home.galleryFallbackDesc", { brand: t("brand.name") })}
               </p>
               <a

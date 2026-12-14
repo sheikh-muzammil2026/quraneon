@@ -28,10 +28,151 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { siteConfig } from "@/config/siteConfig";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl } from "@/lib/api-client";
 import { validateEmailSyntax } from "@/lib/email-validation";
 import { useLanguage } from "@/context/LanguageContext";
+
+const QUALIFICATION_OPTIONS = [
+  { value: "Primary Education", labelKey: "career.qualPrimary" },
+  { value: "Secondary / SSC Equivalent", labelKey: "career.qualSecondary" },
+  { value: "Higher Secondary / HSC Equivalent", labelKey: "career.qualHigherSecondary" },
+  { value: "Bachelor's Degree", labelKey: "career.qualBachelor" },
+  { value: "Master's Degree", labelKey: "career.qualMaster" },
+  { value: "PhD / Doctorate", labelKey: "career.qualPhd" },
+  { value: "Dawra-e-Hadith (Qawmi Seminary)", labelKey: "career.qualDawraHadith" },
+  { value: "Mufti / Higher Islamic Sciences", labelKey: "career.qualMufti" },
+  { value: "Specialized Islamic Certification", labelKey: "career.qualSpecializedCert" },
+  {
+    value: "Ijazah / Sanad in Quran, Hadith, or Islamic Sciences",
+    labelKey: "career.qualIjazah",
+  },
+  { value: "Other Relevant Qualification", labelKey: "career.qualOther" },
+];
+
+const FIELD_OF_STUDY_OPTIONS = [
+  { value: "Quran & Qira'at", labelKey: "career.fieldQuranQiraat" },
+  { value: "Hadith Sciences", labelKey: "career.fieldHadith" },
+  { value: "Islamic Fiqh", labelKey: "career.fieldFiqh" },
+  { value: "Islamic Aqeedah", labelKey: "career.fieldAqeedah" },
+  { value: "Arabic Language & Literature", labelKey: "career.fieldArabic" },
+  { value: "Islamic Studies", labelKey: "career.fieldIslamicStudies" },
+  { value: "Shariah Sciences", labelKey: "career.fieldShariah" },
+  { value: "Education & Pedagogy", labelKey: "career.fieldEducation" },
+  { value: "Other Relevant Field", labelKey: "career.fieldOther" },
+];
+
+const DEPARTMENT_OPTIONS = [
+  { id: "dept-quran", value: "Department of Quran Studies", labelKey: "career.deptQuran" },
+  { id: "dept-hadith", value: "Department of Hadith Studies", labelKey: "career.deptHadith" },
+  { id: "dept-arabic", value: "Department of Arabic Language", labelKey: "career.deptArabic" },
+  {
+    id: "dept-fiqh",
+    value: "Department of Islamic Jurisprudence",
+    labelKey: "career.deptFiqh",
+  },
+  {
+    id: "dept-studies",
+    value: "Department of Islamic Studies",
+    labelKey: "career.deptStudies",
+  },
+  {
+    id: "dept-research",
+    value: "Department of Research & Publications",
+    labelKey: "career.deptResearch",
+  },
+];
+
+const HOURS_AVAILABLE_OPTIONS = [
+  { value: "1-2 hours", labelKey: "career.hours1to2" },
+  { value: "2-4 hours", labelKey: "career.hours2to4" },
+  { value: "4-6 hours", labelKey: "career.hours4to6" },
+  { value: "More than 6 hours", labelKey: "career.hours6plus" },
+  { value: "Flexible / As needed", labelKey: "career.hoursFlexible" },
+];
+
+const DEVICE_OPTIONS = [
+  { value: "Laptop", labelKey: "career.devLaptop" },
+  { value: "Desktop Computer", labelKey: "career.devDesktop" },
+  { value: "Tablet", labelKey: "career.devTablet" },
+  { value: "Smartphone", labelKey: "career.devSmartphone" },
+  { value: "Headphones / Microphone", labelKey: "career.devHeadset" },
+  { value: "Webcam", labelKey: "career.devWebcam" },
+];
+
+const INTERNET_QUALITY_OPTIONS = [
+  { value: "Excellent", labelKey: "career.netExcellent" },
+  { value: "Good", labelKey: "career.netGood" },
+  { value: "Moderate", labelKey: "career.netModerate" },
+  { value: "Weak / Unstable", labelKey: "career.netWeak" },
+];
+
+const ENVIRONMENT_OPTIONS = [
+  {
+    value: "Yes, I have a dedicated teaching room.",
+    labelKey: "career.envDedicatedRoom",
+  },
+  {
+    value: "Yes, I have a quiet environment.",
+    labelKey: "career.envQuietSpace",
+  },
+  {
+    value: "Sometimes available, sometimes not.",
+    labelKey: "career.envSometimes",
+  },
+  { value: "No.", labelKey: "career.envNo" },
+];
+
+const TECH_SKILL_OPTIONS = [
+  { value: "Operating Zoom / Google Meet", labelKey: "career.techZoomMeet" },
+  { value: "Using Digital Whiteboard", labelKey: "career.techWhiteboard" },
+  { value: "Screen Sharing", labelKey: "career.techScreenShare" },
+  { value: "Creating Presentation Slides", labelKey: "career.techSlides" },
+  { value: "Managing & Moderating Online Classes", labelKey: "career.techClassMgmt" },
+  { value: "Online Student Assessment", labelKey: "career.techOnlineEval" },
+  { value: "General Computer Proficiency", labelKey: "career.techBasicComp" },
+];
+
+const SPECIAL_SKILL_OPTIONS = [
+  {
+    value: "Teaching Quran Recitation & Tajweed",
+    labelKey: "career.specTilawatTajweed",
+  },
+  { value: "Hifz & Memorization Guidance", labelKey: "career.specHifzSupport" },
+  { value: "Teaching Conversational Arabic", labelKey: "career.specArabicConv" },
+  {
+    value: "Providing Translation & Explanation",
+    labelKey: "career.specTransTafsir",
+  },
+  { value: "Creating Lesson Plans", labelKey: "career.specLessonPlan" },
+  {
+    value: "One-on-One Mentoring & Guidance",
+    labelKey: "career.specPersonalMentor",
+  },
+  { value: "Evaluating Student Progress", labelKey: "career.specProgressEval" },
+];
+
+const MULTICULTURAL_OPTIONS = [
+  { value: "Yes", labelKey: "career.multiYes" },
+  { value: "No", labelKey: "career.multiNo" },
+  {
+    value: "Yes, with necessary guidance.",
+    labelKey: "career.multiWithGuidance",
+  },
+];
+
+const POLICY_POINT_KEYS = [
+  "career.policyPt1",
+  "career.policyPt2",
+  "career.policyPt3",
+  "career.policyPt4",
+  "career.policyPt5",
+  "career.policyPt6",
+  "career.policyPt7",
+  "career.policyPt8",
+  "career.policyPt9",
+  "career.policyPt10",
+];
 
 export const COUNTRY_DIAL_CODES = [
   { code: "+61", label: "AU +61 (Australia)" },
@@ -132,8 +273,7 @@ export const COUNTRIES_LIST = [
 ];
 
 export default function CareerPage() {
-  const { lang, t, formatNumber } = useLanguage();
-  const policy = siteConfig.teacherRecruitmentPolicy;
+  const { t, formatNumber } = useLanguage();
 
   const [formData, setFormData] = useState({
     name: "",
@@ -149,11 +289,11 @@ export default function CareerPage() {
     countryOther: "",
     idType: "nid",
     idNumber: "",
-    qualification: siteConfig.teacherQualifications?.[6] || "Master's / Equivalent",
-    fieldOfStudy: siteConfig.fieldsOfStudy?.[0] || "Quran & Qira'at",
+    qualification: QUALIFICATION_OPTIONS[6].value,
+    fieldOfStudy: FIELD_OF_STUDY_OPTIONS[0].value,
     institutionAttended: "",
     languages: "",
-    department: siteConfig.departments?.[0]?.nameBn || "Quran Education",
+    department: DEPARTMENT_OPTIONS[0].value,
     experience: "3-5 years",
     photoType: "upload",
     photoUrl: "",
@@ -167,14 +307,13 @@ export default function CareerPage() {
     certificatesUrl: "",
     certificatesPublicId: "",
     certificatesFileName: "",
-    hoursAvailable: siteConfig.teacherQuestionnaire?.hoursAvailable?.[1] || "2-4 hours",
-    devices: siteConfig.teacherQuestionnaire?.devices?.slice(0, 2) || [],
-    internetQuality: siteConfig.teacherQuestionnaire?.internetQuality?.[0] || "Good",
-    environment: siteConfig.teacherQuestionnaire?.environment?.[0] || "Yes",
-    techSkills: siteConfig.teacherQuestionnaire?.techSkills?.slice(0, 2) || [],
-    specialSkills: siteConfig.teacherQuestionnaire?.specialSkills?.slice(0, 2) || [],
-    multiculturalComfort:
-      siteConfig.teacherQuestionnaire?.multiculturalComfort?.[0] || "Yes",
+    hoursAvailable: HOURS_AVAILABLE_OPTIONS[1].value,
+    devices: DEVICE_OPTIONS.slice(0, 2).map((item) => item.value),
+    internetQuality: INTERNET_QUALITY_OPTIONS[0].value,
+    environment: ENVIRONMENT_OPTIONS[0].value,
+    techSkills: TECH_SKILL_OPTIONS.slice(0, 2).map((item) => item.value),
+    specialSkills: SPECIAL_SKILL_OPTIONS.slice(0, 2).map((item) => item.value),
+    multiculturalComfort: MULTICULTURAL_OPTIONS[0].value,
     policyAgreed: true,
   });
 
@@ -214,10 +353,20 @@ export default function CareerPage() {
 
   const emailSyntax = validateEmailSyntax(formData.email);
 
+  const getLocalizedEmailError = (check) => {
+    if (!check || check.isValid) return "";
+    if (check.reason === "empty") return t("career.emailErrEmpty");
+    if (check.reason === "typo") {
+      return t("career.emailErrTypo", { suggestion: check.suggestion || "" });
+    }
+    if (check.reason === "disposable") return t("career.emailErrDisposable");
+    return t("career.emailErrFormat");
+  };
+
   const handleSendTeacherOtp = async () => {
     const check = validateEmailSyntax(formData.email);
     if (!check.isValid) {
-      toast.error(check.message || t("admission.invalidEmailFallback"));
+      toast.error(getLocalizedEmailError(check) || t("admission.invalidEmailFallback"));
       return;
     }
 
@@ -237,10 +386,10 @@ export default function CareerPage() {
         setOtpSentEmail(check.normalized);
         setOtpCode("");
         setResendSeconds(60);
-        toast.success(data.message || t("admission.otpSentToast"));
+        toast.success(resolveApiMessage(data.message, t("admission.otpSentToast"), t));
       } else {
         if (data.retryAfterSeconds) setResendSeconds(data.retryAfterSeconds);
-        toast.error(data.message || t("admission.errOtpSendFailed"));
+        toast.error(resolveApiMessage(data.message, t("admission.errOtpSendFailed"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -319,7 +468,7 @@ export default function CareerPage() {
           }));
           toast.success(t("career.uploadedSuccess"));
         } else {
-          toast.error(data.message || t("career.uploadFailed"));
+          toast.error(resolveApiMessage(data.message, t("career.uploadFailed"), t));
           if (cvFileInputRef.current) cvFileInputRef.current.value = "";
         }
       } catch {
@@ -404,7 +553,7 @@ export default function CareerPage() {
           }));
           toast.success(t("career.uploadedSuccess"));
         } else {
-          toast.error(data.message || t("career.uploadFailed"));
+          toast.error(resolveApiMessage(data.message, t("career.uploadFailed"), t));
           if (photoFileInputRef.current) photoFileInputRef.current.value = "";
         }
       } catch {
@@ -490,7 +639,7 @@ export default function CareerPage() {
           }));
           toast.success(t("career.uploadedSuccess"));
         } else {
-          toast.error(data.message || t("career.uploadFailed"));
+          toast.error(resolveApiMessage(data.message, t("career.uploadFailed"), t));
           if (certFileInputRef.current) certFileInputRef.current.value = "";
         }
       } catch {
@@ -554,7 +703,7 @@ export default function CareerPage() {
 
     const emailCheck = validateEmailSyntax(formData.email);
     if (!emailCheck.isValid) {
-      toast.error(emailCheck.message || t("admission.invalidEmailFallback"));
+      toast.error(getLocalizedEmailError(emailCheck) || t("admission.invalidEmailFallback"));
       return;
     }
 
@@ -686,9 +835,9 @@ export default function CareerPage() {
 
       if (res.ok && data.success) {
         setSubmitted(true);
-        toast.success(data.message || t("career.appSuccessToast"));
+        toast.success(resolveApiMessage(data.message, t("career.appSuccessToast"), t));
       } else {
-        toast.error(data.message || t("career.appFailedToast"));
+        toast.error(resolveApiMessage(data.message, t("career.appFailedToast"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -949,7 +1098,7 @@ export default function CareerPage() {
                         {formData.email.trim() && !emailSyntax.isValid && (
                           <p className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
                             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>{emailSyntax.message}</span>
+                            <span>{getLocalizedEmailError(emailSyntax)}</span>
                           </p>
                         )}
                         {emailSyntax.isValid && !otpSent && (
@@ -1222,9 +1371,9 @@ export default function CareerPage() {
                           onChange={handleChange}
                           className="form-select"
                         >
-                          {siteConfig.teacherQualifications.map((q, idx) => (
-                            <option key={idx} value={q}>
-                              {q}
+                          {QUALIFICATION_OPTIONS.map((q) => (
+                            <option key={q.value} value={q.value}>
+                              {t(q.labelKey)}
                             </option>
                           ))}
                         </select>
@@ -1240,9 +1389,9 @@ export default function CareerPage() {
                           onChange={handleChange}
                           className="form-select"
                         >
-                          {siteConfig.fieldsOfStudy.map((f, idx) => (
-                            <option key={idx} value={f}>
-                              {f}
+                          {FIELD_OF_STUDY_OPTIONS.map((f) => (
+                            <option key={f.value} value={f.value}>
+                              {t(f.labelKey)}
                             </option>
                           ))}
                         </select>
@@ -1274,11 +1423,9 @@ export default function CareerPage() {
                           onChange={handleChange}
                           className="form-select font-bold text-[#0D47A1] dark:text-slate-100"
                         >
-                          {siteConfig.departments.map((d) => (
-                            <option key={d.id} value={d.nameBn}>
-                              {lang === "bn"
-                                ? d.nameBn
-                                : d.nameEn || d.nameBn}
+                          {DEPARTMENT_OPTIONS.map((d) => (
+                            <option key={d.id} value={d.value}>
+                              {t(d.labelKey)}
                             </option>
                           ))}
                         </select>
@@ -1356,7 +1503,9 @@ export default function CareerPage() {
                                       {uploadedCv.fileName}
                                     </p>
                                     <span className="text-[10px] uppercase font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                      {uploadedCv.isDoc ? "Word DOC" : "PDF"}
+                                      {uploadedCv.isDoc
+                                        ? t("career.fileBadgeDoc")
+                                        : t("career.fileBadgePdf")}
                                     </span>
                                   </div>
                                   <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
@@ -1503,7 +1652,7 @@ export default function CareerPage() {
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <img
                                     src={uploadedPhoto.url}
-                                    alt="Uploaded Teacher Photo"
+                                    alt={t("career.uploadedPhotoAlt")}
                                     className="w-11 h-11 rounded-lg object-cover border border-emerald-300 shrink-0"
                                   />
                                   <div className="min-w-0">
@@ -1722,27 +1871,25 @@ export default function CareerPage() {
                         {t("career.q1Hours")} *
                       </label>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
-                        {siteConfig.teacherQuestionnaire.hoursAvailable.map(
-                          (opt) => (
-                            <button
-                              type="button"
-                              key={opt}
-                              onClick={() =>
-                                setFormData({
-                                  ...formData,
-                                  hoursAvailable: opt,
-                                })
-                              }
-                              className={`p-2.5 rounded-xl text-xs font-bold border transition text-center cursor-pointer ${
-                                formData.hoursAvailable === opt
-                                  ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white border-[#0D47A1] dark:border-[#2196F3] shadow-2xs"
-                                  : "bg-[#F4F9FF] dark:bg-[#13264A] border-[#90CAF9]/70 dark:border-[#244785] text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-[#1A3566]"
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          )
-                        )}
+                        {HOURS_AVAILABLE_OPTIONS.map((opt) => (
+                          <button
+                            type="button"
+                            key={opt.value}
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                hoursAvailable: opt.value,
+                              })
+                            }
+                            className={`p-2.5 rounded-xl text-xs font-bold border transition text-center cursor-pointer ${
+                              formData.hoursAvailable === opt.value
+                                ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white border-[#0D47A1] dark:border-[#2196F3] shadow-2xs"
+                                : "bg-[#F4F9FF] dark:bg-[#13264A] border-[#90CAF9]/70 dark:border-[#244785] text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-[#1A3566]"
+                            }`}
+                          >
+                            {t(opt.labelKey)}
+                          </button>
+                        ))}
                       </div>
                     </div>
 
@@ -1751,14 +1898,14 @@ export default function CareerPage() {
                         {t("career.q2Devices")} *
                       </label>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
-                        {siteConfig.teacherQuestionnaire.devices.map((dev) => {
-                          const selected = formData.devices.includes(dev);
+                        {DEVICE_OPTIONS.map((dev) => {
+                          const selected = formData.devices.includes(dev.value);
                           return (
                             <button
                               type="button"
-                              key={dev}
+                              key={dev.value}
                               onClick={() =>
-                                handleMultiSelectToggle("devices", dev)
+                                handleMultiSelectToggle("devices", dev.value)
                               }
                               className={`p-2.5 rounded-xl text-xs font-semibold border flex items-center justify-between transition cursor-pointer ${
                                 selected
@@ -1766,7 +1913,7 @@ export default function CareerPage() {
                                   : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#244785] text-slate-600 dark:text-slate-300 hover:bg-[#F8FBFF] dark:hover:bg-[#13264A]"
                               }`}
                             >
-                              <span>{dev}</span>
+                              <span>{t(dev.labelKey)}</span>
                               {selected ? (
                                 <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3]" />
                               ) : null}
@@ -1787,13 +1934,11 @@ export default function CareerPage() {
                           onChange={handleChange}
                           className="form-select"
                         >
-                          {siteConfig.teacherQuestionnaire.internetQuality.map(
-                            (iq) => (
-                              <option key={iq} value={iq}>
-                                {iq}
-                              </option>
-                            )
-                          )}
+                          {INTERNET_QUALITY_OPTIONS.map((iq) => (
+                            <option key={iq.value} value={iq.value}>
+                              {t(iq.labelKey)}
+                            </option>
+                          ))}
                         </select>
                       </div>
 
@@ -1807,13 +1952,11 @@ export default function CareerPage() {
                           onChange={handleChange}
                           className="form-select"
                         >
-                          {siteConfig.teacherQuestionnaire.environment.map(
-                            (env) => (
-                              <option key={env} value={env}>
-                                {env}
-                              </option>
-                            )
-                          )}
+                          {ENVIRONMENT_OPTIONS.map((env) => (
+                            <option key={env.value} value={env.value}>
+                              {t(env.labelKey)}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -1823,31 +1966,33 @@ export default function CareerPage() {
                         {t("career.q5TechSkills")}
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        {siteConfig.teacherQuestionnaire.techSkills.map(
-                          (skill) => {
-                            const selected =
-                              formData.techSkills.includes(skill);
-                            return (
-                              <button
-                                type="button"
-                                key={skill}
-                                onClick={() =>
-                                  handleMultiSelectToggle("techSkills", skill)
-                                }
-                                className={`p-2.5 rounded-xl text-xs font-medium border flex items-center justify-between text-start transition cursor-pointer ${
-                                  selected
-                                    ? "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border-[#2196F3] font-bold"
-                                    : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#244785] text-slate-600 dark:text-slate-300 hover:bg-[#F8FBFF] dark:hover:bg-[#13264A]"
-                                }`}
-                              >
-                                <span>{skill}</span>
-                                {selected && (
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
-                                )}
-                              </button>
-                            );
-                          }
-                        )}
+                        {TECH_SKILL_OPTIONS.map((skill) => {
+                          const selected = formData.techSkills.includes(
+                            skill.value
+                          );
+                          return (
+                            <button
+                              type="button"
+                              key={skill.value}
+                              onClick={() =>
+                                handleMultiSelectToggle(
+                                  "techSkills",
+                                  skill.value
+                                )
+                              }
+                              className={`p-2.5 rounded-xl text-xs font-medium border flex items-center justify-between text-start transition cursor-pointer ${
+                                selected
+                                  ? "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border-[#2196F3] font-bold"
+                                  : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#244785] text-slate-600 dark:text-slate-300 hover:bg-[#F8FBFF] dark:hover:bg-[#13264A]"
+                              }`}
+                            >
+                              <span>{t(skill.labelKey)}</span>
+                              {selected && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1856,34 +2001,33 @@ export default function CareerPage() {
                         {t("career.q6SpecialSkills")}
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        {siteConfig.teacherQuestionnaire.specialSkills.map(
-                          (skill) => {
-                            const selected =
-                              formData.specialSkills.includes(skill);
-                            return (
-                              <button
-                                type="button"
-                                key={skill}
-                                onClick={() =>
-                                  handleMultiSelectToggle(
-                                    "specialSkills",
-                                    skill
-                                  )
-                                }
-                                className={`p-2.5 rounded-xl text-xs font-medium border flex items-center justify-between text-start transition cursor-pointer ${
-                                  selected
-                                    ? "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border-[#2196F3] font-bold"
-                                    : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#244785] text-slate-600 dark:text-slate-300 hover:bg-[#F8FBFF] dark:hover:bg-[#13264A]"
-                                }`}
-                              >
-                                <span>{skill}</span>
-                                {selected && (
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
-                                )}
-                              </button>
-                            );
-                          }
-                        )}
+                        {SPECIAL_SKILL_OPTIONS.map((skill) => {
+                          const selected = formData.specialSkills.includes(
+                            skill.value
+                          );
+                          return (
+                            <button
+                              type="button"
+                              key={skill.value}
+                              onClick={() =>
+                                handleMultiSelectToggle(
+                                  "specialSkills",
+                                  skill.value
+                                )
+                              }
+                              className={`p-2.5 rounded-xl text-xs font-medium border flex items-center justify-between text-start transition cursor-pointer ${
+                                selected
+                                  ? "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border-[#2196F3] font-bold"
+                                  : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#244785] text-slate-600 dark:text-slate-300 hover:bg-[#F8FBFF] dark:hover:bg-[#13264A]"
+                              }`}
+                            >
+                              <span>{t(skill.labelKey)}</span>
+                              {selected && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1892,27 +2036,25 @@ export default function CareerPage() {
                         {t("career.q7Multicultural")} *
                       </label>
                       <div className="flex flex-wrap gap-2.5 pt-1">
-                        {siteConfig.teacherQuestionnaire.multiculturalComfort.map(
-                          (ans) => (
-                            <button
-                              type="button"
-                              key={ans}
-                              onClick={() =>
-                                setFormData({
-                                  ...formData,
-                                  multiculturalComfort: ans,
-                                })
-                              }
-                              className={`px-5 py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                formData.multiculturalComfort === ans
-                                  ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white border-[#0D47A1] dark:border-[#2196F3]"
-                                  : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#244785] text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
-                              }`}
-                            >
-                              {ans}
-                            </button>
-                          )
-                        )}
+                        {MULTICULTURAL_OPTIONS.map((ans) => (
+                          <button
+                            type="button"
+                            key={ans.value}
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                multiculturalComfort: ans.value,
+                              })
+                            }
+                            className={`px-5 py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                              formData.multiculturalComfort === ans.value
+                                ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white border-[#0D47A1] dark:border-[#2196F3]"
+                                : "bg-white dark:bg-[#0F1F3D] border-[#90CAF9]/70 dark:border-[#244785] text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-[#162C54]"
+                            }`}
+                          >
+                            {t(ans.labelKey)}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -1974,7 +2116,7 @@ export default function CareerPage() {
       </main>
 
       {/* Interactive Modal Teacher Recruitment Policy Review */}
-      {showPolicyModal && policy && (
+      {showPolicyModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white dark:bg-[#0F1F3D] rounded-3xl border border-[#90CAF9]/80 dark:border-[#244785] max-w-3xl w-full space-y-5 p-6 sm:p-8 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
@@ -1982,11 +2124,11 @@ export default function CareerPage() {
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] px-3 py-0.5 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#2196F3]" />
-                    <span>{t("career.readPolicyBtn")}</span>
+                    <span>{t("career.policyModalBadge")}</span>
                   </span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-extrabold text-[#0D47A1] dark:text-white">
-                  {lang === "bn" ? policy.titleBn : t("career.readPolicyBtn")}
+                  {t("career.policyModalTitle")}
                 </h3>
               </div>
               <button
@@ -2001,25 +2143,25 @@ export default function CareerPage() {
             <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] p-4 flex items-start gap-3">
               <Quote className="w-5 h-5 text-[#2196F3] shrink-0 mt-0.5" />
               <p className="text-xs sm:text-sm font-medium text-[#0D47A1] dark:text-slate-200 leading-relaxed">
-                {policy.leadStatement}
+                {t("career.policyLeadStatement", { brand: t("brand.short") })}
               </p>
             </div>
 
             <p className="text-xs sm:text-sm font-bold text-[#0D47A1] dark:text-[#90CAF9]">
-              {policy.leadIn}
+              {t("career.policyLeadIn")}
             </p>
 
             <div className="space-y-2.5 max-h-[48vh] overflow-y-auto pe-1">
-              {policy.points.map((pt, idx) => (
+              {POLICY_POINT_KEYS.map((pointKey, idx) => (
                 <div
-                  key={pt.id || idx}
+                  key={pointKey}
                   className="flex items-start gap-3 rounded-xl bg-white dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#244785] p-3"
                 >
                   <span className="w-6 h-6 rounded-lg bg-[#0D47A1] dark:bg-[#2196F3] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
                     {formatNumber(idx + 1)}
                   </span>
                   <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed flex-1">
-                    {pt.text}
+                    {t(pointKey)}
                   </span>
                 </div>
               ))}

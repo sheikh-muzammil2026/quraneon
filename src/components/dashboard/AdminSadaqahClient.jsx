@@ -24,9 +24,12 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
+import TrilingualField from "@/components/shared/TrilingualField";
+import { getLocalizedText, getEditableField } from "@/lib/localized-content";
 
 const COUNTRY_PRESETS = [
   { name: "Bangladesh", code: "BD", currency: "BDT" },
@@ -50,11 +53,19 @@ const SADAQAH_CATEGORIES = [
 ];
 
 const EMPTY_FORM = {
-  accountTitle: "",
-  bankName: "",
-  accountName: "",
+  accountTitleEn: "",
+  accountTitleBn: "",
+  accountTitleAr: "",
+  bankNameEn: "",
+  bankNameBn: "",
+  bankNameAr: "",
+  accountNameEn: "",
+  accountNameBn: "",
+  accountNameAr: "",
   accountNumber: "",
-  branchName: "",
+  branchNameEn: "",
+  branchNameBn: "",
+  branchNameAr: "",
   routingOrSwift: "",
   country: "Bangladesh",
   countryCode: "BD",
@@ -62,7 +73,9 @@ const EMPTY_FORM = {
   email: "",
   phone: "",
   sadaqahCategory: "General Sadaqah",
-  description: "",
+  descriptionEn: "",
+  descriptionBn: "",
+  descriptionAr: "",
   imageUrl: "",
   imagePublicId: null,
   videoUrl: "",
@@ -71,7 +84,12 @@ const EMPTY_FORM = {
 };
 
 export default function AdminSadaqahClient({ initialAccounts = [] }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, formatNumber } = useLanguage();
+
+  const getCategoryLabel = (value) => {
+    const found = SADAQAH_CATEGORIES.find((cat) => cat.value === value);
+    return found ? t(found.labelKey) : value || t("sadaqahAdmin.catGeneral");
+  };
 
   const [accounts, setAccounts] = useState(
     Array.isArray(initialAccounts) ? initialAccounts : []
@@ -118,14 +136,35 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
     return accounts.filter((acc) => {
       if (countryFilter !== "all" && acc.country !== countryFilter) return false;
       if (!q) return true;
-      return (
-        String(acc.bankName || "").toLowerCase().includes(q) ||
-        String(acc.accountTitle || "").toLowerCase().includes(q) ||
-        String(acc.accountNumber || "").toLowerCase().includes(q) ||
-        String(acc.country || "").toLowerCase().includes(q) ||
-        String(acc.sadaqahCategory || "").toLowerCase().includes(q) ||
-        String(acc.email || "").toLowerCase().includes(q)
-      );
+      const haystack = [
+        acc.bankName,
+        acc.accountTitle,
+        acc.accountName,
+        acc.accountNumber,
+        acc.branchName,
+        acc.country,
+        acc.sadaqahCategory,
+        acc.email,
+        acc.translations?.en?.bankName,
+        acc.translations?.bn?.bankName,
+        acc.translations?.ar?.bankName,
+        acc.translations?.en?.accountTitle,
+        acc.translations?.bn?.accountTitle,
+        acc.translations?.ar?.accountTitle,
+        acc.translations?.en?.accountName,
+        acc.translations?.bn?.accountName,
+        acc.translations?.ar?.accountName,
+        acc.translations?.en?.branchName,
+        acc.translations?.bn?.branchName,
+        acc.translations?.ar?.branchName,
+        acc.translations?.en?.description,
+        acc.translations?.bn?.description,
+        acc.translations?.ar?.description,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
     });
   }, [accounts, searchTerm, countryFilter]);
 
@@ -138,11 +177,19 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
   const openEditModal = (acc) => {
     setEditingId(acc._id);
     setForm({
-      accountTitle: acc.accountTitle || acc.bankName || "",
-      bankName: acc.bankName || "",
-      accountName: acc.accountName || "",
+      accountTitleEn: getEditableField(acc, "accountTitle", "en") || getEditableField(acc, "bankName", "en"),
+      accountTitleBn: getEditableField(acc, "accountTitle", "bn"),
+      accountTitleAr: getEditableField(acc, "accountTitle", "ar"),
+      bankNameEn: getEditableField(acc, "bankName", "en"),
+      bankNameBn: getEditableField(acc, "bankName", "bn"),
+      bankNameAr: getEditableField(acc, "bankName", "ar"),
+      accountNameEn: getEditableField(acc, "accountName", "en"),
+      accountNameBn: getEditableField(acc, "accountName", "bn"),
+      accountNameAr: getEditableField(acc, "accountName", "ar"),
       accountNumber: acc.accountNumber || "",
-      branchName: acc.branchName || "",
+      branchNameEn: getEditableField(acc, "branchName", "en"),
+      branchNameBn: getEditableField(acc, "branchName", "bn"),
+      branchNameAr: getEditableField(acc, "branchName", "ar"),
       routingOrSwift: acc.routingOrSwift || "",
       country: acc.country || "",
       countryCode: acc.countryCode || "",
@@ -150,7 +197,9 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
       email: acc.email || "",
       phone: acc.phone || "",
       sadaqahCategory: acc.sadaqahCategory || "General Sadaqah",
-      description: acc.description || "",
+      descriptionEn: getEditableField(acc, "description", "en"),
+      descriptionBn: getEditableField(acc, "description", "bn"),
+      descriptionAr: getEditableField(acc, "description", "ar"),
       imageUrl: acc.imageUrl || "",
       imagePublicId: acc.imagePublicId || null,
       videoUrl: acc.videoUrl || "",
@@ -203,7 +252,7 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
         }));
         toast.success(t("sadaqahAdmin.imageUploaded"));
       } else {
-        toast.error(json.message || t("finance.serverError"));
+        toast.error(resolveApiMessage(json.message, t("finance.serverError"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));
@@ -214,10 +263,57 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.bankName.trim() || !form.country.trim()) {
+    const bankNameEn = form.bankNameEn.trim();
+    const accountTitleEn = form.accountTitleEn.trim() || bankNameEn;
+    if (!bankNameEn || !form.country.trim()) {
       toast.error(t("sadaqahAdmin.requiredFields"));
       return;
     }
+
+    const payload = {
+      accountTitle: accountTitleEn,
+      bankName: bankNameEn,
+      accountName: form.accountNameEn.trim(),
+      accountNumber: form.accountNumber.trim(),
+      branchName: form.branchNameEn.trim(),
+      routingOrSwift: form.routingOrSwift.trim(),
+      country: form.country.trim(),
+      countryCode: form.countryCode.trim(),
+      currency: form.currency.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      sadaqahCategory: form.sadaqahCategory,
+      description: form.descriptionEn.trim(),
+      imageUrl: form.imageUrl.trim(),
+      imagePublicId: form.imagePublicId || null,
+      videoUrl: form.videoUrl.trim(),
+      isActive: form.isActive,
+      displayOrder: Number(form.displayOrder || 0),
+      translations: {
+        en: {
+          accountTitle: accountTitleEn,
+          bankName: bankNameEn,
+          accountName: form.accountNameEn.trim(),
+          branchName: form.branchNameEn.trim(),
+          description: form.descriptionEn.trim(),
+        },
+        bn: {
+          accountTitle: form.accountTitleBn.trim(),
+          bankName: form.bankNameBn.trim(),
+          accountName: form.accountNameBn.trim(),
+          branchName: form.branchNameBn.trim(),
+          description: form.descriptionBn.trim(),
+        },
+        ar: {
+          accountTitle: form.accountTitleAr.trim(),
+          bankName: form.bankNameAr.trim(),
+          accountName: form.accountNameAr.trim(),
+          branchName: form.branchNameAr.trim(),
+          description: form.descriptionAr.trim(),
+        },
+      },
+    };
+
     setSaving(true);
     try {
       const endpoint = editingId ? `/api/sadaqah/${editingId}` : "/api/sadaqah";
@@ -225,10 +321,7 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
       const res = await fetch(buildApiUrl(endpoint), {
         method,
         headers: buildClientAuthHeaders(),
-        body: JSON.stringify({
-          ...form,
-          displayOrder: Number(form.displayOrder || 0),
-        }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
@@ -237,7 +330,7 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
         await triggerClientTagRevalidation(["sadaqah"]);
         await fetchAccounts();
       } else {
-        toast.error(json.message || t("finance.serverError"));
+        toast.error(resolveApiMessage(json.message, t("finance.serverError"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));
@@ -284,7 +377,7 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
         await triggerClientTagRevalidation(["sadaqah"]);
         toast.success(t("sadaqahAdmin.deletedToast"));
       } else {
-        toast.error(json.message || t("finance.serverError"));
+        toast.error(resolveApiMessage(json.message, t("finance.serverError"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));
@@ -419,141 +512,163 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {filteredAccounts.map((acc) => (
-            <div
-              key={acc._id}
-              className={`rounded-3xl bg-white dark:bg-[#0F1F3D] border p-5 shadow-xs space-y-4 transition ${
-                acc.isActive !== false
-                  ? "border-[#90CAF9]/75 dark:border-[#1E3A6D]"
-                  : "border-slate-200 dark:border-slate-800 opacity-70"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#0D47A1] text-white px-2.5 py-0.5 text-[10px] font-extrabold">
-                      <Globe2 className="w-3 h-3 text-[#90CAF9]" />
-                      <span>
-                        {acc.country}
-                        {acc.countryCode ? ` (${acc.countryCode})` : ""}
+          {filteredAccounts.map((acc) => {
+            const localizedBankName = getLocalizedText(acc, "bankName", lang, acc.bankName);
+            const localizedAccountTitle = getLocalizedText(
+              acc,
+              "accountTitle",
+              lang,
+              localizedBankName
+            );
+            const localizedAccountName = getLocalizedText(acc, "accountName", lang, acc.accountName);
+            const localizedBranchName = getLocalizedText(acc, "branchName", lang, acc.branchName);
+            const displayHeading = localizedAccountTitle || localizedBankName;
+            const showSubBankName =
+              localizedBankName &&
+              localizedAccountTitle &&
+              localizedBankName.toLowerCase() !== localizedAccountTitle.toLowerCase();
+
+            return (
+              <div
+                key={acc._id}
+                className={`rounded-3xl bg-white dark:bg-[#0F1F3D] border p-5 shadow-xs space-y-4 transition ${
+                  acc.isActive !== false
+                    ? "border-[#90CAF9]/75 dark:border-[#1E3A6D]"
+                    : "border-slate-200 dark:border-slate-800 opacity-70"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#0D47A1] text-white px-2.5 py-0.5 text-[10px] font-extrabold">
+                        <Globe2 className="w-3 h-3 text-[#90CAF9]" />
+                        <span>
+                          {acc.country}
+                          {acc.countryCode ? ` (${acc.countryCode})` : ""}
+                        </span>
                       </span>
-                    </span>
-                    <span className="rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] px-2.5 py-0.5 text-[10px] font-bold">
-                      {acc.sadaqahCategory || "General Sadaqah"}
-                    </span>
-                    <span className="rounded-full bg-slate-100 dark:bg-[#13264A] text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-mono font-bold">
-                      {acc.currency || "USD"}
-                    </span>
+                      <span className="rounded-full bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] px-2.5 py-0.5 text-[10px] font-bold">
+                        {getCategoryLabel(acc.sadaqahCategory)}
+                      </span>
+                      <span className="rounded-full bg-slate-100 dark:bg-[#13264A] text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-mono font-bold">
+                        {acc.currency || "USD"}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-[#072B66] dark:text-white pt-1">
+                      {displayHeading}
+                    </h3>
+                    {showSubBankName && (
+                      <p className="text-[11px] text-[#0D47A1] dark:text-[#90CAF9] font-bold">
+                        {localizedBankName}
+                      </p>
+                    )}
+                    {localizedAccountName && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
+                        {localizedAccountName}
+                      </p>
+                    )}
                   </div>
-                  <h3 className="text-base font-extrabold text-[#072B66] dark:text-white pt-1">
-                    {acc.bankName}
-                  </h3>
-                  {acc.accountName && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
-                      {acc.accountName}
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busyId === acc._id}
+                      onClick={() => handleToggleActive(acc)}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-[#0D47A1] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
+                      title={acc.isActive !== false ? t("sadaqahAdmin.hideBtn") : t("sadaqahAdmin.showBtn")}
+                    >
+                      {acc.isActive !== false ? (
+                        <Eye className="w-4 h-4 text-emerald-600" />
+                      ) : (
+                        <EyeOff className="w-4 h-4 text-slate-400" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(acc)}
+                      className="p-1.5 rounded-lg text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
+                      title={t("common.edit")}
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === acc._id}
+                      onClick={() => handleDelete(acc)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                      title={t("common.delete")}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#244785] p-3 text-xs space-y-1">
+                  {acc.accountNumber && (
+                    <p>
+                      <span className="text-slate-500 dark:text-slate-400">{t("donation.accountNumberLabel")}: </span>
+                      <span dir="ltr" className="font-mono font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
+                        {acc.accountNumber}
+                      </span>
+                    </p>
+                  )}
+                  {localizedBranchName && (
+                    <p>
+                      <span className="text-slate-500 dark:text-slate-400">{t("donation.branchNameLabel")}: </span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">{localizedBranchName}</span>
+                    </p>
+                  )}
+                  {acc.routingOrSwift && (
+                    <p>
+                      <span className="text-slate-500 dark:text-slate-400">{t("sadaqahAdmin.routingSwiftLabel")}: </span>
+                      <span dir="ltr" className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                        {acc.routingOrSwift}
+                      </span>
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    disabled={busyId === acc._id}
-                    onClick={() => handleToggleActive(acc)}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-[#0D47A1] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
-                    title={acc.isActive !== false ? t("sadaqahAdmin.hideBtn") : t("sadaqahAdmin.showBtn")}
-                  >
-                    {acc.isActive !== false ? (
-                      <Eye className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <EyeOff className="w-4 h-4 text-slate-400" />
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
+                  {acc.email && (
+                    <span dir="ltr" className="inline-flex items-center gap-1">
+                      <Mail className="w-3.5 h-3.5 text-[#2196F3]" />
+                      {acc.email}
+                    </span>
+                  )}
+                  {acc.phone && (
+                    <span dir="ltr" className="inline-flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                      {acc.phone}
+                    </span>
+                  )}
+                </div>
+
+                {(acc.imageUrl || acc.videoUrl) && (
+                  <div className="flex items-center gap-3 pt-1">
+                    {acc.imageUrl && (
+                      <img
+                        src={acc.imageUrl}
+                        alt={displayHeading}
+                        className="w-16 h-12 rounded-xl object-cover border border-[#90CAF9]/60"
+                      />
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(acc)}
-                    className="p-1.5 rounded-lg text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
-                    title={t("common.edit")}
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === acc._id}
-                    onClick={() => handleDelete(acc)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
-                    title={t("common.delete")}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/50 dark:border-[#244785] p-3 text-xs space-y-1">
-                {acc.accountNumber && (
-                  <p>
-                    <span className="text-slate-500 dark:text-slate-400">{t("donation.accountNumberLabel")}: </span>
-                    <span dir="ltr" className="font-mono font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
-                      {acc.accountNumber}
-                    </span>
-                  </p>
-                )}
-                {acc.branchName && (
-                  <p>
-                    <span className="text-slate-500 dark:text-slate-400">{t("donation.branchNameLabel")}: </span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">{acc.branchName}</span>
-                  </p>
-                )}
-                {acc.routingOrSwift && (
-                  <p>
-                    <span className="text-slate-500 dark:text-slate-400">{t("sadaqahAdmin.routingSwiftLabel")}: </span>
-                    <span dir="ltr" className="font-mono font-semibold text-slate-700 dark:text-slate-200">
-                      {acc.routingOrSwift}
-                    </span>
-                  </p>
+                    {acc.videoUrl && (
+                      <a
+                        href={acc.videoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2196F3] hover:underline"
+                      >
+                        <Video className="w-4 h-4" />
+                        <span>{t("sadaqahAdmin.watchVideoLink")}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
                 )}
               </div>
-
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
-                {acc.email && (
-                  <span dir="ltr" className="inline-flex items-center gap-1">
-                    <Mail className="w-3.5 h-3.5 text-[#2196F3]" />
-                    {acc.email}
-                  </span>
-                )}
-                {acc.phone && (
-                  <span dir="ltr" className="inline-flex items-center gap-1">
-                    <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                    {acc.phone}
-                  </span>
-                )}
-              </div>
-
-              {(acc.imageUrl || acc.videoUrl) && (
-                <div className="flex items-center gap-3 pt-1">
-                  {acc.imageUrl && (
-                    <img
-                      src={acc.imageUrl}
-                      alt={acc.bankName}
-                      className="w-16 h-12 rounded-xl object-cover border border-[#90CAF9]/60"
-                    />
-                  )}
-                  {acc.videoUrl && (
-                    <a
-                      href={acc.videoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2196F3] hover:underline"
-                    >
-                      <Video className="w-4 h-4" />
-                      <span>{t("sadaqahAdmin.watchVideoLink")}</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -632,51 +747,64 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                    {t("donation.bankNameLabel")} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.bankName}
-                    onChange={(e) => setForm({ ...form, bankName: e.target.value })}
-                    placeholder={t("sadaqahAdmin.bankNamePh")}
-                    className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                    {t("sadaqahAdmin.fundCategoryLabel")}
-                  </label>
-                  <select
-                    value={form.sadaqahCategory}
-                    onChange={(e) => setForm({ ...form, sadaqahCategory: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100"
-                  >
-                    {SADAQAH_CATEGORIES.map((cat) => (
-                      <option key={cat.value} value={cat.value}>
-                        {t(cat.labelKey)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <TrilingualField
+                label={t("donation.bankNameLabel")}
+                required
+                valueEn={form.bankNameEn}
+                valueBn={form.bankNameBn}
+                valueAr={form.bankNameAr}
+                onChangeEn={(val) => setForm((prev) => ({ ...prev, bankNameEn: val }))}
+                onChangeBn={(val) => setForm((prev) => ({ ...prev, bankNameBn: val }))}
+                onChangeAr={(val) => setForm((prev) => ({ ...prev, bankNameAr: val }))}
+                placeholderEn="e.g., Islami Bank Bangladesh PLC"
+                placeholderBn="যেমন: ইসলামী ব্যাংক বাংলাদেশ পিএলসি"
+                placeholderAr="مثال: البنك الإسلامي بنغلاديش"
+              />
+
+              <TrilingualField
+                label={t("sadaqahAdmin.accountTitleLabel")}
+                valueEn={form.accountTitleEn}
+                valueBn={form.accountTitleBn}
+                valueAr={form.accountTitleAr}
+                onChangeEn={(val) => setForm((prev) => ({ ...prev, accountTitleEn: val }))}
+                onChangeBn={(val) => setForm((prev) => ({ ...prev, accountTitleBn: val }))}
+                onChangeAr={(val) => setForm((prev) => ({ ...prev, accountTitleAr: val }))}
+                placeholderEn="e.g., UK Charity Bank Account"
+                placeholderBn="যেমন: যুক্তরাজ্য সাদাকাহ ব্যাংক অ্যাকাউন্ট"
+                placeholderAr="مثال: حساب الصدقة البنكي في المملكة المتحدة"
+              />
+
+              <div>
+                <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                  {t("sadaqahAdmin.fundCategoryLabel")}
+                </label>
+                <select
+                  value={form.sadaqahCategory}
+                  onChange={(e) => setForm((prev) => ({ ...prev, sadaqahCategory: e.target.value }))}
+                  className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100"
+                >
+                  {SADAQAH_CATEGORIES.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {t(cat.labelKey)}
+                    </option>
+                  ))}
+                </select>
               </div>
 
+              <TrilingualField
+                label={t("donation.accountNameLabel")}
+                valueEn={form.accountNameEn}
+                valueBn={form.accountNameBn}
+                valueAr={form.accountNameAr}
+                onChangeEn={(val) => setForm((prev) => ({ ...prev, accountNameEn: val }))}
+                onChangeBn={(val) => setForm((prev) => ({ ...prev, accountNameBn: val }))}
+                onChangeAr={(val) => setForm((prev) => ({ ...prev, accountNameAr: val }))}
+                placeholderEn="e.g., Quraneon International Islamic Institute"
+                placeholderBn="যেমন: কুরআনিয়ন ইন্টারন্যাশনাল ইসলামিক ইনস্টিটিউট"
+                placeholderAr="مثال: معهد قرآنيون الإسلامي الدولي"
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                    {t("donation.accountNameLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={form.accountName}
-                    onChange={(e) => setForm({ ...form, accountName: e.target.value })}
-                    placeholder={t("sadaqahAdmin.accountNamePh")}
-                    className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100"
-                  />
-                </div>
                 <div>
                   <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
                     {t("donation.accountNumberLabel")}
@@ -685,23 +813,9 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
                     type="text"
                     dir="ltr"
                     value={form.accountNumber}
-                    onChange={(e) => setForm({ ...form, accountNumber: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, accountNumber: e.target.value }))}
                     placeholder={t("sadaqahAdmin.accountNumberPh")}
                     className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] font-mono text-slate-800 dark:text-slate-100"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                    {t("donation.branchNameLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={form.branchName}
-                    onChange={(e) => setForm({ ...form, branchName: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -712,12 +826,25 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
                     type="text"
                     dir="ltr"
                     value={form.routingOrSwift}
-                    onChange={(e) => setForm({ ...form, routingOrSwift: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, routingOrSwift: e.target.value }))}
                     placeholder={t("sadaqahAdmin.routingSwiftPh")}
                     className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] font-mono text-slate-800 dark:text-slate-100"
                   />
                 </div>
               </div>
+
+              <TrilingualField
+                label={t("donation.branchNameLabel")}
+                valueEn={form.branchNameEn}
+                valueBn={form.branchNameBn}
+                valueAr={form.branchNameAr}
+                onChangeEn={(val) => setForm((prev) => ({ ...prev, branchNameEn: val }))}
+                onChangeBn={(val) => setForm((prev) => ({ ...prev, branchNameBn: val }))}
+                onChangeAr={(val) => setForm((prev) => ({ ...prev, branchNameAr: val }))}
+                placeholderEn="e.g., Motijheel Corporate Branch"
+                placeholderBn="যেমন: মতিঝিল কর্পোরেট শাখা"
+                placeholderAr="مثال: فرع موتيجهيل الرئيسي"
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -806,18 +933,20 @@ export default function AdminSadaqahClient({ initialAccounts = [] }) {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                  {t("sadaqahAdmin.descriptionLabel")}
-                </label>
-                <textarea
-                  rows={2}
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder={t("sadaqahAdmin.descriptionPlaceholder")}
-                  className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100"
-                />
-              </div>
+              <TrilingualField
+                label={t("sadaqahAdmin.descriptionLabel")}
+                as="textarea"
+                rows={2}
+                valueEn={form.descriptionEn}
+                valueBn={form.descriptionBn}
+                valueAr={form.descriptionAr}
+                onChangeEn={(val) => setForm((prev) => ({ ...prev, descriptionEn: val }))}
+                onChangeBn={(val) => setForm((prev) => ({ ...prev, descriptionBn: val }))}
+                onChangeAr={(val) => setForm((prev) => ({ ...prev, descriptionAr: val }))}
+                placeholderEn="Write donor guidance or fund impact summary..."
+                placeholderBn="দাতাদের জন্য নির্দেশনা বা ফান্ডের বিবরণ লিখুন..."
+                placeholderAr="اكتب إرشادات المتبرعين أو ملخص أثر الصندوق..."
+              />
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-[#1E3A6D]">
                 <label className="inline-flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200 cursor-pointer">

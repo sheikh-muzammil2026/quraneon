@@ -38,70 +38,167 @@ function revalidateAllCourseRoutes(slug) {
 }
 
 function buildNormalizedCoursePayload(payload) {
-  const titleBn = String(payload?.titleBn || payload?.title || "").trim();
+  const titleEn = String(
+    payload?.titleEn || payload?.translations?.en?.title || payload?.title || ""
+  ).trim();
+  const titleBn = String(
+    payload?.titleBn || payload?.translations?.bn?.title || ""
+  ).trim();
+  const titleAr = String(
+    payload?.titleAr || payload?.translations?.ar?.title || ""
+  ).trim();
+  const primaryTitle = titleEn || titleBn;
 
-  const syllabus = Array.isArray(payload?.syllabus)
-    ? payload.syllabus.map((s) => String(s).trim()).filter(Boolean)
-    : typeof payload?.syllabusText === "string"
-    ? payload.syllabusText
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
+  const parseArray = (arr, textFallback) =>
+    Array.isArray(arr)
+      ? arr.map((item) => String(item).trim()).filter(Boolean)
+      : typeof textFallback === "string"
+        ? textFallback
+            .split("\n")
+            .map((item) => item.trim())
+            .filter(Boolean)
+        : [];
 
-  const features = Array.isArray(payload?.features)
-    ? payload.features.map((f) => String(f).trim()).filter(Boolean)
-    : typeof payload?.featuresText === "string"
-    ? payload.featuresText
-        .split("\n")
-        .map((f) => f.trim())
-        .filter(Boolean)
-    : [];
+  const syllabus = parseArray(
+    payload?.syllabus || payload?.translations?.en?.syllabus,
+    payload?.syllabusText
+  );
+  const features = parseArray(
+    payload?.features || payload?.translations?.en?.features,
+    payload?.featuresText
+  );
 
   const courseModes = normalizeCourseModes(payload?.courseModes, payload?.batchSize);
   const hourlyRate = extractHourlyRate({
     hourlyRate: payload?.hourlyRate || payload?.fee,
   });
 
+  const badge =
+    String(payload?.badge || payload?.translations?.en?.badge || "").trim() ||
+    `Live Online • ${courseModes[0]}`;
+  const duration = String(
+    payload?.duration || payload?.translations?.en?.duration || "3 Months (36 Classes)"
+  ).trim();
+  const classDuration = String(
+    payload?.classDuration || payload?.translations?.en?.classDuration || "45 Minutes"
+  ).trim();
+  const lessons = String(payload?.lessons || duration).trim();
+  const schedule = String(
+    payload?.schedule || payload?.translations?.en?.schedule || "4 Days / Week (Flexible)"
+  ).trim();
+  const classPlatform = String(
+    payload?.classPlatform ||
+      payload?.translations?.en?.classPlatform ||
+      "Google Meet / Zoom Live"
+  ).trim();
+  const instructor = String(
+    payload?.instructor ||
+      payload?.translations?.en?.instructor ||
+      "Certified International Scholars"
+  ).trim();
+  const instructorBio = String(
+    payload?.instructorBio || "Certified international instructor in Quran & Islamic Sciences"
+  ).trim();
+  const customModeNote = String(
+    payload?.customModeNote || payload?.translations?.en?.customModeNote || ""
+  ).trim();
+  const specialProvision = String(
+    payload?.specialProvision || payload?.translations?.en?.specialProvision || ""
+  ).trim();
+  const shortDesc = String(
+    payload?.shortDesc || payload?.translations?.en?.shortDesc || ""
+  ).trim();
+  const fullDesc = String(
+    payload?.fullDesc || payload?.translations?.en?.fullDesc || shortDesc
+  ).trim();
+  const requirements = String(
+    payload?.requirements ||
+      "Smartphone or computer, stable internet connection, and regular class attendance."
+  ).trim();
+
+  const resolvedSyllabus =
+    syllabus.length > 0 ? syllabus : ["Structured core curriculum included"];
+  const resolvedFeatures =
+    features.length > 0
+      ? features
+      : [
+          "45-minute live interactive sessions",
+          "Digital color-coded sheets & PDF study guides",
+          "Dedicated separate batches for sisters & children",
+          "Final evaluation & internationally verified certificate",
+        ];
+
+  const sanitizeLangBlock = (block) => ({
+    title: String(block?.title || "").trim(),
+    badge: String(block?.badge || "").trim(),
+    customModeNote: String(block?.customModeNote || "").trim(),
+    duration: String(block?.duration || "").trim(),
+    classDuration: String(block?.classDuration || "").trim(),
+    schedule: String(block?.schedule || "").trim(),
+    classPlatform: String(block?.classPlatform || "").trim(),
+    instructor: String(block?.instructor || "").trim(),
+    specialProvision: String(block?.specialProvision || "").trim(),
+    shortDesc: String(block?.shortDesc || "").trim(),
+    fullDesc: String(block?.fullDesc || "").trim(),
+    syllabus: parseArray(block?.syllabus),
+    features: parseArray(block?.features),
+  });
+
+  const translations = {
+    en: {
+      ...sanitizeLangBlock(payload?.translations?.en),
+      title: primaryTitle,
+      badge,
+      customModeNote,
+      duration,
+      classDuration,
+      schedule,
+      classPlatform,
+      instructor,
+      specialProvision,
+      shortDesc,
+      fullDesc,
+      syllabus: resolvedSyllabus,
+      features: resolvedFeatures,
+    },
+    bn: {
+      ...sanitizeLangBlock(payload?.translations?.bn),
+      title: titleBn || sanitizeLangBlock(payload?.translations?.bn).title,
+    },
+    ar: {
+      ...sanitizeLangBlock(payload?.translations?.ar),
+      title: titleAr || sanitizeLangBlock(payload?.translations?.ar).title,
+    },
+  };
+
   const clean = {
-    titleBn,
-    title: titleBn,
-    titleEn: String(payload?.titleEn || "").trim(),
-    department: String(payload?.department || "কুরআন শিক্ষা বিভাগ").trim(),
+    title: primaryTitle,
+    titleEn: primaryTitle,
+    titleBn: titleBn || "",
+    titleAr: titleAr || "",
+    department: String(payload?.department || "Quran Education").trim(),
     level: String(payload?.level || "Beginner").trim(),
-    badge: String(payload?.badge || "").trim() || `অনলাইন লাইভ • ${courseModes[0]}`,
+    badge,
     hourlyRate,
     fee: hourlyRate,
-    duration: String(payload?.duration || "৩ মাস (৩৬টি ক্লাস)").trim(),
-    classDuration: String(payload?.classDuration || "৪৫ মিনিট").trim(),
-    lessons: String(payload?.lessons || "৩৬টি লাইভ ক্লাস").trim(),
-    schedule: String(payload?.schedule || "সপ্তাহে ৪ দিন (সুবিধাজনক সময়)").trim(),
-    classPlatform: String(payload?.classPlatform || "গুগল মিট / জুম লাইভ").trim(),
+    duration,
+    classDuration,
+    lessons,
+    schedule,
+    classPlatform,
     batchSize: String(payload?.batchSize || courseModes.join(" • ")).trim(),
     courseModes,
-    customModeNote: String(payload?.customModeNote || "").trim(),
+    customModeNote,
     seats: Number(payload?.seats) || 15,
-    instructor: String(payload?.instructor || "অভিজ্ঞ আন্তর্জাতিক ক্বারী টিম").trim(),
-    instructorBio: String(
-      payload?.instructorBio || "তাজবীদ ও মাখরাজে আন্তর্জাতিক সনদপ্রাপ্ত প্রশিক্ষক"
-    ).trim(),
-    specialProvision: String(payload?.specialProvision || "").trim(),
-    shortDesc: String(payload?.shortDesc || "").trim(),
-    fullDesc: String(payload?.fullDesc || payload?.shortDesc || "").trim(),
-    syllabus: syllabus.length > 0 ? syllabus : ["মৌলিক পাঠ্যক্রম অন্তর্ভুক্ত"],
-    features:
-      features.length > 0
-        ? features
-        : [
-            "৪৫ মিনিটের সরাসরি ইন্টারঅ্যাক্টিভ লাইভ ক্লাস",
-            "ডিজিটাল কালার-কোডেড শিট ও পিডিএফ সহায়িকা",
-            "নারী ও পুরুষ শিক্ষার্থীদের জন্য সম্পূর্ণ স্বতন্ত্র ব্যাচ",
-            "কোর্স সমাপনী মূল্যায়ন ও আন্তর্জাতিক ভেরিফাইড সার্টিফিকেট",
-          ],
-    requirements: String(
-      payload?.requirements ||
-        "স্মার্টফোন/কম্পিউটার, ইন্টারনেট সংযোগ এবং নিয়মিত ক্লাসে উপস্থিত থাকার মানসিকতা।"
-    ).trim(),
+    instructor,
+    instructorBio,
+    specialProvision,
+    shortDesc,
+    fullDesc,
+    syllabus: resolvedSyllabus,
+    features: resolvedFeatures,
+    requirements,
+    translations,
     image: String(payload?.image || "").trim(),
   };
 
@@ -124,10 +221,10 @@ export async function createCourseAction(payload) {
   }
 
   const normalized = buildNormalizedCoursePayload(payload);
-  if (!normalized.titleBn) {
+  if (!normalized.title) {
     return {
       success: false,
-      message: "কোর্সের বাংলা শিরোনাম আবশ্যক।",
+      message: "Course title (English) is required.",
     };
   }
 
@@ -195,10 +292,10 @@ export async function updateCourseAction(courseId, payload) {
   }
 
   const normalized = buildNormalizedCoursePayload(payload);
-  if (!normalized.titleBn) {
+  if (!normalized.title) {
     return {
       success: false,
-      message: "কোর্সের বাংলা শিরোনাম আবশ্যক।",
+      message: "Course title (English) is required.",
     };
   }
 

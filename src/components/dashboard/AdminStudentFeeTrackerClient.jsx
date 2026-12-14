@@ -34,6 +34,7 @@ import {
   FileText,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
@@ -116,7 +117,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
           monthlyTrend: Array.isArray(json.monthlyTrend) ? json.monthlyTrend : [],
         });
       } else {
-        toast.error(json.message || t("finance.feeLoadFailed"));
+        toast.error(resolveApiMessage(json.message, t("finance.feeLoadFailed"), t));
       }
     } catch (err) {
       console.error("Fetch student fee status error:", err);
@@ -181,10 +182,10 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
-        toast.success(json.message || t("finance.feeRemindSuccess"));
+        toast.success(resolveApiMessage(json.message, t("finance.feeRemindSuccess"), t));
         setRemindedKeys((prev) => Array.from(new Set([...prev, key])));
       } else {
-        toast.error(json.message || t("finance.feeRemindFailed"));
+        toast.error(resolveApiMessage(json.message, t("finance.feeRemindFailed"), t));
       }
     } catch (err) {
       console.error("Remind guardian error:", err);
@@ -220,10 +221,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
-        toast.success(
-          json.message ||
-            t("finance.feeBulkSuccess", { count: formatNumber(json.sentCount || eligible.length) })
-        );
+        toast.success(resolveApiMessage(json.message, t("finance.feeBulkSuccess", { count: formatNumber(json.sentCount || eligible.length) }), t));
         setRemindedKeys((prev) =>
           Array.from(
             new Set([
@@ -233,7 +231,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
           )
         );
       } else {
-        toast.error(json.message || t("finance.feeBulkFailed"));
+        toast.error(resolveApiMessage(json.message, t("finance.feeBulkFailed"), t));
       }
     } catch (err) {
       console.error("Bulk remind error:", err);
@@ -280,7 +278,7 @@ export default function AdminStudentFeeTrackerClient({ initialData }) {
         );
         await fetchFeeStatus(month);
       } else {
-        toast.error(json.message || t("finance.feeQuickMarkFailed"));
+        toast.error(resolveApiMessage(json.message, t("finance.feeQuickMarkFailed"), t));
       }
     } catch (err) {
       console.error("Quick record fee error:", err);

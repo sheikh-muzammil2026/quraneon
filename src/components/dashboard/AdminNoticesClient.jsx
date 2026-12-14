@@ -24,24 +24,35 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
+import TrilingualField from "@/components/shared/TrilingualField";
+import { getLocalizedText, getEditableField } from "@/lib/localized-content";
 import OfficialNoticePadModal from "@/components/dashboard/OfficialNoticePadModal";
 import AdminStudentDispatcherModal from "@/components/dashboard/AdminStudentDispatcherModal";
 
 const EMPTY_FORM = {
   memoNo: "",
-  title: "",
-  description: "",
+  titleEn: "",
+  titleBn: "",
+  titleAr: "",
+  descriptionEn: "",
+  descriptionBn: "",
+  descriptionAr: "",
   targetAudience: "all",
   priority: "normal",
   attachmentUrl: "",
-  signatoryName: "",
-  signatoryTitle: "",
+  signatoryNameEn: "",
+  signatoryNameBn: "",
+  signatoryNameAr: "",
+  signatoryTitleEn: "",
+  signatoryTitleBn: "",
+  signatoryTitleAr: "",
 };
 
 export default function AdminNoticesClient({ initialNotices = [] }) {
-  const { t, locale, formatNumber } = useLanguage();
+  const { lang, t, locale, formatNumber } = useLanguage();
   const [notices, setNotices] = useState(Array.isArray(initialNotices) ? initialNotices : []);
   const [searchTerm, setSearchTerm] = useState("");
   const [audienceFilter, setAudienceFilter] = useState("all_filter");
@@ -107,8 +118,21 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
       const matchesPriority = priorityFilter === "all" || n.priority === priorityFilter;
       const matchesSearch =
         !q ||
-        (n.title || "").toLowerCase().includes(q) ||
-        (n.description || "").toLowerCase().includes(q);
+        [
+          n.title,
+          n.description,
+          n.memoNo,
+          n.translations?.en?.title,
+          n.translations?.bn?.title,
+          n.translations?.ar?.title,
+          n.translations?.en?.description,
+          n.translations?.bn?.description,
+          n.translations?.ar?.description,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
       return matchesAudience && matchesPriority && matchesSearch;
     });
   }, [notices, searchTerm, audienceFilter, priorityFilter]);
@@ -128,23 +152,64 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
     setEditingNotice(notice);
     setFormData({
       memoNo: notice.memoNo || "",
-      title: notice.title || "",
-      description: notice.description || "",
+      titleEn: getEditableField(notice, "title", "en"),
+      titleBn: getEditableField(notice, "title", "bn"),
+      titleAr: getEditableField(notice, "title", "ar"),
+      descriptionEn: getEditableField(notice, "description", "en"),
+      descriptionBn: getEditableField(notice, "description", "bn"),
+      descriptionAr: getEditableField(notice, "description", "ar"),
       targetAudience: notice.targetAudience || "all",
       priority: notice.priority || "normal",
       attachmentUrl: notice.attachmentUrl || "",
-      signatoryName: notice.signatoryName || "",
-      signatoryTitle: notice.signatoryTitle || "",
+      signatoryNameEn: getEditableField(notice, "signatoryName", "en"),
+      signatoryNameBn: getEditableField(notice, "signatoryName", "bn"),
+      signatoryNameAr: getEditableField(notice, "signatoryName", "ar"),
+      signatoryTitleEn: getEditableField(notice, "signatoryTitle", "en"),
+      signatoryTitleBn: getEditableField(notice, "signatoryTitle", "bn"),
+      signatoryTitleAr: getEditableField(notice, "signatoryTitle", "ar"),
     });
     setModalOpen(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.title.trim() || !formData.description.trim()) {
+    const titleEn = formData.titleEn.trim();
+    const descriptionEn = formData.descriptionEn.trim();
+    if (!titleEn || !descriptionEn) {
       toast.error(t("notices.errTitleDescReq"));
       return;
     }
+
+    const payload = {
+      memoNo: formData.memoNo.trim(),
+      title: titleEn,
+      description: descriptionEn,
+      targetAudience: formData.targetAudience,
+      priority: formData.priority,
+      attachmentUrl: formData.attachmentUrl.trim(),
+      signatoryName: formData.signatoryNameEn.trim(),
+      signatoryTitle: formData.signatoryTitleEn.trim(),
+      translations: {
+        en: {
+          title: titleEn,
+          description: descriptionEn,
+          signatoryName: formData.signatoryNameEn.trim(),
+          signatoryTitle: formData.signatoryTitleEn.trim(),
+        },
+        bn: {
+          title: formData.titleBn.trim(),
+          description: formData.descriptionBn.trim(),
+          signatoryName: formData.signatoryNameBn.trim(),
+          signatoryTitle: formData.signatoryTitleBn.trim(),
+        },
+        ar: {
+          title: formData.titleAr.trim(),
+          description: formData.descriptionAr.trim(),
+          signatoryName: formData.signatoryNameAr.trim(),
+          signatoryTitle: formData.signatoryTitleAr.trim(),
+        },
+      },
+    };
 
     setSaving(true);
     try {
@@ -153,7 +218,7 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
       const res = await fetch(buildApiUrl(endpoint), {
         method: isEdit ? "PATCH" : "POST",
         headers: buildClientAuthHeaders(),
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
@@ -165,7 +230,7 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
           window.dispatchEvent(new Event("qn:notices-updated"));
         }
       } else {
-        toast.error(data.message || t("notices.errSaveNotice"));
+        toast.error(resolveApiMessage(data.message, t("notices.errSaveNotice"), t));
       }
     } catch (err) {
       console.error("Save notice error:", err);
@@ -189,7 +254,7 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
         setDeleteTarget(null);
         await fetchNotices();
       } else {
-        toast.error(data.message || t("notices.errDeleteNotice"));
+        toast.error(resolveApiMessage(data.message, t("notices.errDeleteNotice"), t));
       }
     } catch (err) {
       console.error("Delete notice error:", err);
@@ -403,10 +468,10 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
                   )}
 
                   <h3 className="text-base font-extrabold text-[#072B66] dark:text-white leading-snug">
-                    {notice.title}
+                    {getLocalizedText(notice, "title", lang, notice.title)}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line line-clamp-3">
-                    {notice.description}
+                    {getLocalizedText(notice, "description", lang, notice.description)}
                   </p>
                 </div>
 
@@ -472,7 +537,7 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto border border-[#90CAF9]/80 dark:border-[#244785] shadow-2xl"
+            className="bg-white dark:bg-[#0F1F3D] rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#90CAF9]/80 dark:border-[#244785] shadow-2xl"
           >
             <div className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] px-6 py-5 text-white flex items-center justify-between gap-3">
               <div
@@ -484,7 +549,9 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
                   {editingNotice ? t("notices.editNoticeBadge") : t("notices.newNoticeBadge")}
                 </span>
                 <h2 className="text-lg font-extrabold text-white">
-                  {editingNotice ? editingNotice.title : t("notices.createModalTitle")}
+                  {editingNotice
+                    ? getLocalizedText(editingNotice, "title", lang, editingNotice.title)
+                    : t("notices.createModalTitle")}
                 </h2>
               </div>
               <button
@@ -498,20 +565,21 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+              <TrilingualField
+                label={t("notices.titleFieldLabel")}
+                required
+                valueEn={formData.titleEn}
+                valueBn={formData.titleBn}
+                valueAr={formData.titleAr}
+                onChangeEn={(val) => setFormData((prev) => ({ ...prev, titleEn: val }))}
+                onChangeBn={(val) => setFormData((prev) => ({ ...prev, titleBn: val }))}
+                onChangeAr={(val) => setFormData((prev) => ({ ...prev, titleAr: val }))}
+                placeholderEn="e.g., Ramadan Class Schedule Update"
+                placeholderBn="যেমন: রমজানের ক্লাস সময়সূচি পরিবর্তন"
+                placeholderAr="مثال: تحديث جدول حصص رمضان"
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2 space-y-1.5">
-                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                    {t("notices.titleFieldLabel")} <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder={t("notices.titleFieldPlaceholder")}
-                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#0B1730] px-3.5 py-2.5 text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
-                  />
-                </div>
                 <div className="space-y-1.5">
                   <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
                     {t("notices.memoFieldLabel")}
@@ -520,21 +588,20 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
                     type="text"
                     dir="ltr"
                     value={formData.memoNo}
-                    onChange={(e) => setFormData({ ...formData, memoNo: e.target.value })}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, memoNo: e.target.value }))}
                     placeholder={t("notices.memoFieldPlaceholder")}
                     className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#0B1730] px-3.5 py-2.5 font-mono text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
                     {t("notices.targetFieldLabel")}
                   </label>
                   <select
                     value={formData.targetAudience}
-                    onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
+                    onChange={(e) =>
+                      setFormData((prev) => ({ ...prev, targetAudience: e.target.value }))
+                    }
                     className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#0B1730] px-3.5 py-2.5 font-bold text-[#072B66] dark:text-white focus:outline-none focus:border-[#2196F3]"
                   >
                     <option value="all">{t("notices.audienceAllShort")}</option>
@@ -549,7 +616,7 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
                   </label>
                   <select
                     value={formData.priority}
-                    onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, priority: e.target.value }))}
                     className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#0B1730] px-3.5 py-2.5 font-bold text-[#072B66] dark:text-white focus:outline-none focus:border-[#2196F3]"
                   >
                     <option value="normal">{t("notices.priorityNormalOption")}</option>
@@ -558,46 +625,47 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                  {t("notices.descFieldLabel")} <span className="text-rose-500">*</span>
-                </label>
-                <textarea
-                  rows={5}
-                  required
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder={t("notices.descFieldPlaceholder")}
-                  className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#0B1730] px-3.5 py-2.5 text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
-                />
-              </div>
+              <TrilingualField
+                label={t("notices.descFieldLabel")}
+                as="textarea"
+                rows={4}
+                required
+                valueEn={formData.descriptionEn}
+                valueBn={formData.descriptionBn}
+                valueAr={formData.descriptionAr}
+                onChangeEn={(val) => setFormData((prev) => ({ ...prev, descriptionEn: val }))}
+                onChangeBn={(val) => setFormData((prev) => ({ ...prev, descriptionBn: val }))}
+                onChangeAr={(val) => setFormData((prev) => ({ ...prev, descriptionAr: val }))}
+                placeholderEn="Write the detailed notice instructions in English..."
+                placeholderBn="নোটিশের বিস্তারিত বিবরণ বাংলায় লিখুন..."
+                placeholderAr="اكتب تفاصيل الإشعار بالعربية..."
+              />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                    {t("notices.signatoryNameLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.signatoryName}
-                    onChange={(e) => setFormData({ ...formData, signatoryName: e.target.value })}
-                    placeholder={t("placeholders.signatoryName")}
-                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#0B1730] px-3.5 py-2.5 text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
-                    {t("notices.signatoryTitleLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.signatoryTitle}
-                    onChange={(e) => setFormData({ ...formData, signatoryTitle: e.target.value })}
-                    placeholder={t("placeholders.signatoryTitle")}
-                    className="w-full rounded-2xl border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF]/60 dark:bg-[#13264A] focus:bg-white dark:focus:bg-[#0B1730] px-3.5 py-2.5 text-slate-800 dark:text-white focus:outline-none focus:border-[#2196F3]"
-                  />
-                </div>
-              </div>
+              <TrilingualField
+                label={t("notices.signatoryNameLabel")}
+                valueEn={formData.signatoryNameEn}
+                valueBn={formData.signatoryNameBn}
+                valueAr={formData.signatoryNameAr}
+                onChangeEn={(val) => setFormData((prev) => ({ ...prev, signatoryNameEn: val }))}
+                onChangeBn={(val) => setFormData((prev) => ({ ...prev, signatoryNameBn: val }))}
+                onChangeAr={(val) => setFormData((prev) => ({ ...prev, signatoryNameAr: val }))}
+                placeholderEn="e.g., Mufti Tarek Jamil"
+                placeholderBn="যেমন: মুফতি তারেক জামিল"
+                placeholderAr="مثال: المفتي طارق جميل"
+              />
+
+              <TrilingualField
+                label={t("notices.signatoryTitleLabel")}
+                valueEn={formData.signatoryTitleEn}
+                valueBn={formData.signatoryTitleBn}
+                valueAr={formData.signatoryTitleAr}
+                onChangeEn={(val) => setFormData((prev) => ({ ...prev, signatoryTitleEn: val }))}
+                onChangeBn={(val) => setFormData((prev) => ({ ...prev, signatoryTitleBn: val }))}
+                onChangeAr={(val) => setFormData((prev) => ({ ...prev, signatoryTitleAr: val }))}
+                placeholderEn="e.g., Principal / Chairman"
+                placeholderBn="যেমন: প্রিন্সিপাল / চেয়ারম্যান"
+                placeholderAr="مثال: المدير / رئيس الأكاديمية"
+              />
 
               <div className="space-y-1.5">
                 <label className="block font-bold text-[#072B66] dark:text-[#90CAF9]">
@@ -654,7 +722,9 @@ export default function AdminNoticesClient({ initialNotices = [] }) {
                 {t("notices.deleteModalTitle")}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                {t("notices.deleteModalDesc", { title: deleteTarget.title || "" })}
+                {t("notices.deleteModalDesc", {
+                  title: getLocalizedText(deleteTarget, "title", lang, deleteTarget.title || ""),
+                })}
               </p>
             </div>
             <div className="flex items-center justify-center gap-2.5 pt-1">

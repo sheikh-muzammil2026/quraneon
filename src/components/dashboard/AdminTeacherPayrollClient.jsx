@@ -20,6 +20,7 @@ import {
   FileCheck2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
@@ -114,7 +115,7 @@ export default function AdminTeacherPayrollClient({ initialData }) {
           payroll: Array.isArray(data.payroll) ? data.payroll : [],
         });
       } else {
-        toast.error(data.message || t("payroll.errLoad"));
+        toast.error(resolveApiMessage(data.message, t("payroll.errLoad"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -170,7 +171,7 @@ export default function AdminTeacherPayrollClient({ initialData }) {
         setRateTarget(null);
         fetchPayroll(month);
       } else {
-        toast.error(data.message || t("payroll.errSaveRate"));
+        toast.error(resolveApiMessage(data.message, t("payroll.errSaveRate"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -251,12 +252,12 @@ export default function AdminTeacherPayrollClient({ initialData }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("payroll.paidSuccessToast"));
+        toast.success(resolveApiMessage(data.message, t("payroll.paidSuccessToast"), t));
         setPayTarget(null);
         if (data.transaction) setVoucherTx(data.transaction);
         fetchPayroll(month);
       } else {
-        toast.error(data.message || t("payroll.errPay"));
+        toast.error(resolveApiMessage(data.message, t("payroll.errPay"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));

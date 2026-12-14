@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import {
   User,
   Mail,
@@ -176,7 +177,7 @@ export default function ProfileSettingsView({
       toast.success(t("profile.avatarUpdatedToast"));
     } catch (err) {
       console.error("Avatar update error:", err);
-      toast.error(err.message || t("profile.errAvatarUpload"));
+      toast.error(resolveApiMessage(err.message, t("profile.errAvatarUpload"), t));
       setAvatarPreview(currentUserData?.image || null);
     } finally {
       setUploadingAvatar(false);
@@ -217,7 +218,7 @@ export default function ProfileSettingsView({
         setCurrentUser(data.user);
         toast.success(t("profile.profileUpdatedToast"));
       } else {
-        toast.error(data.message || t("profile.errProfileUpdate"));
+        toast.error(resolveApiMessage(data.message, t("profile.errProfileUpdate"), t));
       }
     } catch (err) {
       console.error("Save profile error:", err);
@@ -254,7 +255,7 @@ export default function ProfileSettingsView({
         }));
         toast.success(t("profile.paymentSavedToast"));
       } else {
-        toast.error(data.message || t("profile.errPaymentSave"));
+        toast.error(resolveApiMessage(data.message, t("profile.errPaymentSave"), t));
       }
     } catch (err) {
       console.error("Save payment details error:", err);
@@ -298,7 +299,7 @@ export default function ProfileSettingsView({
         toast.success(t("profile.passwordChangedToast"));
         setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
       } else {
-        toast.error(data.message || t("profile.errPasswordChange"));
+        toast.error(resolveApiMessage(data.message, t("profile.errPasswordChange"), t));
       }
     } catch (err) {
       console.error("Password update error:", err);
@@ -334,7 +335,7 @@ export default function ProfileSettingsView({
         toast.success(t("profile.emailOtpSentToast"));
         setEmailStep(2);
       } else {
-        toast.error(data.message || t("profile.errOtpSend"));
+        toast.error(resolveApiMessage(data.message, t("profile.errOtpSend"), t));
       }
     } catch (err) {
       console.error("Email OTP request error:", err);
@@ -374,7 +375,7 @@ export default function ProfileSettingsView({
         setEmailForm({ newEmail: "", currentPassword: "" });
         setEmailOtp("");
       } else {
-        toast.error(data.message || t("profile.errVerifyFailed"));
+        toast.error(resolveApiMessage(data.message, t("profile.errVerifyFailed"), t));
       }
     } catch (err) {
       console.error("Email OTP verification error:", err);
@@ -398,7 +399,7 @@ export default function ProfileSettingsView({
         toast.success(t("profile.resetOtpSentToast"));
         setForgotStep(2);
       } else {
-        toast.error(data.message || t("profile.errOtpSend"));
+        toast.error(resolveApiMessage(data.message, t("profile.errOtpSend"), t));
       }
     } catch (err) {
       console.error("Forgot OTP error:", err);
@@ -438,7 +439,7 @@ export default function ProfileSettingsView({
         setForgotOtp("");
         setForgotNewPass("");
       } else {
-        toast.error(data.message || t("profile.errPasswordReset"));
+        toast.error(resolveApiMessage(data.message, t("profile.errPasswordReset"), t));
       }
     } catch (err) {
       console.error("Reset pass with OTP error:", err);

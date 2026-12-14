@@ -76,7 +76,7 @@ export function isFacebookVideoUrl(rawUrl) {
 export function normalizeVideoUrl(rawUrl) {
   const trimmed = String(rawUrl || "").trim();
   if (!trimmed) {
-    return { valid: false, message: "ভিডিওর লিংক প্রদান করুন।" };
+    return { valid: false, reason: "empty", message: "Please enter a video URL." };
   }
 
   const ytId = parseYouTubeVideoId(trimmed);
@@ -119,7 +119,8 @@ export function normalizeVideoUrl(rawUrl) {
 
   return {
     valid: false,
+    reason: "invalid",
     message:
-      "শুধুমাত্র বৈধ YouTube (youtube.com / youtu.be) অথবা Facebook ভিডিও লিংক গ্রহণযোগ্য।",
+      "Only valid YouTube (youtube.com / youtu.be) or Facebook video links are accepted.",
   };
 }

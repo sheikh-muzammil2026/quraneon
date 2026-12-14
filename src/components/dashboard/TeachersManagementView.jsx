@@ -27,6 +27,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import TeacherCvModal from "@/components/dashboard/TeacherCvModal";
 import LeavePolicyManagerClient from "@/components/dashboard/LeavePolicyManagerClient";
@@ -202,7 +203,7 @@ export default function TeachersManagementView({
           )
         );
       } else {
-        toast.error(data.message || t("studentsMgmt.errStatusToggle"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errStatusToggle"), t));
       }
     } catch (err) {
       console.error("Toggle teacher status error:", err);
@@ -226,7 +227,7 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("teachersMgmt.teacherDeletedToast"));
+        toast.success(resolveApiMessage(data.message, t("teachersMgmt.teacherDeletedToast"), t));
         setTeachers((prev) => prev.filter((item) => String(item._id || item.id) !== String(tId)));
         setApplications((prev) =>
           prev.filter((a) => {
@@ -246,7 +247,7 @@ export default function TeachersManagementView({
         }
         setDeletingTeacher(null);
       } else {
-        toast.error(data.message || t("teachersMgmt.errDeleteTeacher"));
+        toast.error(resolveApiMessage(data.message, t("teachersMgmt.errDeleteTeacher"), t));
       }
     } catch (err) {
       console.error("Delete teacher error:", err);
@@ -295,7 +296,7 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("teachersMgmt.appApprovedToast"));
+        toast.success(resolveApiMessage(data.message, t("teachersMgmt.appApprovedToast"), t));
         setApplications((prev) =>
           prev.map((a) =>
             a._id === appId || a.id === appId
@@ -325,7 +326,7 @@ export default function TeachersManagementView({
         setApprovingApp(null);
         fetchTeachers();
       } else {
-        toast.error(data.message || t("teachersMgmt.errApproveApp"));
+        toast.error(resolveApiMessage(data.message, t("teachersMgmt.errApproveApp"), t));
       }
     } catch (err) {
       console.error("Approve app error:", err);
@@ -354,7 +355,7 @@ export default function TeachersManagementView({
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         const finalReason = data.rejectionReason || trimmedReason;
-        toast.info(data.message || t("teachersMgmt.appRejectedToast"));
+        toast.info(resolveApiMessage(data.message, t("teachersMgmt.appRejectedToast"), t));
         setApplications((prev) =>
           prev.map((a) =>
             a._id === appId || a.id === appId
@@ -378,7 +379,7 @@ export default function TeachersManagementView({
         setRejectingApp(null);
         setRejectReason("");
       } else {
-        toast.error(data.message || t("studentsMgmt.errReject"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errReject"), t));
       }
     } catch (err) {
       console.error("Reject app error:", err);
@@ -418,7 +419,7 @@ export default function TeachersManagementView({
           setSelectedApp(null);
         }
       } else {
-        toast.error(data.message || t("studentsMgmt.errDeleteAdm"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errDeleteAdm"), t));
       }
     } catch (err) {
       console.error("Delete app error:", err);
@@ -454,7 +455,7 @@ export default function TeachersManagementView({
         setReviewingLeave(null);
         setLeaveRemarks("");
       } else {
-        toast.error(data.message || t("admin.errUpdate"));
+        toast.error(resolveApiMessage(data.message, t("admin.errUpdate"), t));
       }
     } catch (err) {
       console.error("Leave update error:", err);

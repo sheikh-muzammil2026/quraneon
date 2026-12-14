@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
@@ -80,7 +81,7 @@ export default function AdminFinanceCategoriesClient({ initialCategories = [] })
         setNewCat({ name: "", type: "income", description: "" });
         fetchCategories();
       } else {
-        toast.error(data.message || t("finance.catCreateFailed"));
+        toast.error(resolveApiMessage(data.message, t("finance.catCreateFailed"), t));
       }
     } catch (err) {
       console.error("Create category error:", err);
@@ -108,7 +109,7 @@ export default function AdminFinanceCategoriesClient({ initialCategories = [] })
           prev.map((c) => (c._id === catId ? { ...c, isActive: !currentActive } : c))
         );
       } else {
-        toast.error(data.message || t("finance.catUpdateFailed"));
+        toast.error(resolveApiMessage(data.message, t("finance.catUpdateFailed"), t));
       }
     } catch (err) {
       console.error("Toggle category error:", err);
@@ -130,7 +131,7 @@ export default function AdminFinanceCategoriesClient({ initialCategories = [] })
         triggerClientTagRevalidation("finance-categories");
         setCategories((prev) => prev.filter((c) => c._id !== catId));
       } else {
-        toast.error(data.message || t("finance.catDeleteFailed"));
+        toast.error(resolveApiMessage(data.message, t("finance.catDeleteFailed"), t));
       }
     } catch (err) {
       console.error("Delete category error:", err);

@@ -29,6 +29,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import StudentDetailsModal from "./StudentDetailsModal";
@@ -105,7 +106,7 @@ export default function StudentsManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("studentsMgmt.contactUpdatedToast"));
+        toast.success(resolveApiMessage(data.message, t("studentsMgmt.contactUpdatedToast"), t));
         setStudents((prev) =>
           prev.map((s) =>
             String(s._id || s.id) === String(stId)
@@ -120,7 +121,7 @@ export default function StudentsManagementView({
         );
         setEditingStudentContact(null);
       } else {
-        toast.error(data.message || t("studentsMgmt.errContactUpdate"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errContactUpdate"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -241,7 +242,7 @@ export default function StudentsManagementView({
           );
         }
       } else {
-        toast.error(data.message || t("studentsMgmt.errStatusToggle"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errStatusToggle"), t));
       }
     } catch (err) {
       console.error("Toggle student status error:", err);
@@ -281,7 +282,7 @@ export default function StudentsManagementView({
         }
         fetchStudents();
       } else {
-        toast.error(data.message || t("studentsMgmt.errApprove"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errApprove"), t));
       }
     } catch (err) {
       console.error("Approve error:", err);
@@ -332,7 +333,7 @@ export default function StudentsManagementView({
         setRejectingItem(null);
         setRejectFeedback("");
       } else {
-        toast.error(data.message || t("studentsMgmt.errReject"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errReject"), t));
       }
     } catch (err) {
       console.error("Reject error:", err);
@@ -361,7 +362,7 @@ export default function StudentsManagementView({
           setSelectedEnrollment(null);
         }
       } else {
-        toast.error(data.message || t("studentsMgmt.errDeleteAdm"));
+        toast.error(resolveApiMessage(data.message, t("studentsMgmt.errDeleteAdm"), t));
       }
     } catch (err) {
       console.error("Delete enrollment error:", err);

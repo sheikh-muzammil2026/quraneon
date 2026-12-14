@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { Loader2, ShieldCheck, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { initStore, setCurrentUser } from "@/lib/store";
@@ -32,7 +33,7 @@ function AuthCallbackInner() {
         if (cancelled) return;
 
         if (!res.ok || !data.success || !data.user) {
-          const msg = data.message || t("auth.errCallbackFailed");
+          const msg = resolveApiMessage(data.message, t("auth.errCallbackFailed"), t);
           setErrorMsg(msg);
           toast.error(msg);
           return;

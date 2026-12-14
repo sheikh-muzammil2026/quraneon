@@ -14,8 +14,9 @@ import {
   X,
   ExternalLink,
 } from "lucide-react";
-import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl } from "@/lib/api-client";
+import { getEbookCategoryLabel } from "@/lib/ebook-categories";
+import { getLocalizedText } from "@/lib/localized-content";
 import { useLanguage } from "@/context/LanguageContext";
 
 const DEFAULT_COVER =
@@ -31,7 +32,7 @@ function resolveEbookDownloadHref(book) {
 }
 
 export default function EbooksSection({ initialEbooks = [] }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [previewBook, setPreviewBook] = useState(null);
 
   const authorName = t("brand.chairmanName");
@@ -41,7 +42,7 @@ export default function EbooksSection({ initialEbooks = [] }) {
       {
         id: "book-1",
         title: t("home.fallbackBook1Title"),
-        category: t("home.fallbackBook1Cat"),
+        category: "Tajweed & Makhraj",
         pages: t("home.fallbackBook1Pages"),
         author: authorName,
         price: t("home.freeLabel"),
@@ -53,7 +54,7 @@ export default function EbooksSection({ initialEbooks = [] }) {
       {
         id: "book-2",
         title: t("home.fallbackBook2Title"),
-        category: t("home.fallbackBook2Cat"),
+        category: "Dua & Dhikr",
         pages: t("home.fallbackBook2Pages"),
         author: authorName,
         price: t("home.freeLabel"),
@@ -65,7 +66,7 @@ export default function EbooksSection({ initialEbooks = [] }) {
       {
         id: "book-3",
         title: t("home.fallbackBook3Title"),
-        category: t("home.fallbackBook3Cat"),
+        category: "Quranic Practice",
         pages: t("home.fallbackBook3Pages"),
         author: authorName,
         price: t("home.freeLabel"),
@@ -77,7 +78,7 @@ export default function EbooksSection({ initialEbooks = [] }) {
       {
         id: "book-4",
         title: t("home.fallbackBook4Title"),
-        category: t("home.fallbackBook4Cat"),
+        category: "Recitation & Etiquette",
         pages: t("home.fallbackBook4Pages"),
         author: authorName,
         price: t("home.freeLabel"),
@@ -94,19 +95,26 @@ export default function EbooksSection({ initialEbooks = [] }) {
     if (Array.isArray(initialEbooks) && initialEbooks.length > 0) {
       return initialEbooks.slice(0, 4).map((b, idx) => ({
         id: String(b._id || b.id || `ebook-${idx}`),
-        title: b.title || b.titleBn || t("nav.ebooks"),
-        category: b.category || t("home.facultyDefaultDept"),
-        pages: b.pages || (b.fileSize ? `PDF • ${b.fileSize}` : "Digital PDF"),
+        title: getLocalizedText(b, "title", lang, t("nav.ebooks")),
+        category: b.category || "Quran Studies",
+        pages:
+          getLocalizedText(b, "pages", lang, "") ||
+          (b.fileSize ? `PDF • ${b.fileSize}` : "Digital PDF"),
         fileSize: b.fileSize || "",
-        author: b.author || siteConfig.ebookAuthors?.defaultAuthor || authorName,
+        author: getLocalizedText(
+          b,
+          "author",
+          lang,
+          `${t("brand.short")} ${t("adminEbooks.defaultAuthor")}`
+        ),
         price: b.price || t("home.freeLabel"),
-        description: b.description || "",
+        description: getLocalizedText(b, "description", lang, ""),
         image: b.coverImage || b.image || DEFAULT_COVER,
         pdfUrl: b.pdfUrl || b.downloadUrl || "",
       }));
     }
     return fallbackEbooks;
-  }, [initialEbooks, fallbackEbooks, authorName, t]);
+  }, [initialEbooks, fallbackEbooks, lang, t]);
 
   return (
     <section className="relative overflow-hidden py-16 sm:py-20 bg-gradient-to-b from-white via-[#F4F9FF] to-[#E3F2FD]/60 dark:from-[#081226] dark:via-[#0B1730] dark:to-[#0F1F3D] border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] transition-colors duration-200">
@@ -172,7 +180,7 @@ export default function EbooksSection({ initialEbooks = [] }) {
                     />
 
                     <span className="absolute top-3.5 start-3.5 z-10 rounded-full bg-white/95 dark:bg-[#0F1F3D]/95 backdrop-blur-md border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs max-w-[62%] truncate">
-                      {book.category}
+                      {getEbookCategoryLabel(book.category, t)}
                     </span>
 
                     <button
@@ -299,7 +307,8 @@ export default function EbooksSection({ initialEbooks = [] }) {
             <div className="px-6 py-4 bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#1565C0] text-white flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold text-[#90CAF9] uppercase tracking-wider block">
-                  {t("home.ebookPreviewLabel")} • {previewBook.category}
+                  {t("home.ebookPreviewLabel")} •{" "}
+                  {getEbookCategoryLabel(previewBook.category, t)}
                 </span>
                 <h3 className="text-base sm:text-lg font-extrabold truncate mt-0.5">
                   {previewBook.title}

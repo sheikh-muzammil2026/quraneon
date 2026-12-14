@@ -27,6 +27,13 @@ import TeachingMethodology from "@/components/public/courses/TeachingMethodology
 import CourseApplyModal from "@/components/public/courses/CourseApplyModal";
 import CoursesLoadingSkeleton from "@/components/public/courses/CoursesLoadingSkeleton";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  getCourseDepartmentLabel,
+  getCourseLevelLabel,
+  getCourseModeLabel,
+  getLocalizedList,
+  getLocalizedText,
+} from "@/lib/localized-content";
 
 function getHourlyDisplay(course, fallbackLabel) {
   const direct = String(course?.hourlyRate || course?.hourlyFee || "").trim();
@@ -85,10 +92,16 @@ export default function PublicCoursesClient({
   );
 
   const padNum = (n) => formatNumber(n < 10 ? `0${n}` : `${n}`);
-  const getCourseTitle = (c) =>
-    lang === "bn"
-      ? c?.titleBn || c?.titleEn || c?.title
-      : c?.titleEn || c?.titleBn || c?.title;
+  const getCourseTitle = (c) => getLocalizedText(c, "title", lang, "");
+  const getCourseBadge = (c) => getLocalizedText(c, "badge", lang, "");
+  const getCourseShortDesc = (c) => getLocalizedText(c, "shortDesc", lang, "");
+  const getCourseClassDuration = (c) => getLocalizedText(c, "classDuration", lang, "");
+  const getCourseSchedule = (c) => getLocalizedText(c, "schedule", lang, "");
+  const getCourseSpecialProvision = (c) =>
+    getLocalizedText(c, "specialProvision", lang, "");
+  const getCourseFeatures = (c) => getLocalizedList(c, "features", lang, []);
+  const getCourseDept = (c) => getCourseDepartmentLabel(c?.department, lang);
+  const getModeLabel = (m) => getCourseModeLabel(m, t);
 
   const categories = useMemo(() => {
     const seen = new Set();
@@ -97,7 +110,7 @@ export default function PublicCoursesClient({
       const levelKey = c.level || "Beginner";
       if (!seen.has(levelKey)) {
         seen.add(levelKey);
-        levelTabs.push({ id: levelKey, name: levelKey });
+        levelTabs.push({ id: levelKey, name: getCourseLevelLabel(levelKey, t) });
       }
     });
     return [{ id: "all", name: t("courses.allCoursesTab") }, ...levelTabs];
@@ -106,13 +119,24 @@ export default function PublicCoursesClient({
   const departmentOptions = useMemo(() => {
     const map = new Map();
     (siteConfig.courseDepartments || []).forEach((d) => {
+      const canonicalKey = d.labelEn || d.value;
       const label =
-        lang === "bn" ? `${d.labelBn} (${d.labelEn})` : d.labelEn || d.labelBn;
-      map.set(d.value, label);
+        lang === "bn"
+          ? d.labelBn
+          : lang === "ar"
+            ? d.labelAr || d.labelEn
+            : d.labelEn || d.labelBn;
+      map.set(canonicalKey, label);
     });
     courses.forEach((c) => {
       const dept = String(c.department || "").trim();
-      if (dept && !map.has(dept)) {
+      if (!dept) return;
+      const matched = (siteConfig.courseDepartments || []).find(
+        (d) =>
+          d.value.toLowerCase() === dept.toLowerCase() ||
+          (d.labelEn && d.labelEn.toLowerCase() === dept.toLowerCase())
+      );
+      if (!matched && !map.has(dept)) {
         map.set(dept, dept);
       }
     });
@@ -126,13 +150,22 @@ export default function PublicCoursesClient({
     const q = searchTerm.toLowerCase();
     return courses.filter((c) => {
       const deptMeta = (siteConfig.courseDepartments || []).find(
-        (d) => d.value === c.department
+        (d) =>
+          d.value.toLowerCase() === String(c.department || "").toLowerCase() ||
+          (d.labelEn &&
+            d.labelEn.toLowerCase() === String(c.department || "").toLowerCase())
       );
+      const displayTitle = getLocalizedText(c, "title", lang, "");
+      const displayShortDesc = getLocalizedText(c, "shortDesc", lang, "");
+      const displayDept = getCourseDepartmentLabel(c.department, lang);
       const matchesSearch =
+        displayTitle.toLowerCase().includes(q) ||
         (c.titleBn || "").toLowerCase().includes(q) ||
         (c.titleEn || "").toLowerCase().includes(q) ||
-        (c.shortDesc || "").toLowerCase().includes(q) ||
+        (c.titleAr || "").toLowerCase().includes(q) ||
+        displayShortDesc.toLowerCase().includes(q) ||
         (c.department || "").toLowerCase().includes(q) ||
+        displayDept.toLowerCase().includes(q) ||
         (deptMeta?.labelEn || "").toLowerCase().includes(q);
       const matchesCategory =
         selectedCategory === "all" ||
@@ -145,20 +178,26 @@ export default function PublicCoursesClient({
         const searchableText = [
           c.department,
           deptMeta?.labelEn,
+          deptMeta?.labelBn,
           c.titleBn,
           c.titleEn,
+          c.titleAr,
           c.shortDesc,
         ]
           .filter(Boolean)
           .join(" ");
         matchesDepartment = matcher ? matcher.test(searchableText) : true;
       } else if (selectedDepartment !== "all") {
+        const targetLower = selectedDepartment.toLowerCase();
         matchesDepartment =
-          String(c.department || "").trim() === selectedDepartment;
+          String(c.department || "").trim().toLowerCase() === targetLower ||
+          (deptMeta &&
+            ((deptMeta.labelEn || "").toLowerCase() === targetLower ||
+              (deptMeta.value || "").toLowerCase() === targetLower));
       }
       return matchesSearch && matchesCategory && matchesDepartment;
     });
-  }, [courses, searchTerm, selectedCategory, selectedDepartment]);
+  }, [courses, searchTerm, selectedCategory, selectedDepartment, lang]);
 
   const isDefaultUnfilteredView =
     selectedCategory === "all" &&
@@ -380,12 +419,12 @@ export default function PublicCoursesClient({
 
                         <div className="absolute top-4 start-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 dark:bg-[#0F1F3D]/95 backdrop-blur-md px-3.5 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] shadow-sm">
                           <Award className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>{course.badge}</span>
+                          <span>{getCourseBadge(course)}</span>
                         </div>
 
                         <div className="absolute bottom-4 inset-x-4 flex items-center justify-between gap-2">
                           <span className="inline-block rounded-lg bg-[#2196F3] px-3 py-1 text-[11px] font-bold tracking-wide text-white uppercase shadow-xs">
-                            {course.department}
+                            {getCourseDept(course)}
                           </span>
                           <span className="rounded-lg bg-[#0D47A1]/90 backdrop-blur-xs px-2.5 py-1 text-xs font-extrabold text-white">
                             {t("home.courseNumber", { num: numLabel })}
@@ -399,12 +438,12 @@ export default function PublicCoursesClient({
                             <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1.5 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                               <Clock className="w-3.5 h-3.5 text-[#2196F3]" />
                               <span>
-                                {course.classDuration} {t("home.perClass")}
+                                {getCourseClassDuration(course)} {t("home.perClass")}
                               </span>
                             </span>
                             <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1.5 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                               <Calendar className="w-3.5 h-3.5 text-[#2196F3]" />
-                              <span>{course.schedule}</span>
+                              <span>{getCourseSchedule(course)}</span>
                             </span>
                             {(
                               course.courseModes || [
@@ -416,7 +455,7 @@ export default function PublicCoursesClient({
                                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3 py-1.5 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
                               >
                                 <Users className="w-3.5 h-3.5 text-[#2196F3]" />
-                                <span>{modeLabel}</span>
+                                <span>{getModeLabel(modeLabel)}</span>
                               </span>
                             ))}
                           </div>
@@ -426,21 +465,21 @@ export default function PublicCoursesClient({
                               {title}
                             </h3>
                             <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                              {course.shortDesc}
+                              {getCourseShortDesc(course)}
                             </p>
                           </div>
 
-                          {course.specialProvision && (
+                          {getCourseSpecialProvision(course) && (
                             <div className="rounded-2xl bg-gradient-to-r from-[#E3F2FD] to-[#F4F9FF] dark:from-[#162C54] dark:to-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] px-4 py-3 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-2.5">
                               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0D47A1] dark:bg-[#2196F3] text-white">
                                 <UserCheck className="w-4 h-4" />
                               </div>
-                              <span>{course.specialProvision}</span>
+                              <span>{getCourseSpecialProvision(course)}</span>
                             </div>
                           )}
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                            {(course.features || [])
+                            {getCourseFeatures(course)
                               .slice(0, 4)
                               .map((feat, fIdx) => (
                                 <div
@@ -522,13 +561,13 @@ export default function PublicCoursesClient({
                         />
                         <div className="absolute top-3 start-3 inline-flex items-center gap-1.5 rounded-full bg-[#0D47A1]/90 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-bold text-[#E3F2FD]">
                           <Layers className="w-3 h-3 text-[#90CAF9]" />
-                          <span>{course.badge}</span>
+                          <span>{getCourseBadge(course)}</span>
                         </div>
                         <div className="absolute top-3 end-3 rounded-lg bg-white/95 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0D47A1]">
                           {numLabel}
                         </div>
                         <span className="absolute bottom-3 start-3 rounded-md bg-[#2196F3] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">
-                          {course.department}
+                          {getCourseDept(course)}
                         </span>
                       </div>
 
@@ -537,7 +576,7 @@ export default function PublicCoursesClient({
                           {title}
                         </h3>
                         <p className="mt-2 text-xs sm:text-[13px] text-[#E3F2FD]/85 line-clamp-2 leading-relaxed">
-                          {course.shortDesc}
+                          {getCourseShortDesc(course)}
                         </p>
                       </div>
 
@@ -545,12 +584,12 @@ export default function PublicCoursesClient({
                         <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 backdrop-blur-xs border border-white/20 px-3 py-1.5 text-[11px] font-bold text-white">
                           <Clock className="w-3.5 h-3.5 text-[#90CAF9]" />
                           <span>
-                            {course.classDuration} {t("home.perClass")}
+                            {getCourseClassDuration(course)} {t("home.perClass")}
                           </span>
                         </span>
                         <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 backdrop-blur-xs border border-white/20 px-3 py-1.5 text-[11px] font-bold text-white">
                           <Calendar className="w-3.5 h-3.5 text-[#90CAF9]" />
-                          <span>{course.schedule}</span>
+                          <span>{getCourseSchedule(course)}</span>
                         </span>
                         {(
                           course.courseModes || [t("home.defaultCourseMode")]
@@ -560,20 +599,20 @@ export default function PublicCoursesClient({
                             className="inline-flex items-center gap-1.5 rounded-xl bg-[#2196F3]/30 border border-[#90CAF9]/40 px-3 py-1.5 text-[11px] font-extrabold text-white"
                           >
                             <Users className="w-3.5 h-3.5 text-[#90CAF9]" />
-                            <span>{modeLabel}</span>
+                            <span>{getModeLabel(modeLabel)}</span>
                           </span>
                         ))}
                       </div>
 
-                      {course.specialProvision && (
+                      {getCourseSpecialProvision(course) && (
                         <div className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2.5 text-[11px] font-semibold text-[#E3F2FD] flex items-center gap-2">
                           <UserCheck className="w-4 h-4 text-[#90CAF9] shrink-0" />
-                          <span>{course.specialProvision}</span>
+                          <span>{getCourseSpecialProvision(course)}</span>
                         </div>
                       )}
 
                       <div className="space-y-2 pt-1">
-                        {(course.features || [])
+                        {getCourseFeatures(course)
                           .slice(0, 3)
                           .map((feat, fIdx) => (
                             <div
@@ -649,13 +688,13 @@ export default function PublicCoursesClient({
                       />
                       <div className="absolute top-3.5 start-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 dark:bg-[#0F1F3D]/95 backdrop-blur-md px-3 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] shadow-xs">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#2196F3]" />
-                        <span>{course.badge}</span>
+                        <span>{getCourseBadge(course)}</span>
                       </div>
                       <div className="absolute top-3.5 end-3.5 rounded-lg bg-[#0D47A1]/90 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
                         {numLabel}
                       </div>
                       <span className="absolute bottom-3 start-3.5 rounded-md bg-[#2196F3] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">
-                        {course.department}
+                        {getCourseDept(course)}
                       </span>
                     </div>
 
@@ -665,7 +704,7 @@ export default function PublicCoursesClient({
                           {title}
                         </h3>
                         <p className="mt-2 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                          {course.shortDesc}
+                          {getCourseShortDesc(course)}
                         </p>
                       </div>
 
@@ -673,12 +712,12 @@ export default function PublicCoursesClient({
                         <span className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                           <Clock className="w-3.5 h-3.5 text-[#2196F3]" />
                           <span>
-                            {course.classDuration} {t("home.perClass")}
+                            {getCourseClassDuration(course)} {t("home.perClass")}
                           </span>
                         </span>
                         <span className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                           <Calendar className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>{course.schedule}</span>
+                          <span>{getCourseSchedule(course)}</span>
                         </span>
                         {(
                           course.courseModes || [t("home.defaultCourseMode")]
@@ -688,20 +727,20 @@ export default function PublicCoursesClient({
                             className="inline-flex items-center gap-1.5 rounded-xl bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3 py-1.5 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
                           >
                             <Users className="w-3.5 h-3.5 text-[#2196F3]" />
-                            <span>{modeLabel}</span>
+                            <span>{getModeLabel(modeLabel)}</span>
                           </span>
                         ))}
                       </div>
 
-                      {course.specialProvision && (
+                      {getCourseSpecialProvision(course) && (
                         <div className="rounded-xl bg-[#E3F2FD]/75 dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-2.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-2">
                           <UserCheck className="w-4 h-4 text-[#2196F3] shrink-0" />
-                          <span>{course.specialProvision}</span>
+                          <span>{getCourseSpecialProvision(course)}</span>
                         </div>
                       )}
 
                       <div className="pt-3 border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] space-y-2">
-                        {(course.features || [])
+                        {getCourseFeatures(course)
                           .slice(0, 3)
                           .map((feat, fIdx) => (
                             <div

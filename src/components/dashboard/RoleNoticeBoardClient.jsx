@@ -16,8 +16,10 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
+import { getLocalizedText } from "@/lib/localized-content";
 import OfficialNoticePadModal from "@/components/dashboard/OfficialNoticePadModal";
 
 function notifyBadgeRefresh() {
@@ -30,7 +32,7 @@ export default function RoleNoticeBoardClient({
   role = "student",
   initialNotices = [],
 }) {
-  const { t, locale, formatNumber } = useLanguage();
+  const { lang, t, locale, formatNumber } = useLanguage();
   const [notices, setNotices] = useState(Array.isArray(initialNotices) ? initialNotices : []);
   const [searchTerm, setSearchTerm] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -103,7 +105,7 @@ export default function RoleNoticeBoardClient({
         );
         notifyBadgeRefresh();
       } else {
-        toast.error(data.message || t("notices.errAckSave"));
+        toast.error(resolveApiMessage(data.message, t("notices.errAckSave"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -125,7 +127,7 @@ export default function RoleNoticeBoardClient({
         toast.success(t("notices.allMarkedReadToast"));
         notifyBadgeRefresh();
       } else {
-        toast.error(data.message || t("notices.errMarkAllRead"));
+        toast.error(resolveApiMessage(data.message, t("notices.errMarkAllRead"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -170,9 +172,21 @@ export default function RoleNoticeBoardClient({
       const matchesPriority = priorityFilter === "all" || n.priority === priorityFilter;
       const matchesSearch =
         !q ||
-        (n.title || "").toLowerCase().includes(q) ||
-        (n.description || "").toLowerCase().includes(q) ||
-        (n.memoNo || "").toLowerCase().includes(q);
+        [
+          n.title,
+          n.description,
+          n.memoNo,
+          n.translations?.en?.title,
+          n.translations?.bn?.title,
+          n.translations?.ar?.title,
+          n.translations?.en?.description,
+          n.translations?.bn?.description,
+          n.translations?.ar?.description,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
       return matchesPriority && matchesSearch;
     });
   }, [notices, searchTerm, priorityFilter]);
@@ -293,10 +307,10 @@ export default function RoleNoticeBoardClient({
             </span>
           </div>
           <h2 className="text-base sm:text-lg font-extrabold text-[#072B66] dark:text-white">
-            {latestSpotlight.title}
+            {getLocalizedText(latestSpotlight, "title", lang, latestSpotlight.title)}
           </h2>
           <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed mt-1.5 whitespace-pre-line line-clamp-3">
-            {latestSpotlight.description}
+            {getLocalizedText(latestSpotlight, "description", lang, latestSpotlight.description)}
           </p>
           <div className="mt-3 pt-2.5 border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
@@ -424,10 +438,10 @@ export default function RoleNoticeBoardClient({
                 </div>
 
                 <h3 className="text-base font-extrabold text-[#072B66] dark:text-white leading-snug">
-                  {notice.title}
+                  {getLocalizedText(notice, "title", lang, notice.title)}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line line-clamp-3">
-                  {notice.description}
+                  {getLocalizedText(notice, "description", lang, notice.description)}
                 </p>
 
                 <div

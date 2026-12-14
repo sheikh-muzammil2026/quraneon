@@ -22,6 +22,12 @@ import {
 import { siteConfig } from "@/config/siteConfig";
 import CourseApplyModal from "@/components/public/courses/CourseApplyModal";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  getCourseDepartmentLabel,
+  getCourseModeLabel,
+  getLocalizedList,
+  getLocalizedText,
+} from "@/lib/localized-content";
 
 export default function CourseDetailsClient({
   course: initialCourse,
@@ -38,10 +44,22 @@ export default function CourseDetailsClient({
     features: Array.isArray(baseCourse?.features) ? baseCourse.features : [],
   };
 
-  const courseTitle =
-    lang === "bn"
-      ? course.titleBn || course.titleEn || course.title
-      : course.titleEn || course.titleBn || course.title;
+  const courseTitle = getLocalizedText(course, "title", lang, "");
+  const courseBadge = getLocalizedText(course, "badge", lang, "");
+  const courseDept = getCourseDepartmentLabel(course.department, lang);
+  const courseFullDesc = getLocalizedText(course, "fullDesc", lang, "") ||
+    getLocalizedText(course, "shortDesc", lang, "");
+  const courseClassDuration = getLocalizedText(course, "classDuration", lang, "");
+  const courseDuration = getLocalizedText(course, "duration", lang, "");
+  const courseSchedule = getLocalizedText(course, "schedule", lang, "");
+  const coursePlatform = getLocalizedText(course, "classPlatform", lang, "");
+  const courseSpecialProvision = getLocalizedText(course, "specialProvision", lang, "");
+  const courseSyllabus = getLocalizedList(course, "syllabus", lang, []);
+  const courseFeatures = getLocalizedList(course, "features", lang, []);
+  const courseBatchDisplay =
+    Array.isArray(course.courseModes) && course.courseModes.length > 0
+      ? course.courseModes.map((m) => getCourseModeLabel(m, t)).join(" • ")
+      : course.batchSize;
 
   const padNum = (n) => formatNumber(n < 10 ? `0${n}` : `${n}`);
 
@@ -106,10 +124,10 @@ export default function CourseDetailsClient({
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2196F3] text-white text-xs font-extrabold px-3.5 py-1 shadow-xs">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{course.badge}</span>
+                <span>{courseBadge}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[#E3F2FD] text-xs font-bold px-3.5 py-1">
-                <span>{course.department}</span>
+                <span>{courseDept}</span>
               </span>
             </div>
 
@@ -118,7 +136,7 @@ export default function CourseDetailsClient({
             </h1>
 
             <p className="text-xs sm:text-base text-[#E3F2FD]/90 leading-relaxed max-w-3xl">
-              {course.fullDesc}
+              {courseFullDesc}
             </p>
           </div>
         </div>
@@ -136,7 +154,7 @@ export default function CourseDetailsClient({
                 {t("courses.classLength")}
               </span>
               <span className="text-base sm:text-lg font-extrabold text-[#0D47A1] dark:text-white">
-                {course.classDuration} {t("courses.perSession")}
+                {courseClassDuration} {t("courses.perSession")}
               </span>
             </div>
           </div>
@@ -150,7 +168,7 @@ export default function CourseDetailsClient({
                 {t("courses.duration")}
               </span>
               <span className="text-base sm:text-lg font-extrabold text-[#0D47A1] dark:text-white">
-                {course.duration}
+                {courseDuration}
               </span>
             </div>
           </div>
@@ -164,7 +182,7 @@ export default function CourseDetailsClient({
                 {t("courses.batchPattern")}
               </span>
               <span className="text-base sm:text-lg font-extrabold text-[#0D47A1] dark:text-white">
-                {course.batchSize}
+                {courseBatchDisplay}
               </span>
             </div>
           </div>
@@ -190,22 +208,22 @@ export default function CourseDetailsClient({
                   />
                   <div className="absolute bottom-4 inset-x-5 flex flex-wrap items-center justify-between gap-2 text-white">
                     <span className="text-xs font-bold bg-[#0D47A1]/90 backdrop-blur-xs px-3 py-1 rounded-lg border border-white/20">
-                      {course.schedule}
+                      {courseSchedule}
                     </span>
                     <span className="text-xs font-bold bg-[#2196F3] px-3 py-1 rounded-lg">
-                      {course.classPlatform}
+                      {coursePlatform}
                     </span>
                   </div>
                 </div>
 
-                {course.specialProvision && (
+                {courseSpecialProvision && (
                   <div className="p-4 sm:p-5 bg-gradient-to-r from-[#E3F2FD] via-[#F4F9FF] to-white dark:from-[#162C54] dark:via-[#13264A] dark:to-[#0F1F3D] border-t border-[#90CAF9]/60 dark:border-[#1E3A6D] flex items-center gap-3 text-xs sm:text-sm font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                     <div className="w-9 h-9 rounded-xl bg-[#0D47A1] dark:bg-[#2196F3] text-white flex items-center justify-center shrink-0">
                       <UserCheck className="w-4 h-4 text-[#90CAF9] dark:text-white" />
                     </div>
                     <span>
                       {t("courses.specialProvisionPrefix")}{" "}
-                      {course.specialProvision}
+                      {courseSpecialProvision}
                     </span>
                   </div>
                 )}
@@ -230,13 +248,13 @@ export default function CourseDetailsClient({
 
                 <span className="text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-1.5 rounded-full self-start sm:self-auto">
                   {t("courses.modulesCount", {
-                    count: padNum(course.syllabus.length),
+                    count: padNum(courseSyllabus.length),
                   })}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3">
-                {course.syllabus.map((topic, idx) => (
+                {courseSyllabus.map((topic, idx) => (
                   <div
                     key={idx}
                     className={`flex items-start gap-3.5 p-4 rounded-2xl border text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-medium transition-all duration-200 hover:border-[#2196F3] hover:-translate-y-0.5 ${
@@ -272,7 +290,7 @@ export default function CourseDetailsClient({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {course.features.map((feat, idx) => (
+                {courseFeatures.map((feat, idx) => (
                   <div
                     key={idx}
                     className="flex items-start gap-3 p-4 rounded-2xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/60 dark:border-[#1E3A6D] text-xs text-slate-700 dark:text-slate-200 shadow-2xs hover:border-[#2196F3] transition-all duration-200 hover:-translate-y-0.5"
@@ -356,8 +374,8 @@ export default function CourseDetailsClient({
                     {course.fee}
                   </div>
                   <span className="inline-block mt-1 rounded-lg bg-white/15 border border-white/20 px-2.5 py-1 text-[11px] font-bold text-[#E3F2FD]">
-                    {t("courses.hourlyPrefix")}: {course.hourlyFee} •{" "}
-                    {course.classDuration}
+                    {t("courses.hourlyPrefix")}: {course.hourlyRate || course.hourlyFee || course.fee} •{" "}
+                    {courseClassDuration}
                   </span>
                 </div>
               </div>
@@ -369,7 +387,7 @@ export default function CourseDetailsClient({
                       {t("courses.schedule")}:
                     </span>
                     <span className="font-extrabold text-[#0D47A1] dark:text-white text-end">
-                      {course.schedule}
+                      {courseSchedule}
                     </span>
                   </div>
                   <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-[#1E3A6D]">
@@ -378,7 +396,7 @@ export default function CourseDetailsClient({
                     </span>
                     <span className="font-extrabold text-[#2196F3] dark:text-[#64B5F6] text-end flex items-center gap-1">
                       <Video className="w-3.5 h-3.5" />
-                      <span>{course.classPlatform}</span>
+                      <span>{coursePlatform}</span>
                     </span>
                   </div>
                   <div className="flex items-start justify-between gap-2">

@@ -31,6 +31,7 @@ import {
   Eye,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import {
   getCurrentUser,
   getAssignments,
@@ -206,11 +207,11 @@ export default function TeacherDashboardClient({
 
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("teacher.checkInSavedToast"));
+        toast.success(resolveApiMessage(data.message, t("teacher.checkInSavedToast"), t));
         setShowCheckInModal(false);
         fetchTeacherAttendance();
       } else {
-        toast.error(data.message || t("teacher.errCheckInSave"));
+        toast.error(resolveApiMessage(data.message, t("teacher.errCheckInSave"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -326,7 +327,7 @@ export default function TeacherDashboardClient({
 
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("teacher.leaveSubmittedToast"));
+        toast.success(resolveApiMessage(data.message, t("teacher.leaveSubmittedToast"), t));
         setLeaveForm({
           leaveType: "personal",
           startDate: "",
@@ -339,7 +340,7 @@ export default function TeacherDashboardClient({
         fetchTeacherLeaves();
         setLeaveModalTab("history");
       } else {
-        toast.error(data.message || t("teacher.errLeaveSubmit"));
+        toast.error(resolveApiMessage(data.message, t("teacher.errLeaveSubmit"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -360,7 +361,7 @@ export default function TeacherDashboardClient({
         toast.success(t("teacher.leaveCancelledToast"));
         fetchTeacherLeaves();
       } else {
-        toast.error(data.message || t("teacher.errLeaveCancel"));
+        toast.error(resolveApiMessage(data.message, t("teacher.errLeaveCancel"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -474,10 +475,10 @@ export default function TeacherDashboardClient({
 
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("teacher.reportIssuedToast"));
+        toast.success(resolveApiMessage(data.message, t("teacher.reportIssuedToast"), t));
         setShowReportModal(false);
       } else {
-        toast.error(data.message || t("teacher.errReportIssue"));
+        toast.error(resolveApiMessage(data.message, t("teacher.errReportIssue"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -604,10 +605,10 @@ export default function TeacherDashboardClient({
     startCourseTransition(async () => {
       const res = await deleteCourseAction(id);
       if (res?.success) {
-        toast.info(res.message || t("teacher.courseDeletedToast"));
+        toast.info(resolveApiMessage(res.message, t("teacher.courseDeletedToast"), t));
         router.refresh();
       } else {
-        toast.error(res?.message || t("teacher.errCourseDelete"));
+        toast.error(resolveApiMessage(res?.message, t("teacher.errCourseDelete"), t));
       }
     });
   };

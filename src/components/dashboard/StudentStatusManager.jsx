@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
@@ -78,7 +79,7 @@ export default function StudentStatusManager({ initialStudents = [] }) {
             : t("studentStatus.deactivatedToast", { name: student.name || "" })
         );
       } else {
-        toast.error(data.message || t("studentStatus.errStatusUpdate"));
+        toast.error(resolveApiMessage(data.message, t("studentStatus.errStatusUpdate"), t));
       }
     } catch (err) {
       console.error("Toggle status error:", err);

@@ -13,16 +13,18 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { getLocalizedText } from "@/lib/localized-content";
 
 function resolveLocalizedReviewText(review, lang) {
   if (!review) return "";
-  if (lang === "ar") {
-    return review.textAr || review.textEn || review.textBn || review.text || "";
-  }
-  if (lang === "bn") {
-    return review.textBn || review.textEn || review.textAr || review.text || "";
-  }
-  return review.textEn || review.textBn || review.textAr || review.text || "";
+  return (
+    getLocalizedText(review, "text", lang, "") ||
+    review.textEn ||
+    review.textBn ||
+    review.textAr ||
+    review.text ||
+    ""
+  );
 }
 
 function getInitials(name) {
@@ -243,7 +245,7 @@ export default function ReviewsSection({ initialReviews = [] }) {
                 {/* ঘূর্ণায়মান নামের ট্যাগ বক্সগুলো (Reviewer Full Name Nodes) */}
                 {reviews.map((review, idx) => {
                   const reviewerName = String(
-                    review.reviewerName || review.name || "Reviewer"
+                    getLocalizedText(review, "reviewerName", lang, review.name || "Reviewer")
                   ).trim();
                   const isSelected = idx === safeIndex;
 
@@ -310,7 +312,14 @@ export default function ReviewsSection({ initialReviews = [] }) {
                     Math.max(1, Math.round(Number(activeReview.rating) || 5))
                   );
                   const reviewText = resolveLocalizedReviewText(activeReview, lang);
-                  const reviewerName = activeReview.reviewerName || activeReview.name || "";
+                  const reviewerName = getLocalizedText(
+                    activeReview,
+                    "reviewerName",
+                    lang,
+                    activeReview.name || ""
+                  );
+                  const reviewerRole = getLocalizedText(activeReview, "role", lang, "");
+                  const reviewerCountry = getLocalizedText(activeReview, "country", lang, "");
 
                   return (
                     <article
@@ -369,15 +378,15 @@ export default function ReviewsSection({ initialReviews = [] }) {
                               {reviewerName}
                             </h3>
                             <div className="flex flex-wrap items-center gap-2 mt-1">
-                              {activeReview.role && (
+                              {reviewerRole && (
                                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                  {activeReview.role}
+                                  {reviewerRole}
                                 </span>
                               )}
-                              {activeReview.country && (
+                              {reviewerCountry && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/60 dark:border-[#244785] px-2.5 py-0.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
                                   <Globe2 className="w-3 h-3 text-[#2196F3]" />
-                                  <span>{activeReview.country}</span>
+                                  <span>{reviewerCountry}</span>
                                 </span>
                               )}
                             </div>

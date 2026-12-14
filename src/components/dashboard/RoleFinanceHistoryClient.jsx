@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
@@ -98,7 +99,7 @@ export default function RoleFinanceHistoryClient({
         });
         toast.success(t("finance.histRefreshSuccess"));
       } else {
-        toast.error(json.message || t("finance.histRefreshFailed"));
+        toast.error(resolveApiMessage(json.message, t("finance.histRefreshFailed"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));
@@ -130,7 +131,7 @@ export default function RoleFinanceHistoryClient({
         }));
         toast.success(t("payroll.confirmReceivedToast"));
       } else {
-        toast.error(json.message || t("finance.serverError"));
+        toast.error(resolveApiMessage(json.message, t("finance.serverError"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));

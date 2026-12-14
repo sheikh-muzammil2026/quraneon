@@ -28,13 +28,27 @@ import {
 import { toast } from "react-toastify";
 import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
+import { getLocalizedText } from "@/lib/localized-content";
+
+const SADAQAH_CATEGORY_KEY_MAP = {
+  "General Sadaqah": "sadaqahAdmin.catGeneral",
+  "Orphan & Needy Student Fund": "sadaqahAdmin.catOrphan",
+  "Quran Distribution": "sadaqahAdmin.catQuran",
+  "Madrasah Infrastructure": "sadaqahAdmin.catInfra",
+  "Medical Aid": "sadaqahAdmin.catMedical",
+  "Zakah Fund": "sadaqahAdmin.catZakah",
+};
 
 export default function DonationClient({
   paymentAccounts = siteConfig.paymentAccounts,
   sadaqahAccounts = [],
   contact = siteConfig.contact,
 }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, formatNumber } = useLanguage();
+  const getSadaqahCategoryLabel = (value) => {
+    const key = SADAQAH_CATEGORY_KEY_MAP[value];
+    return key ? t(key) : value || t("donation.bankCardSub");
+  };
   const bankAccount = paymentAccounts?.bank || siteConfig.paymentAccounts.bank;
   const activeDbAccounts = Array.isArray(sadaqahAccounts)
     ? sadaqahAccounts.filter((a) => a && a.isActive !== false)
@@ -374,7 +388,39 @@ export default function DonationClient({
           {/* Country-Tagged Institutional Bank & Sadaqah Accounts */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             {activeDbAccounts.length > 0 ? (
-              activeDbAccounts.map((acc) => (
+              activeDbAccounts.map((acc) => {
+                const localizedBankName = getLocalizedText(acc, "bankName", lang, acc.bankName);
+                const localizedAccountTitle = getLocalizedText(
+                  acc,
+                  "accountTitle",
+                  lang,
+                  localizedBankName
+                );
+                const localizedAccountName = getLocalizedText(
+                  acc,
+                  "accountName",
+                  lang,
+                  acc.accountName
+                );
+                const localizedBranchName = getLocalizedText(
+                  acc,
+                  "branchName",
+                  lang,
+                  acc.branchName
+                );
+                const localizedDescription = getLocalizedText(
+                  acc,
+                  "description",
+                  lang,
+                  acc.description
+                );
+                const cardTitle = localizedAccountTitle || localizedBankName;
+                const showBankSubtitle =
+                  localizedBankName &&
+                  localizedAccountTitle &&
+                  localizedBankName.toLowerCase() !== localizedAccountTitle.toLowerCase();
+
+                return (
                 <div
                   key={acc._id}
                   className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-white via-[#F4F9FF] to-[#E3F2FD]/60 dark:from-[#0F1F3D] dark:via-[#13264A] dark:to-[#162C54] p-6 space-y-4 border border-[#90CAF9]/80 dark:border-[#244785] shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] hover:-translate-y-0.5 transition-all duration-300"
@@ -386,10 +432,15 @@ export default function DonationClient({
                       </div>
                       <div>
                         <h3 className="text-sm font-extrabold text-[#072B66] dark:text-white font-bornomala">
-                          {acc.bankName}
+                          {cardTitle}
                         </h3>
+                        {showBankSubtitle && (
+                          <p className="text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                            {localizedBankName}
+                          </p>
+                        )}
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bornomala">
-                          {acc.sadaqahCategory || t("donation.bankCardSub")}
+                          {getSadaqahCategoryLabel(acc.sadaqahCategory)}
                         </p>
                       </div>
                     </div>
@@ -410,13 +461,13 @@ export default function DonationClient({
                   </div>
 
                   <div className="space-y-3 text-xs">
-                    {acc.accountName && (
+                    {localizedAccountName && (
                       <div className="rounded-xl bg-white/90 dark:bg-[#0F1F3D] border border-[#90CAF9]/50 dark:border-[#244785] px-3.5 py-2.5">
                         <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wide">
                           {t("donation.accountNameLabel")}
                         </span>
                         <span className="font-bold text-[#0D47A1] dark:text-[#90CAF9] text-sm font-ubuntu-sans">
-                          {acc.accountName}
+                          {localizedAccountName}
                         </span>
                       </div>
                     )}
@@ -459,15 +510,15 @@ export default function DonationClient({
                       </div>
                     )}
 
-                    {(acc.branchName || acc.routingOrSwift) && (
+                    {(localizedBranchName || acc.routingOrSwift) && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {acc.branchName && (
+                        {localizedBranchName && (
                           <div className="rounded-xl bg-white/90 dark:bg-[#0F1F3D] border border-[#90CAF9]/50 dark:border-[#244785] px-3.5 py-2.5">
                             <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wide">
                               {t("donation.branchNameLabel")}
                             </span>
                             <span className="font-bold text-[#072B66] dark:text-slate-100 font-ubuntu-sans">
-                              {acc.branchName}
+                              {localizedBranchName}
                             </span>
                           </div>
                         )}
@@ -509,9 +560,9 @@ export default function DonationClient({
                       </div>
                     )}
 
-                    {acc.description && (
+                    {localizedDescription && (
                       <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {acc.description}
+                        {localizedDescription}
                       </p>
                     )}
 
@@ -520,7 +571,7 @@ export default function DonationClient({
                         {acc.imageUrl && (
                           <img
                             src={acc.imageUrl}
-                            alt={acc.bankName}
+                            alt={cardTitle}
                             className="w-full sm:w-44 h-28 rounded-2xl object-cover border border-[#90CAF9]/60"
                           />
                         )}
@@ -540,7 +591,8 @@ export default function DonationClient({
                     )}
                   </div>
                 </div>
-              ))
+                );
+              })
             ) : (
               /* Fallback Default Official Bank Account Card */
               <div className="flex-1 flex flex-col justify-between rounded-3xl bg-gradient-to-br from-white via-[#F4F9FF] to-[#E3F2FD]/60 dark:from-[#0F1F3D] dark:via-[#13264A] dark:to-[#162C54] p-6 sm:p-7 space-y-5 border border-[#90CAF9]/80 dark:border-[#244785] shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] hover:-translate-y-1 transition-all duration-300">

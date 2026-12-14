@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
@@ -128,7 +129,7 @@ export default function ContactComponent({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        const msg = data.message || t("toasts.networkError");
+        const msg = resolveApiMessage(data.message, t("toasts.networkError"), t);
         setErrorMessage(msg);
         toast.error(msg);
         return;

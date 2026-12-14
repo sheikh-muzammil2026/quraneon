@@ -22,6 +22,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
@@ -210,7 +211,7 @@ export default function AdminCertificatesClient({
           t("certificates.issuedSavedToast", { serial: saved.serialNumber })
         );
       } else {
-        toast.error(json.message || t("finance.serverError"));
+        toast.error(resolveApiMessage(json.message, t("finance.serverError"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));
@@ -231,7 +232,7 @@ export default function AdminCertificatesClient({
         setIssuedCertificates((prev) => prev.filter((c) => c._id !== certId));
         toast.success(t("certificates.deletedToast"));
       } else {
-        toast.error(json.message || t("finance.serverError"));
+        toast.error(resolveApiMessage(json.message, t("finance.serverError"), t));
       }
     } catch {
       toast.error(t("finance.serverError"));

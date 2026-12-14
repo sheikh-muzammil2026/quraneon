@@ -191,79 +191,81 @@ export const siteConfig = {
 
   pageMetadata: {
     career: {
-      title: `শিক্ষক নিয়োগ ও ক্যারিয়ার | ${BRAND_BN}`,
+      title: `Careers & Faculty Recruitment | ${BRAND_EN}`,
     },
     contact: {
-      title: `যোগাযোগ | ${BRAND_BN}`,
+      title: `Contact Us | ${BRAND_EN}`,
     },
     donation: {
-      title: `সদকা ও অনুদান | ${BRAND_BN}`,
+      title: `Sadaqah & Donations | ${BRAND_EN}`,
     },
     ebooks: {
-      title: `ডিজিটাল ই-বুক লাইব্রেরি | ${BRAND_BN}`,
+      title: `Digital E-Books Library | ${BRAND_EN}`,
     },
     faq: {
-      title: `সচরাচর জিজ্ঞাসিত প্রশ্নাবলি (FAQ) | ${BRAND_BN}`,
+      title: `Frequently Asked Questions (FAQ) | ${BRAND_EN}`,
     },
     policies: {
-      description: `${BRAND_BN} (${BRAND_EN})-এর ভর্তি নীতিমালা, শিক্ষার্থীদের আচরণবিধি এবং শিক্ষক নিয়োগ নীতিমালা।`,
+      title: `Institutional Policies & Guidelines | ${BRAND_EN}`,
+      description: `Admission policies, student code of conduct, and faculty guidelines at ${BRAND_EN}.`,
     },
     adminCertificates: {
-      title: `সনদ ও সার্টিফিকেট জেনারেটর | ${BRAND_BN}`,
+      title: `Certificate Generator & Registry | ${BRAND_EN}`,
     },
     adminFinance: {
-      title: `হিসাব ও অর্থ ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `Accounts & Finance Ledger | ${BRAND_EN}`,
     },
     adminFinanceCategory: {
-      title: `আয়-ব্যয় ক্যাটাগরি ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `Finance Category Management | ${BRAND_EN}`,
     },
     adminFinanceReports: {
-      title: `মাসিক আয়-ব্যয় রিপোর্ট | ${BRAND_BN} অ্যাডমিন`,
+      title: `Monthly Financial Report | ${BRAND_EN} Admin`,
     },
     adminStudentFees: {
-      title: `শিক্ষার্থী মাসিক ফি ট্র্যাকার | ${BRAND_BN} অ্যাডমিন`,
+      title: `Student Monthly Fee Tracker | ${BRAND_EN} Admin`,
     },
     adminMySalary: {
-      title: `আমার বেতন হিস্ট্রি | ${BRAND_BN} অ্যাডমিন`,
+      title: `My Salary History | ${BRAND_EN} Admin`,
     },
     adminPayroll: {
-      title: `শিক্ষক ঘণ্টাভিত্তিক বেতন ও পে-রোল | ${BRAND_BN} অ্যাডমিন`,
+      title: `Teacher Hourly Payroll | ${BRAND_EN} Admin`,
     },
     adminSadaqah: {
-      title: `সাদাকাহ ও ব্যাংক অ্যাকাউন্ট ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `Sadaqah & Bank Accounts | ${BRAND_EN} Admin`,
     },
     adminGallery: {
-      title: `ফটো ও ভিডিও গ্যালারি ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `Photo & Video Gallery Management | ${BRAND_EN}`,
     },
     adminReviews: {
-      title: `রিভিউ ও মতামত ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `Reviews & Testimonials Management | ${BRAND_EN}`,
     },
     adminEbooks: {
-      title: `ই-বুক লাইব্রেরি ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `E-Books Library Management | ${BRAND_EN}`,
     },
     adminNotices: {
-      title: `নোটিশ ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `Notice Management | ${BRAND_EN}`,
     },
     teacherNotices: {
-      title: `নোটিশবোর্ড | ${BRAND_BN} শিক্ষক প্যানেল`,
+      title: `Notice Board | ${BRAND_EN} Teacher Portal`,
     },
     studentNotices: {
-      title: `নোটিশবোর্ড | ${BRAND_BN} শিক্ষার্থী প্যানেল`,
+      title: `Notice Board | ${BRAND_EN} Student Portal`,
     },
     adminStudentStatus: {
-      title: `শিক্ষার্থী সক্রিয়/নিষ্ক্রিয় ব্যবস্থাপনা | ${BRAND_BN}`,
+      title: `Student Active / Inactive Control | ${BRAND_EN}`,
     },
     messages: {
-      title: `বার্তা ও যোগাযোগ | ${BRAND_BN}`,
+      title: `Messages & Communication | ${BRAND_EN}`,
     },
     studentFinance: {
-      title: `ফি ও পেমেন্ট হিস্ট্রি | ${BRAND_BN} শিক্ষার্থী প্যানেল`,
+      title: `Fee & Payment History | ${BRAND_EN} Student Portal`,
     },
     teacherFinance: {
-      title: `বেতন ও হাদিয়া বিবরণী | ${BRAND_BN} শিক্ষক প্যানেল`,
+      title: `Salary & Honorarium Statement | ${BRAND_EN} Teacher Portal`,
     },
     verifyReport: {
-      description: `${BRAND_BN} (${BRAND_EN}) অফিসিয়াল অভিভাবক মাসিক অগ্রগতি রিপোর্ট যাচাইকরণ পোর্টাল।`,
+      title: `Verify Official Monthly Progress Report | ${BRAND_EN}`,
+      description: `Official guardian monthly progress report verification portal for ${BRAND_EN}.`,
     },
   },
 

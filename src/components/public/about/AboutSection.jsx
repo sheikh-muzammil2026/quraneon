@@ -22,23 +22,69 @@ import {
   Check,
   ArrowUpRight,
 } from "lucide-react";
-import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
 
-const coreValueIcons = {
-  Authenticity: ShieldCheck,
-  Excellence: Award,
-  Integrity: Scale,
-  Knowledge: BookOpen,
-  Character: Heart,
-  Respect: Users,
-  Accessibility: Globe2,
-  Responsibility: CheckCircle2,
-};
+const CORE_VALUES_CONFIG = [
+  {
+    id: "authenticity",
+    icon: ShieldCheck,
+    tagKey: "about.val1Tag",
+    titleKey: "about.val1Title",
+    descKey: "about.val1Desc",
+  },
+  {
+    id: "excellence",
+    icon: Award,
+    tagKey: "about.val2Tag",
+    titleKey: "about.val2Title",
+    descKey: "about.val2Desc",
+  },
+  {
+    id: "integrity",
+    icon: Scale,
+    tagKey: "about.val3Tag",
+    titleKey: "about.val3Title",
+    descKey: "about.val3Desc",
+  },
+  {
+    id: "knowledge",
+    icon: BookOpen,
+    tagKey: "about.val4Tag",
+    titleKey: "about.val4Title",
+    descKey: "about.val4Desc",
+  },
+  {
+    id: "character",
+    icon: Heart,
+    tagKey: "about.val5Tag",
+    titleKey: "about.val5Title",
+    descKey: "about.val5Desc",
+  },
+  {
+    id: "respect",
+    icon: Users,
+    tagKey: "about.val6Tag",
+    titleKey: "about.val6Title",
+    descKey: "about.val6Desc",
+  },
+  {
+    id: "accessibility",
+    icon: Globe2,
+    tagKey: "about.val7Tag",
+    titleKey: "about.val7Title",
+    descKey: "about.val7Desc",
+  },
+  {
+    id: "responsibility",
+    icon: CheckCircle2,
+    tagKey: "about.val8Tag",
+    titleKey: "about.val8Title",
+    descKey: "about.val8Desc",
+  },
+];
 
 export default function AboutSection({ isFullPage = true }) {
-  const { lang, t, formatNumber } = useLanguage();
-  const { coreValues } = siteConfig;
+  const { t, formatNumber } = useLanguage();
 
   const padNum = (n) => formatNumber(n < 10 ? `0${n}` : `${n}`);
 
@@ -592,7 +638,7 @@ export default function AboutSection({ isFullPage = true }) {
                 <span>{t("about.valuesBadge")}</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D47A1] dark:text-white tracking-tight">
-                {t("about.valuesTitleStart")}{" "}
+                {t("about.valuesTitleStart") ? `${t("about.valuesTitleStart")} ` : ""}
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0D47A1] to-[#2196F3] dark:from-[#64B5F6] dark:to-[#90CAF9]">
                   {t("about.valuesTitleHighlight")}
                 </span>
@@ -605,11 +651,11 @@ export default function AboutSection({ isFullPage = true }) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {coreValues.map((val, idx) => {
-              const IconComponent = coreValueIcons[val.title] || ShieldCheck;
+            {CORE_VALUES_CONFIG.map((val, idx) => {
+              const IconComponent = val.icon || ShieldCheck;
               return (
                 <div
-                  key={val.title}
+                  key={val.id}
                   className="p-4 rounded-2xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] hover:border-[#2196F3] hover:bg-white dark:hover:bg-[#162C54] transition-all duration-200 hover:-translate-y-1 space-y-2.5 flex flex-col justify-between group shadow-2xs"
                 >
                   <div className="flex items-center justify-between">
@@ -617,8 +663,8 @@ export default function AboutSection({ isFullPage = true }) {
                       <IconComponent className="w-4 h-4 text-[#2196F3] group-hover:text-white" />
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 font-ubuntu-sans">
-                        {val.title}
+                      <span className="text-[10px] font-bold text-slate-400">
+                        {t(val.tagKey)}
                       </span>
                       <span className="text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] bg-white dark:bg-[#0F1F3D] px-1.5 py-0.5 rounded-md border border-[#90CAF9]/50 dark:border-[#244785]">
                         {padNum(idx + 1)}
@@ -627,10 +673,10 @@ export default function AboutSection({ isFullPage = true }) {
                   </div>
                   <div>
                     <h4 className="font-extrabold text-sm text-[#0D47A1] dark:text-white">
-                      {lang === "bn" ? val.bn : val.title}
+                      {t(val.titleKey)}
                     </h4>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2 mt-1">
-                      {val.desc}
+                      {t(val.descKey)}
                     </p>
                   </div>
                 </div>

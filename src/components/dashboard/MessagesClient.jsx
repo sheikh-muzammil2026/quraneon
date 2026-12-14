@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import {
   MessageSquare,
   Send,
@@ -451,7 +452,7 @@ export default function MessagesClient({
         fetchConversations(true);
         fetchMessages(data.conversation.id);
       } else {
-        toast.error(data.message || t("messages.errStartConv"));
+        toast.error(resolveApiMessage(data.message, t("messages.errStartConv"), t));
       }
     } catch (err) {
       console.error("Error starting conversation:", err);
@@ -509,7 +510,7 @@ export default function MessagesClient({
         scrollToBottom("smooth");
         fetchConversations(true);
       } else {
-        toast.error(data.message || t("messages.errSendMsg"));
+        toast.error(resolveApiMessage(data.message, t("messages.errSendMsg"), t));
         setInputText(textToSend);
         setAttachment(attachmentToSend);
       }
@@ -542,7 +543,7 @@ export default function MessagesClient({
           )
         );
       } else {
-        toast.error(data.message || t("messages.errClearHistory"));
+        toast.error(resolveApiMessage(data.message, t("messages.errClearHistory"), t));
       }
     } catch (err) {
       console.error("Clear chat history error:", err);
@@ -593,7 +594,7 @@ export default function MessagesClient({
         });
         toast.success(t("messages.attachUploadedToast"));
       } else {
-        toast.error(data.message || t("messages.errAttachUpload"));
+        toast.error(resolveApiMessage(data.message, t("messages.errAttachUpload"), t));
       }
     } catch (err) {
       console.error("Attachment upload error:", err);
@@ -649,7 +650,7 @@ export default function MessagesClient({
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         fetchMessages(activeConversation.id, true);
-        toast.error(data.message || t("messages.errReactionUpdate"));
+        toast.error(resolveApiMessage(data.message, t("messages.errReactionUpdate"), t));
       }
     } catch (err) {
       console.error("Error toggling reaction:", err);
@@ -688,7 +689,7 @@ export default function MessagesClient({
         fetchPermissionsData();
         fetchContacts();
       } else {
-        toast.error(data.message || t("messages.errGrantPerm"));
+        toast.error(resolveApiMessage(data.message, t("messages.errGrantPerm"), t));
       }
     } catch (err) {
       console.error("Grant permission error:", err);
@@ -714,7 +715,7 @@ export default function MessagesClient({
         fetchPermissionsData();
         fetchContacts();
       } else {
-        toast.error(data.message || t("messages.errRevokePerm"));
+        toast.error(resolveApiMessage(data.message, t("messages.errRevokePerm"), t));
       }
     } catch (err) {
       console.error("Revoke permission error:", err);

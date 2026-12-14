@@ -14,12 +14,17 @@ import {
   Library,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl } from "@/lib/api-client";
+import {
+  getEbookCategoryKey,
+  getEbookCategoryLabel,
+  matchesEbookCategory,
+} from "@/lib/ebook-categories";
+import { getLocalizedText } from "@/lib/localized-content";
 import { useLanguage } from "@/context/LanguageContext";
 
 export default function EbooksClient({ initialEbooks = [] }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, formatNumber } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("__all__");
   const [activeBook, setActiveBook] = useState(null);
@@ -35,7 +40,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
         author: t("brand.chairmanName"),
         pages: t("home.fallbackBook1Pages"),
         price: t("home.freeLabel"),
-        category: t("home.fallbackBook1Cat"),
+        category: "Tajweed & Makhraj",
         description: t("home.fallbackBook1Desc"),
         image:
           "https://images.unsplash.com/photo-1609599006353-e629aaabfeae?q=80&w=600&auto=format&fit=crop",
@@ -48,7 +53,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
         author: t("brand.chairmanName"),
         pages: t("home.fallbackBook2Pages"),
         price: t("home.freeLabel"),
-        category: t("home.fallbackBook2Cat"),
+        category: "Dua & Dhikr",
         description: t("home.fallbackBook2Desc"),
         image:
           "https://images.unsplash.com/photo-1585036156171-384164a8c675?q=80&w=600&auto=format&fit=crop",
@@ -60,7 +65,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
         author: t("brand.chairmanName"),
         pages: t("home.fallbackBook3Pages"),
         price: t("home.freeLabel"),
-        category: t("home.fallbackBook3Cat"),
+        category: "Quranic Practice",
         description: t("home.fallbackBook3Desc"),
         image:
           "https://images.unsplash.com/photo-1542816417-0983c9c9ad53?q=80&w=600&auto=format&fit=crop",
@@ -73,7 +78,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
         author: t("brand.chairmanName"),
         pages: t("home.fallbackBook4Pages"),
         price: t("home.freeLabel"),
-        category: t("home.fallbackBook4Cat"),
+        category: "Recitation & Etiquette",
         description: t("home.fallbackBook4Desc"),
         image:
           "https://images.unsplash.com/photo-1519817650390-64a93db51149?q=80&w=600&auto=format&fit=crop",
@@ -104,17 +109,21 @@ export default function EbooksClient({ initialEbooks = [] }) {
         ...b,
         id: String(b._id || b.id || `ebook-${idx}`),
         numLabel: padNum(idx + 1),
-        title: b.title || b.titleBn || t("nav.ebooks"),
-        author:
-          b.author ||
-          siteConfig.ebookAuthors?.defaultAuthor ||
-          t("brand.chairmanName"),
-        pages: b.pages || (b.fileSize ? `PDF • ${b.fileSize}` : "Digital PDF"),
+        title: getLocalizedText(b, "title", lang, t("nav.ebooks")),
+        author: getLocalizedText(
+          b,
+          "author",
+          lang,
+          `${t("brand.short")} ${t("adminEbooks.defaultAuthor")}`
+        ),
+        pages:
+          getLocalizedText(b, "pages", lang, "") ||
+          (b.fileSize ? `PDF • ${b.fileSize}` : "Digital PDF"),
         fileSize: b.fileSize || "",
         pdfUrl: b.pdfUrl || b.downloadUrl || "",
         price: b.price || t("home.freeLabel"),
-        category: b.category || t("home.facultyDefaultDept"),
-        description: b.description || "",
+        category: b.category || "Quran Studies",
+        description: getLocalizedText(b, "description", lang, ""),
         image:
           b.coverImage ||
           b.image ||
@@ -124,27 +133,35 @@ export default function EbooksClient({ initialEbooks = [] }) {
     }
     return defaultEbooks;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialEbooks, defaultEbooks, t, formatNumber]);
+  }, [initialEbooks, defaultEbooks, lang, t, formatNumber]);
 
   const categories = useMemo(() => {
-    const unique = Array.from(new Set(ebooks.map((b) => b.category)));
-    return [
-      { key: "__all__", label: t("common.all") },
-      ...unique.map((c) => ({ key: c, label: c })),
-    ];
+    const seenKeys = new Set();
+    const list = [{ key: "__all__", label: t("common.all") }];
+    ebooks.forEach((b) => {
+      const rawCat = String(b.category || "").trim();
+      if (!rawCat) return;
+      const dedupeKey = getEbookCategoryKey(rawCat) || rawCat.toLowerCase();
+      if (seenKeys.has(dedupeKey)) return;
+      seenKeys.add(dedupeKey);
+      list.push({ key: rawCat, label: getEbookCategoryLabel(rawCat, t) });
+    });
+    return list;
   }, [ebooks, t]);
 
   const filtered = useMemo(() => {
+    const q = searchTerm.toLowerCase();
     return ebooks.filter((b) => {
+      const displayCategory = getEbookCategoryLabel(b.category, t);
       const matchesSearch =
-        b.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        b.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        b.category.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesCat =
-        selectedCategory === "__all__" || b.category === selectedCategory;
+        b.title.toLowerCase().includes(q) ||
+        b.author.toLowerCase().includes(q) ||
+        b.category.toLowerCase().includes(q) ||
+        displayCategory.toLowerCase().includes(q);
+      const matchesCat = matchesEbookCategory(b.category, selectedCategory);
       return matchesSearch && matchesCat;
     });
-  }, [ebooks, searchTerm, selectedCategory]);
+  }, [ebooks, searchTerm, selectedCategory, t]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#F4F9FF] via-white to-[#E3F2FD]/45 dark:from-[#081226] dark:via-[#0B1730] dark:to-[#0F1F3D] font-bornomala transition-colors duration-200">
@@ -315,7 +332,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
                             {t("ebooks.featuredLabel", { num: book.numLabel })}
                           </span>
                           <span className="rounded-full bg-[#2196F3] px-3 py-1 text-[11px] font-bold text-white">
-                            {book.category}
+                            {getEbookCategoryLabel(book.category, t)}
                           </span>
                           <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/20 px-3 py-1 text-[11px] font-semibold text-[#E3F2FD]">
                             <FileText className="w-3 h-3 text-[#90CAF9]" />
@@ -394,7 +411,7 @@ export default function EbooksClient({ initialEbooks = [] }) {
                       }`}
                     >
                       <span className="absolute top-3.5 start-3.5 rounded-full bg-white/95 dark:bg-[#0F1F3D]/95 border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
-                        {book.category}
+                        {getEbookCategoryLabel(book.category, t)}
                       </span>
 
                       <span className="absolute top-3.5 end-3.5 rounded-lg bg-[#0D47A1] dark:bg-[#2196F3] px-2 py-0.5 text-[10px] font-extrabold text-white">
@@ -503,7 +520,8 @@ export default function EbooksClient({ initialEbooks = [] }) {
             <div className="px-6 py-4 bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#1565C0] text-white flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold text-[#90CAF9] uppercase tracking-wider block">
-                  {t("ebooks.samplePreviewTag")} • {activeBook.category}
+                  {t("ebooks.samplePreviewTag")} •{" "}
+                  {getEbookCategoryLabel(activeBook.category, t)}
                 </span>
                 <h3 className="text-base sm:text-lg font-extrabold truncate mt-0.5">
                   {activeBook.title}

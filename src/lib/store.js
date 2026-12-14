@@ -178,13 +178,15 @@ export async function registerUser({ name, email, password, role, image, otpCode
 
     return {
       success: false,
-      message: data.message || "নিবন্ধন সম্পন্ন করতে ব্যর্থ হয়েছে। দয়া করে আবার চেষ্টা করুন।",
+      reason: "register_failed",
+      message: data.message || "Registration failed. Please try again.",
     };
   } catch (err) {
     console.error("registerUser API error:", err);
     return {
       success: false,
-      message: "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। অনুগ্রহ করে ইন্টারনেট সংযোগ পরীক্ষা করুন।",
+      reason: "network_error",
+      message: "Unable to connect to the server. Please check your internet connection.",
     };
   }
 }
@@ -207,13 +209,15 @@ export async function loginUser(email, password) {
 
     return {
       success: false,
-      message: data.message || "ভুল ইমেইল বা পাসওয়ার্ড। দয়া করে আবার চেষ্টা করুন।",
+      reason: "invalid_credentials",
+      message: data.message || "Invalid email or password. Please try again.",
     };
   } catch (err) {
     console.error("loginUser API error:", err);
     return {
       success: false,
-      message: "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+      reason: "network_error",
+      message: "Unable to connect to the server. Please check your internet connection.",
     };
   }
 }
@@ -293,7 +297,11 @@ export function submitAssignment({ assignmentId, assignmentTitle, student, cours
     (s) => s.assignmentId === assignmentId && s.studentId === student.id
   );
   if (existing) {
-    return { success: false, message: "আপনি ইতিমধ্যে এই অ্যাসাইনমেন্ট জমা দিয়েছেন।" };
+    return {
+      success: false,
+      reason: "already_submitted",
+      message: "You have already submitted this assignment.",
+    };
   }
 
   const newSub = {

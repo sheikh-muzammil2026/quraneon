@@ -19,16 +19,25 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { triggerClientTagRevalidation } from "@/lib/client-cache";
+import { getEditableField, getLocalizedText } from "@/lib/localized-content";
+import TrilingualField from "@/components/shared/TrilingualField";
 import { useLanguage } from "@/context/LanguageContext";
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 const EMPTY_FORM = {
   reviewerName: "",
+  reviewerNameBn: "",
+  reviewerNameAr: "",
   role: "",
+  roleBn: "",
+  roleAr: "",
   country: "",
+  countryBn: "",
+  countryAr: "",
   rating: 5,
   avatarUrl: "",
   avatarPublicId: null,
@@ -91,14 +100,30 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
       if (visibilityFilter === "visible" && !isVis) return false;
       if (visibilityFilter === "hidden" && isVis) return false;
       if (!q) return true;
-      return (
-        (r.reviewerName || "").toLowerCase().includes(q) ||
-        (r.role || "").toLowerCase().includes(q) ||
-        (r.country || "").toLowerCase().includes(q) ||
-        (r.textEn || "").toLowerCase().includes(q) ||
-        (r.textBn || "").toLowerCase().includes(q) ||
-        (r.textAr || "").toLowerCase().includes(q)
-      );
+      const haystack = [
+        r.reviewerName,
+        r.role,
+        r.country,
+        r.textEn,
+        r.textBn,
+        r.textAr,
+        r.translations?.en?.reviewerName,
+        r.translations?.bn?.reviewerName,
+        r.translations?.ar?.reviewerName,
+        r.translations?.en?.role,
+        r.translations?.bn?.role,
+        r.translations?.ar?.role,
+        r.translations?.en?.country,
+        r.translations?.bn?.country,
+        r.translations?.ar?.country,
+        r.translations?.en?.text,
+        r.translations?.bn?.text,
+        r.translations?.ar?.text,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
     });
   }, [reviews, searchQuery, visibilityFilter]);
 
@@ -115,7 +140,7 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
       } else if (res.ok && Array.isArray(data)) {
         setReviews(data);
       } else {
-        toast.error(data.message || t("adminReviews.errLoad"));
+        toast.error(resolveApiMessage(data.message, t("adminReviews.errLoad"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -133,15 +158,21 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
   const openEditModal = (item) => {
     setEditingId(item._id);
     setFormData({
-      reviewerName: item.reviewerName || item.name || "",
-      role: item.role || "",
-      country: item.country || "",
+      reviewerName: getEditableField(item, "reviewerName", "en") || item.name || "",
+      reviewerNameBn: getEditableField(item, "reviewerName", "bn"),
+      reviewerNameAr: getEditableField(item, "reviewerName", "ar"),
+      role: getEditableField(item, "role", "en"),
+      roleBn: getEditableField(item, "role", "bn"),
+      roleAr: getEditableField(item, "role", "ar"),
+      country: getEditableField(item, "country", "en"),
+      countryBn: getEditableField(item, "country", "bn"),
+      countryAr: getEditableField(item, "country", "ar"),
       rating: Number(item.rating) || 5,
       avatarUrl: item.avatarUrl || "",
       avatarPublicId: item.avatarPublicId || null,
-      textEn: item.textEn || "",
-      textBn: item.textBn || "",
-      textAr: item.textAr || "",
+      textEn: item.textEn || getEditableField(item, "text", "en"),
+      textBn: item.textBn || getEditableField(item, "text", "bn"),
+      textAr: item.textAr || getEditableField(item, "text", "ar"),
       isVisible: item.isVisible !== false,
       displayOrder: Number(item.displayOrder) || 0,
     });
@@ -191,7 +222,7 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
           }));
           toast.success(t("adminReviews.toastAvatarUploaded"));
         } else {
-          toast.error(data.message || t("adminReviews.errSave"));
+          toast.error(resolveApiMessage(data.message, t("adminReviews.errSave"), t));
         }
       } catch {
         toast.error(t("toasts.networkError"));
@@ -209,7 +240,7 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
       toast.error(t("adminReviews.errNameRequired"));
       return;
     }
-    if (!formData.textEn.trim() && !formData.textBn.trim() && !formData.textAr.trim()) {
+    if (!formData.textEn.trim()) {
       toast.error(t("adminReviews.errTextRequired"));
       return;
     }
@@ -221,19 +252,37 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
         : "/api/testimonials";
       const method = editingId ? "PATCH" : "POST";
 
+      const nameEn = formData.reviewerName.trim();
+      const nameBn = formData.reviewerNameBn.trim();
+      const nameAr = formData.reviewerNameAr.trim();
+      const roleEn = formData.role.trim();
+      const roleBn = formData.roleBn.trim();
+      const roleAr = formData.roleAr.trim();
+      const countryEn = formData.country.trim();
+      const countryBn = formData.countryBn.trim();
+      const countryAr = formData.countryAr.trim();
+      const textEn = formData.textEn.trim();
+      const textBn = formData.textBn.trim();
+      const textAr = formData.textAr.trim();
+
       const res = await fetch(buildApiUrl(endpoint), {
         method,
         headers: buildClientAuthHeaders(),
         body: JSON.stringify({
-          reviewerName: formData.reviewerName.trim(),
-          role: formData.role.trim(),
-          country: formData.country.trim(),
+          reviewerName: nameEn,
+          role: roleEn,
+          country: countryEn,
           rating: Number(formData.rating) || 5,
           avatarUrl: formData.avatarUrl.trim(),
           avatarPublicId: formData.avatarPublicId || null,
-          textEn: formData.textEn.trim(),
-          textBn: formData.textBn.trim(),
-          textAr: formData.textAr.trim(),
+          textEn,
+          textBn,
+          textAr,
+          translations: {
+            en: { reviewerName: nameEn, role: roleEn, country: countryEn, text: textEn },
+            bn: { reviewerName: nameBn, role: roleBn, country: countryBn, text: textBn },
+            ar: { reviewerName: nameAr, role: roleAr, country: countryAr, text: textAr },
+          },
           isVisible: Boolean(formData.isVisible),
           displayOrder: Number(formData.displayOrder) || 0,
         }),
@@ -261,7 +310,7 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
         setEditingId(null);
         setFormData(EMPTY_FORM);
       } else {
-        toast.error(data.message || t("adminReviews.errSave"));
+        toast.error(resolveApiMessage(data.message, t("adminReviews.errSave"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -298,7 +347,7 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
             : t("adminReviews.toastVisibilityOff")
         );
       } else {
-        toast.error(data.message || t("adminReviews.errSave"));
+        toast.error(resolveApiMessage(data.message, t("adminReviews.errSave"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -325,7 +374,7 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
         toast.success(t("adminReviews.toastDeleted"));
         setDeleteTarget(null);
       } else {
-        toast.error(data.message || t("adminReviews.errDelete"));
+        toast.error(resolveApiMessage(data.message, t("adminReviews.errDelete"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -524,17 +573,17 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
 
                       <div className="min-w-0">
                         <h3 className="text-sm font-extrabold text-[#0D47A1] dark:text-white truncate">
-                          {item.reviewerName}
+                          {getLocalizedText(item, "reviewerName", lang, item.name || "")}
                         </h3>
-                        {item.role && (
+                        {getLocalizedText(item, "role", lang, "") && (
                           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
-                            {item.role}
+                            {getLocalizedText(item, "role", lang, "")}
                           </p>
                         )}
-                        {item.country && (
+                        {getLocalizedText(item, "country", lang, "") && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2196F3] dark:text-[#64B5F6] mt-0.5">
                             <Globe2 className="w-3 h-3" />
-                            <span>{item.country}</span>
+                            <span>{getLocalizedText(item, "country", lang, "")}</span>
                           </span>
                         )}
                       </div>
@@ -656,81 +705,79 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
             </div>
 
             <form onSubmit={handleSave} className="overflow-y-auto p-5 sm:p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="form-label dark:text-[#90CAF9]">
-                    {t("adminReviews.reviewerName")} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.reviewerName}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, reviewerName: e.target.value }))
-                    }
-                    placeholder={t("adminReviews.reviewerNamePlaceholder")}
-                    className="form-input dark:bg-[#13264A] dark:border-[#244785] dark:text-slate-100"
-                  />
-                </div>
+              <TrilingualField
+                label={t("adminReviews.reviewerName")}
+                required
+                valueEn={formData.reviewerName}
+                valueBn={formData.reviewerNameBn}
+                valueAr={formData.reviewerNameAr}
+                onChangeEn={(val) =>
+                  setFormData((prev) => ({ ...prev, reviewerName: val }))
+                }
+                onChangeBn={(val) =>
+                  setFormData((prev) => ({ ...prev, reviewerNameBn: val }))
+                }
+                onChangeAr={(val) =>
+                  setFormData((prev) => ({ ...prev, reviewerNameAr: val }))
+                }
+                placeholderEn="e.g. Abdullah Al-Mansoor"
+                placeholderBn="যেমন: আবদুল্লাহ আল-মানসুর"
+                placeholderAr="مثال: عبد الله المنصور"
+              />
 
-                <div>
-                  <label className="form-label dark:text-[#90CAF9]">
-                    {t("adminReviews.roleLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.role}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, role: e.target.value }))
-                    }
-                    placeholder={t("adminReviews.rolePlaceholder")}
-                    className="form-input dark:bg-[#13264A] dark:border-[#244785] dark:text-slate-100"
-                  />
-                </div>
+              <TrilingualField
+                label={t("adminReviews.roleLabel")}
+                valueEn={formData.role}
+                valueBn={formData.roleBn}
+                valueAr={formData.roleAr}
+                onChangeEn={(val) => setFormData((prev) => ({ ...prev, role: val }))}
+                onChangeBn={(val) => setFormData((prev) => ({ ...prev, roleBn: val }))}
+                onChangeAr={(val) => setFormData((prev) => ({ ...prev, roleAr: val }))}
+                placeholderEn="e.g. Parent of Hifz Student"
+                placeholderBn="যেমন: হিফজ শিক্ষার্থীর অভিভাবক"
+                placeholderAr="مثال: ولي أمر طالب حفظ"
+              />
 
-                <div>
-                  <label className="form-label dark:text-[#90CAF9]">
-                    {t("adminReviews.countryLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.country}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, country: e.target.value }))
-                    }
-                    placeholder={t("adminReviews.countryPlaceholder")}
-                    className="form-input dark:bg-[#13264A] dark:border-[#244785] dark:text-slate-100"
-                  />
-                </div>
+              <TrilingualField
+                label={t("adminReviews.countryLabel")}
+                valueEn={formData.country}
+                valueBn={formData.countryBn}
+                valueAr={formData.countryAr}
+                onChangeEn={(val) => setFormData((prev) => ({ ...prev, country: val }))}
+                onChangeBn={(val) => setFormData((prev) => ({ ...prev, countryBn: val }))}
+                onChangeAr={(val) => setFormData((prev) => ({ ...prev, countryAr: val }))}
+                placeholderEn="e.g. United Kingdom"
+                placeholderBn="যেমন: যুক্তরাজ্য"
+                placeholderAr="مثال: المملكة المتحدة"
+              />
 
-                <div>
-                  <label className="form-label dark:text-[#90CAF9]">
-                    {t("adminReviews.ratingLabel")}
-                  </label>
-                  <div className="flex items-center gap-1.5 pt-1.5">
-                    {[1, 2, 3, 4, 5].map((starVal) => (
-                      <button
-                        key={starVal}
-                        type="button"
-                        onClick={() =>
-                          setFormData((prev) => ({ ...prev, rating: starVal }))
-                        }
-                        className="p-1 rounded-lg hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
-                        aria-label={`${starVal} stars`}
-                      >
-                        <Star
-                          className={`w-6 h-6 ${
-                            starVal <= formData.rating
-                              ? "text-amber-400 fill-amber-400"
-                              : "text-slate-300 dark:text-slate-600"
-                          }`}
-                        />
-                      </button>
-                    ))}
-                    <span className="ms-2 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
-                      {formatNumber(formData.rating)} / {formatNumber(5)}
-                    </span>
-                  </div>
+              <div>
+                <label className="form-label dark:text-[#90CAF9]">
+                  {t("adminReviews.ratingLabel")}
+                </label>
+                <div className="flex items-center gap-1.5 pt-1.5">
+                  {[1, 2, 3, 4, 5].map((starVal) => (
+                    <button
+                      key={starVal}
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({ ...prev, rating: starVal }))
+                      }
+                      className="p-1 rounded-lg hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition cursor-pointer"
+                      aria-label={`${starVal} stars`}
+                    >
+                      <Star
+                        className={`w-6 h-6 ${
+                          starVal <= formData.rating
+                            ? "text-amber-400 fill-amber-400"
+                            : "text-slate-300 dark:text-slate-600"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                  <span className="ms-2 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
+                    {formatNumber(formData.rating)} / {formatNumber(5)}
+                  </span>
                 </div>
               </div>
 
@@ -802,54 +849,22 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
                 </div>
               </div>
 
-              {/* Multilingual Review Texts (EN / BN / AR) */}
-              <div className="space-y-3">
-                <div>
-                  <label className="form-label dark:text-[#90CAF9]">
-                    {t("adminReviews.textEnLabel")}
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={formData.textEn}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, textEn: e.target.value }))
-                    }
-                    placeholder={t("adminReviews.textEnPlaceholder")}
-                    className="form-textarea dark:bg-[#13264A] dark:border-[#244785] dark:text-slate-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label dark:text-[#90CAF9]">
-                    {t("adminReviews.textBnLabel")}
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={formData.textBn}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, textBn: e.target.value }))
-                    }
-                    placeholder={t("adminReviews.textBnPlaceholder")}
-                    className="form-textarea dark:bg-[#13264A] dark:border-[#244785] dark:text-slate-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label dark:text-[#90CAF9]">
-                    {t("adminReviews.textArLabel")}
-                  </label>
-                  <textarea
-                    rows={3}
-                    dir="rtl"
-                    value={formData.textAr}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, textAr: e.target.value }))
-                    }
-                    placeholder={t("adminReviews.textArPlaceholder")}
-                    className="form-textarea dark:bg-[#13264A] dark:border-[#244785] dark:text-slate-100"
-                  />
-                </div>
-              </div>
+              {/* Multilingual Review Texts (EN Required + BN & AR Optional) */}
+              <TrilingualField
+                label={t("adminReviews.textEnLabel")}
+                required
+                as="textarea"
+                rows={3}
+                valueEn={formData.textEn}
+                valueBn={formData.textBn}
+                valueAr={formData.textAr}
+                onChangeEn={(val) => setFormData((prev) => ({ ...prev, textEn: val }))}
+                onChangeBn={(val) => setFormData((prev) => ({ ...prev, textBn: val }))}
+                onChangeAr={(val) => setFormData((prev) => ({ ...prev, textAr: val }))}
+                placeholderEn="Write the testimonial in English..."
+                placeholderBn="বাংলায় শিক্ষার্থী বা অভিভাবকের মতামত লিখুন..."
+                placeholderAr="اكتب تقييم الطالب أو ولي الأمر باللغة العربية..."
+              />
 
               {/* Visibility & Order */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -933,7 +948,7 @@ export default function AdminReviewsClient({ initialReviews = [] }) {
             </div>
             <div className="modal-body space-y-2">
               <p className="text-sm font-bold text-[#0D47A1] dark:text-white">
-                {deleteTarget.reviewerName}
+                {getLocalizedText(deleteTarget, "reviewerName", lang, deleteTarget.reviewerName)}
               </p>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 {t("adminReviews.confirmDeleteDesc")}

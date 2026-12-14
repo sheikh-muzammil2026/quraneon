@@ -160,14 +160,14 @@ const DEFAULT_COURSE_IMAGE =
 export function extractHourlyRate(doc) {
   const direct = String(doc?.hourlyRate || doc?.hourlyFee || "").trim();
   if (direct) {
-    return /ঘণ্টা|hr|hour/i.test(direct) ? direct : `${direct} / ঘণ্টা`;
+    return /ঘণ্টা|hr|hour|ساعة/i.test(direct) ? direct : `${direct} / hour`;
   }
   const rawFee = String(doc?.fee || "").trim();
   const parenMatch = rawFee.match(/\(([^)]*(?:ঘণ্টা|hr|hour)[^)]*)\)/i);
   if (parenMatch && parenMatch[1]) {
     return parenMatch[1].replace(/\s*\/\s*/, " / ").trim();
   }
-  if (/ঘণ্টা|hr|hour/i.test(rawFee)) {
+  if (/ঘণ্টা|hr|hour|ساعة/i.test(rawFee)) {
     return rawFee.replace(/\s*\/\s*/, " / ").trim();
   }
   return rawFee || "";
@@ -189,19 +189,22 @@ export function normalizeCourseModes(rawModes, fallbackLabel) {
     return rawModes.split(",").map(sanitizeModeLabel).filter(Boolean);
   }
   if (fallbackLabel && /গ্রুপ|group|৩-৫/i.test(fallbackLabel)) {
-    return ["ওয়ান টু ওয়ান প্রাইভেট ক্লাস", "গ্রুপ ব্যাচ"];
+    return ["One-to-One Private Class", "Group Batch"];
   }
-  return ["ওয়ান টু ওয়ান প্রাইভেট ক্লাস"];
+  return ["One-to-One Private Class"];
 }
 
 /**
  * Normalizes a course document returned from Express MongoDB so `_id` is always
- * a clean string and all display/status fields have safe defaults.
+ * a clean string and all display/status/translation fields have safe defaults.
  */
 export function normalizeCourseDoc(doc) {
   if (!doc) return null;
   const id = String(doc._id || doc.id || doc.slug || "");
-  const titleBn = doc.titleBn || doc.title || "অনলাইন কোর্স";
+  const titleEn = String(doc.titleEn || doc.translations?.en?.title || "").trim();
+  const titleBn = String(doc.titleBn || doc.translations?.bn?.title || "").trim();
+  const titleAr = String(doc.titleAr || doc.translations?.ar?.title || "").trim();
+  const canonicalTitle = titleEn || String(doc.title || "").trim() || titleBn || "Online Course";
   const status =
     doc.status || (doc.isPublished === false ? "pending" : "approved");
   const isPublished =
@@ -222,10 +225,10 @@ export function normalizeCourseDoc(doc) {
     Array.isArray(doc.features) && doc.features.length > 0
       ? doc.features
       : [
-          "৪৫ মিনিটের সরাসরি ইন্টারঅ্যাক্টিভ ওয়ান টু ওয়ান লাইভ ক্লাস",
-          "অভিজ্ঞ ও আন্তর্জাতিক সনদপ্রাপ্ত উস্তাদদের তত্ত্বাবধান",
-          "পুরুষ ও মহিলা শিক্ষার্থীদের জন্য সম্পূর্ণ স্বতন্ত্র ব্যাচ",
-          "কোর্স শেষে ভেরিফাইড ডিজিটাল সার্টিফিকেট",
+          "45-minute live interactive One-to-One sessions",
+          "Guided by certified international scholars",
+          "Dedicated separate batches for sisters & children",
+          "Internationally verified digital certificate upon completion",
         ];
 
   return {
@@ -233,18 +236,24 @@ export function normalizeCourseDoc(doc) {
     _id: id,
     id,
     slug: doc.slug || id,
-    titleBn,
-    title: titleBn,
-    titleEn: doc.titleEn || "",
-    department: doc.department || doc.category || "কুরআন শিক্ষা বিভাগ",
-    badge: doc.badge || "অনলাইন লাইভ • নতুন ব্যাচ",
+    title: canonicalTitle,
+    titleEn: titleEn || canonicalTitle,
+    titleBn: titleBn || "",
+    titleAr: titleAr || "",
+    translations: doc.translations || {
+      en: { title: titleEn || canonicalTitle },
+      bn: { title: titleBn },
+      ar: { title: titleAr },
+    },
+    department: doc.department || doc.category || "Quran Education",
+    badge: doc.badge || "Live Online • Flexible Batch",
     level: doc.level || "Beginner",
-    classDuration: doc.classDuration || "৪৫ মিনিট",
-    duration: doc.duration || "৩ মাস (৩৬টি ক্লাস)",
-    lessons: doc.lessons || "৩৬টি লাইভ ওয়ান টু ওয়ান ক্লাস",
-    schedule: doc.schedule || "সপ্তাহে ৪ দিন (সুবিধাজনক সময়)",
-    classPlatform: doc.classPlatform || "গুগল মিট / জুম লাইভ",
-    batchSize: doc.batchSize || "নমনীয় ব্যাচ ও ব্যক্তিগত তত্ত্বাবধান",
+    classDuration: doc.classDuration || "45 Minutes",
+    duration: doc.duration || "3 Months (36 Classes)",
+    lessons: doc.lessons || "36 Live Classes",
+    schedule: doc.schedule || "4 Days / Week (Flexible)",
+    classPlatform: doc.classPlatform || "Google Meet / Zoom Live",
+    batchSize: doc.batchSize || "Flexible Batch & Personal Mentorship",
     courseModes: normalizeCourseModes(doc.courseModes, doc.batchSize),
     customModeNote: doc.customModeNote || "",
     seats: Number(doc.seats) || 15,
@@ -253,9 +262,9 @@ export function normalizeCourseDoc(doc) {
       doc.instructor ||
       doc.teacherName ||
       doc.creatorName ||
-      "অভিজ্ঞ আন্তর্জাতিক ক্বারী টিম",
+      "Certified International Scholars",
     instructorBio:
-      doc.instructorBio || "তাজবীদ ও মাখরাজে আন্তর্জাতিক সনদপ্রাপ্ত প্রশিক্ষক",
+      doc.instructorBio || "Certified international instructor in Quran & Islamic Sciences",
     specialProvision: doc.specialProvision || "",
     hourlyRate: extractHourlyRate(doc),
     fee: extractHourlyRate(doc),
@@ -265,7 +274,7 @@ export function normalizeCourseDoc(doc) {
     features,
     requirements:
       doc.requirements ||
-      "স্মার্টফোন/কম্পিউটার, ইন্টারনেট সংযোগ এবং নিয়মিত ক্লাসে উপস্থিত থাকার মানসিকতা।",
+      "Smartphone or computer, stable internet connection, and regular class attendance.",
     image: doc.image || DEFAULT_COURSE_IMAGE,
     status,
     isPublished,

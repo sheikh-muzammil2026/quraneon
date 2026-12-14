@@ -173,7 +173,7 @@ export default function StudentDashboardView({
       setSubmitNote("");
       refreshData();
     } else {
-      toast.info(res.message);
+      toast.info(t("toasts.alreadySubmittedAssignment"));
     }
   };
 

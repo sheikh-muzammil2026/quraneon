@@ -24,6 +24,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import {
@@ -277,10 +278,10 @@ export default function LeavePolicyManagerClient({
         if (typeof onPolicySaved === "function") {
           onPolicySaved(normalized);
         }
-        toast.success(data.message || t("leavePolicy.savedToast"));
+        toast.success(resolveApiMessage(data.message, t("leavePolicy.savedToast"), t));
         triggerClientTagRevalidation("leave-policies");
       } else {
-        toast.error(data.message || t("leavePolicy.errSave"));
+        toast.error(resolveApiMessage(data.message, t("leavePolicy.errSave"), t));
       }
     } catch (err) {
       console.error("Save leave policy error:", err);

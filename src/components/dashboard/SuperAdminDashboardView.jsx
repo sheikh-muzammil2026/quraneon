@@ -26,6 +26,7 @@ import {
   Copy,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { siteConfig } from "@/config/siteConfig";
 import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
@@ -142,12 +143,12 @@ export default function SuperAdminDashboardView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        toast.success(data.message || t("superAdmin.statusUpdatedToast"));
+        toast.success(resolveApiMessage(data.message, t("superAdmin.statusUpdatedToast"), t));
         setAdminUsers((prev) =>
           prev.map((u) => (u._id === userId || u.id === userId ? { ...u, status: data.status } : u))
         );
       } else {
-        toast.error(data.message || t("superAdmin.errStatusUpdate"));
+        toast.error(resolveApiMessage(data.message, t("superAdmin.errStatusUpdate"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));
@@ -177,7 +178,7 @@ export default function SuperAdminDashboardView({
           prev.map((u) => (u._id === userId || u.id === userId ? { ...u, role: newRoleConfirm } : u))
         );
       } else {
-        toast.error(data.message || t("superAdmin.errRoleUpdate"));
+        toast.error(resolveApiMessage(data.message, t("superAdmin.errRoleUpdate"), t));
       }
     } catch {
       toast.error(t("toasts.networkError"));

@@ -45,15 +45,17 @@ const cairo = Cairo({
 });
 
 export const metadata = {
-  title: `${siteConfig.identity.name.bn} (${siteConfig.identity.name.en}) | ${siteConfig.identity.tagline.en}`,
-  description: siteConfig.identity.description.bn,
+  title: `${siteConfig.identity.name.en} — ${siteConfig.identity.instituteSubtitle.en} | ${siteConfig.identity.tagline.en}`,
+  description: siteConfig.identity.description.en,
   keywords: [
+    "online islamic institute",
     "online madrasah",
     siteConfig.identity.name.en.toLowerCase(),
-    siteConfig.identity.name.bn,
     "quran learning",
     "tajweed online",
     "hifz online",
+    "arabic language",
+    "islamic studies",
     "international islamic institute",
   ],
   icons: {

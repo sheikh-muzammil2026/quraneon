@@ -31,6 +31,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { resolveApiMessage } from "@/lib/toast-utils";
 import { initStore, getCurrentUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { validateEmailSyntax } from "@/lib/email-validation";
@@ -413,14 +414,18 @@ function CourseApplyModalContent({
         if (data.retryAfterSeconds) {
           setResendSeconds(data.retryAfterSeconds);
         }
-        toast.error(data.message || t("admission.errOtpSendFailed"));
+        toast.error(
+          resolveApiMessage(data.message, t("admission.errOtpSendFailed"), t)
+        );
         return false;
       }
 
       setStep("otp");
       setOtpCode("");
       setResendSeconds(60);
-      toast.success(data.message || t("admission.otpSentToast"));
+      toast.success(
+        resolveApiMessage(data.message, t("admission.otpSentToast"), t)
+      );
       return true;
     } catch {
       toast.error(t("toasts.networkError"));
@@ -482,7 +487,9 @@ function CourseApplyModalContent({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(data.message || t("admission.submitSuccessToast"));
+        toast.success(
+          resolveApiMessage(data.message, t("admission.submitSuccessToast"), t)
+        );
         if (typeof onSuccess === "function") {
           onSuccess(data.enrollment || null);
         }
@@ -499,7 +506,11 @@ function CourseApplyModalContent({
       if (data.status === "approved" || data.status === "pending") {
         setExistingEnrollment(data.enrollment || { status: data.status });
       }
-      const errMsg = data.message || t("admission.errSubmitFailed");
+      const errMsg = resolveApiMessage(
+        data.message,
+        t("admission.errSubmitFailed"),
+        t
+      );
       if (step === "otp") setOtpError(errMsg);
       toast.error(errMsg);
     } catch {
