@@ -79,6 +79,7 @@ const ar = {
     switchTheme: "تبديل الوضع النهاري / الليلي",
     language: "اللغة",
     selectLanguage: "اختر اللغة",
+    skipToContent: "الانتقال إلى المحتوى الرئيسي",
     home: "الرئيسية",
     returnHome: "العودة إلى الرئيسية",
     learnMore: "اعرف المزيد",
@@ -1324,6 +1325,9 @@ const ar = {
   dashboard: {
     myProfile: "ملفي الشخصي",
     passwordSecurity: "كلمة المرور والأمان",
+    toggleSidebar: "تبديل القائمة الجانبية",
+    userFallback: "مستخدم",
+    mainContent: "المحتوى الرئيسي للوحة التحكم",
     loadingDashboard: "جارٍ تحميل لوحة التحكم...",
     welcomeGreeting: "السلام عليكم ورحمة الله، {name}",
     profileTooltip: "عرض ملفي الشخصي",

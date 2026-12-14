@@ -52,7 +52,7 @@ export const siteConfig = {
       en: `${BRAND_EN} is an International Islamic Institute dedicated to authentic online education in the Noble Quran, Hifz, Arabic Language, Fiqh, Aqeedah, and Islamic Studies for learners worldwide in English, Arabic, and Bengali.`,
       ar: `${BRAND_AR} (${BRAND_EN}) مؤسسة تعليمية إسلامية دولية عبر الإنترنت، تهدف إلى تقديم التعليم الإسلامي الأصيل القائم على القرآن الكريم والسنة النبوية للطلاب في جميع أنحاء العالم باللغات الإنجليزية والعربية والبنغالية.`,
     },
-    logo: "/images/logo.png",
+    logo: "/logo.jpeg",
     favicon: "/favicon.ico",
     establishedYear: 2026,
     founder: {

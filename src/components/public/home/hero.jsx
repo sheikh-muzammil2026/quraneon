@@ -305,7 +305,7 @@ export default function HeroSection() {
 
             <p className="text-sm sm:text-base text-[#E3F2FD]/90 max-w-md mx-auto lg:mx-0 leading-relaxed">
               {t("home.heroSubtitlePrefix")}{" "}
-              <span className="font-extrabold text-white underline decoration-[#90CAF9] decoration-2 underline-offset-4">
+              <span className="font-extrabold text-white decoration-[#90CAF9] decoration-2 underline-offset-4">
                 {t("home.heroSubtitleHighlight")}
               </span>{" "}
               {t("home.heroSubtitleSuffix")}

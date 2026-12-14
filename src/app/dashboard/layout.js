@@ -254,7 +254,8 @@ export default function DashboardLayout({ children }) {
               type="button"
               onClick={() => setSidebarOpen((prev) => !prev)}
               className="h-9 w-9 sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition lg:hidden cursor-pointer shrink-0"
-              aria-label="Toggle Sidebar"
+              aria-label={t("dashboard.toggleSidebar")}
+              title={t("dashboard.toggleSidebar")}
               aria-expanded={sidebarOpen}
             >
               <Menu className="w-5 h-5" />
@@ -285,6 +286,7 @@ export default function DashboardLayout({ children }) {
                   href={noticeHref}
                   className="relative h-9 w-9 sm:h-10 sm:w-10 flex items-center justify-center rounded-xl text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 shrink-0"
                   title={t("dashboard.noticesTooltip")}
+                  aria-label={t("dashboard.noticesTooltip")}
                 >
                   <Bell className="w-4 h-4" />
                   {unreadNoticeCount > 0 && (
@@ -301,6 +303,7 @@ export default function DashboardLayout({ children }) {
               href="/dashboard/messages"
               className="relative h-9 w-9 sm:h-10 sm:w-10 flex items-center justify-center rounded-xl text-[#0D47A1] dark:text-[#90CAF9] hover:text-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#132544] transition cursor-pointer border border-[#90CAF9]/60 dark:border-[#90CAF9]/25 shrink-0"
               title={t("dashboard.messagesTooltip")}
+              aria-label={t("dashboard.messagesTooltip")}
             >
               <MessageSquare className="w-4 h-4" />
               {unreadCount > 0 && (
@@ -313,12 +316,10 @@ export default function DashboardLayout({ children }) {
             {/* Unified User Avatar Popover Menu */}
             {(() => {
               const roleMeta = siteConfig.roleLabels?.[currentUser?.role] || {
-                bn: "শিক্ষার্থী",
-                en: "Student",
-                ar: "طالب",
                 badgeClass: "badge-success",
               };
-              const roleLabel = roleMeta[lang] || roleMeta.en || roleMeta.bn;
+              const roleLabel =
+                roleMeta[lang] || roleMeta.en || roleMeta.bn || t("common.student");
               const RoleIcon =
                 currentUser?.role === "super_admin" || currentUser?.role === "admin"
                   ? Shield
@@ -343,7 +344,7 @@ export default function DashboardLayout({ children }) {
                       {currentUser?.image ? (
                         <img
                           src={currentUser.image}
-                          alt={currentUser.name || "User"}
+                          alt={currentUser.name || t("dashboard.userFallback")}
                           className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-[#90CAF9] shadow-xs shrink-0"
                         />
                       ) : (
@@ -449,7 +450,11 @@ export default function DashboardLayout({ children }) {
         </header>
 
         {/* Scrollable Content */}
-        <main className="min-w-0 flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-5 lg:p-8 overscroll-contain">
+        <main
+          id="dashboard-main-content"
+          aria-label={t("dashboard.mainContent")}
+          className="min-w-0 flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-5 lg:p-8 overscroll-contain"
+        >
           <div className="max-w-7xl mx-auto min-w-0">{children}</div>
         </main>
       </div>

@@ -79,6 +79,7 @@ const bn = {
     switchTheme: "লাইট / ডার্ক থিম পরিবর্তন করুন",
     language: "ভাষা",
     selectLanguage: "ভাষা নির্বাচন করুন",
+    skipToContent: "মূল বিষয়বস্তুতে যান",
     home: "হোম",
     returnHome: "হোমে ফিরে যান",
     learnMore: "আরও জানুন",
@@ -1325,6 +1326,9 @@ const bn = {
   dashboard: {
     myProfile: "আমার প্রোফাইল",
     passwordSecurity: "পাসওয়ার্ড ও নিরাপত্তা",
+    toggleSidebar: "সাইডবার টগল করুন",
+    userFallback: "ব্যবহারকারী",
+    mainContent: "ড্যাশবোর্ডের মূল বিষয়বস্তু",
     loadingDashboard: "ড্যাশবোর্ড লোড হচ্ছে...",
     welcomeGreeting: "আসসালামু আলাইকুম, {name}",
     profileTooltip: "আমার প্রোফাইল দেখুন",

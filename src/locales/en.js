@@ -79,6 +79,7 @@ const en = {
     switchTheme: "Toggle Light / Dark theme",
     language: "Language",
     selectLanguage: "Select Language",
+    skipToContent: "Skip to main content",
     home: "Home",
     returnHome: "Back to Home",
     learnMore: "Learn More",
@@ -1330,6 +1331,9 @@ const en = {
   dashboard: {
     myProfile: "My Profile",
     passwordSecurity: "Password & Security",
+    toggleSidebar: "Toggle Sidebar",
+    userFallback: "User",
+    mainContent: "Dashboard main content",
     loadingDashboard: "Loading dashboard...",
     welcomeGreeting: "Assalamu Alaikum, {name}",
     profileTooltip: "View My Profile",

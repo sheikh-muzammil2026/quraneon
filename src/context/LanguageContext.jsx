@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import {
   DEFAULT_LANG,
   SUPPORTED_LANGUAGES,
@@ -57,7 +58,56 @@ function applyHtmlLangAttributes(langCode) {
   html.setAttribute("data-lang", langCode);
 }
 
+function resolveDocumentTitle(pathname, translate) {
+  const brandName = translate("brand.name") || translate("brand.short") || "Quraneon";
+  const tagline = translate("brand.tagline");
+  const cleanPath = String(pathname || "/").split("?")[0].replace(/\/$/, "") || "/";
+
+  if (cleanPath.startsWith("/dashboard")) {
+    return `${translate("common.appTitle") || "Dashboard"} | ${brandName}`;
+  }
+  if (cleanPath.startsWith("/courses")) {
+    return `${translate("nav.courses") || "Courses"} | ${brandName}`;
+  }
+  if (cleanPath === "/about") {
+    return `${translate("nav.about") || "About"} | ${brandName}`;
+  }
+  if (cleanPath === "/ebooks") {
+    return `${translate("nav.ebooks") || "E-Books"} | ${brandName}`;
+  }
+  if (cleanPath === "/career") {
+    return `${translate("nav.career") || "Career"} | ${brandName}`;
+  }
+  if (cleanPath === "/donation") {
+    return `${translate("nav.donation") || "Donation"} | ${brandName}`;
+  }
+  if (cleanPath === "/contact") {
+    return `${translate("nav.contact") || "Contact"} | ${brandName}`;
+  }
+  if (cleanPath === "/faq") {
+    return `${translate("nav.faq") || "FAQ"} | ${brandName}`;
+  }
+  if (cleanPath === "/policies") {
+    return `${translate("nav.policies") || "Policies"} | ${brandName}`;
+  }
+  if (cleanPath === "/privacy") {
+    return `${translate("legal.privacyTitle") || "Privacy"} | ${brandName}`;
+  }
+  if (cleanPath === "/terms") {
+    return `${translate("legal.termsTitle") || "Terms"} | ${brandName}`;
+  }
+  if (cleanPath === "/login") {
+    return `${translate("nav.login") || "Login"} | ${brandName}`;
+  }
+  if (cleanPath.startsWith("/verify")) {
+    return `${translate("verifyPortal.portalTitle") || "Verification"} | ${brandName}`;
+  }
+
+  return tagline ? `${brandName} | ${tagline}` : brandName;
+}
+
 export function LanguageProvider({ children }) {
+  const pathname = usePathname();
   const lang = useSyncExternalStore(subscribeLang, readStoredLang, () => DEFAULT_LANG);
 
   const langMeta = useMemo(
@@ -120,6 +170,11 @@ export function LanguageProvider({ children }) {
     },
     [lang]
   );
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.title = resolveDocumentTitle(pathname, t);
+  }, [lang, pathname, t]);
 
   const formatNumber = useCallback(
     (value, options = {}) => {

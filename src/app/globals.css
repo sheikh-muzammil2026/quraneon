@@ -28,10 +28,8 @@
   --color-bg-ice: #E3F2FD;
   --bg-page: #E3F2FD;
   --text-slate: #1E293B;
-  /* Font Stacks (English via next/font --font-epilogue & --font-cinzel; Bengali & Arabic preserved) */
+  /* Font Stacks (English/Bengali/Arabic variables injected on <html> by next/font/google) */
   --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-reem-kufi: "Reem Kufi", "Traditional Arabic", "Amiri", serif;
-  --font-hind-siliguri: "Hind Siliguri", "Noto Sans Bengali", "Kalpurush", sans-serif;
 }
 
 html {
@@ -87,11 +85,11 @@ html {
 }
 
 @utility font-arabic {
-  font-family: var(--font-reem-kufi), serif;
+  font-family: var(--font-reem-kufi), var(--font-cairo), "Traditional Arabic", "Amiri", serif;
 }
 
 @utility font-bengali {
-  font-family: var(--font-hind-siliguri), sans-serif;
+  font-family: var(--font-hind-siliguri), "Noto Sans Bengali", "Kalpurush", sans-serif;
 }
 
 /* Subtle Diamond Lattice Pattern (Light Surface) */
@@ -1009,7 +1007,7 @@ html {
   html[data-lang="ar"] h5,
   html[data-lang="ar"] h6,
   html[data-lang="ar"] .font-bornomala {
-    font-family: "Cairo", "Noto Sans Arabic", "Amiri", "Traditional Arabic", "Segoe UI", Tahoma, sans-serif;
+    font-family: var(--font-cairo), var(--font-reem-kufi), "Noto Sans Arabic", "Amiri", "Traditional Arabic", "Segoe UI", Tahoma, sans-serif;
   }
 }
 

@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BookOpen,
   Menu,
   X,
   LogIn,
@@ -12,23 +11,51 @@ import {
   LogOut,
   ChevronDown,
   ChevronRight,
+  Globe,
+  Check,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { getCurrentUser, logoutUser, initStore } from "@/lib/store";
 import { useLanguage } from "@/context/LanguageContext";
-import ThemeLangControls from "@/components/shared/ThemeLangControls";
+import { useTheme } from "@/context/ThemeContext";
 import LinkPendingIndicator from "@/components/shared/LinkPendingIndicator";
+import Image from "next/image";
+
+const LANGUAGES = [
+  { code: "en", label: "English", native: "English", short: "EN" },
+  { code: "bn", label: "Bengali", native: "বাংলা", short: "বাং" },
+  { code: "ar", label: "Arabic", native: "العربية", short: "عربي" },
+];
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { lang, setLang, changeLanguage, t } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
+
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [user, setUser] = useState(null);
   const [openDropdownKey, setOpenDropdownKey] = useState(null);
+  const [isLangOpen, setIsLangOpen] = useState(false);
   const [mobileExpandedKey, setMobileExpandedKey] = useState(null);
+
   const navRef = useRef(null);
+  const langRef = useRef(null);
   const closeTimeoutRef = useRef(null);
+
+  const currentLangObj =
+    LANGUAGES.find((item) => item.code === lang) || LANGUAGES[0];
+
+  const handleSelectLanguage = (code) => {
+    if (typeof setLang === "function") {
+      setLang(code);
+    } else if (typeof changeLanguage === "function") {
+      changeLanguage(code);
+    }
+    setIsLangOpen(false);
+  };
 
   useEffect(() => {
     let active = true;
@@ -46,10 +73,14 @@ export default function Navbar() {
       if (navRef.current && !navRef.current.contains(e.target)) {
         setOpenDropdownKey(null);
       }
+      if (langRef.current && !langRef.current.contains(e.target)) {
+        setIsLangOpen(false);
+      }
     };
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         setOpenDropdownKey(null);
+        setIsLangOpen(false);
         setIsOpen(false);
       }
     };
@@ -68,6 +99,8 @@ export default function Navbar() {
     };
   }, []);
 
+
+  // 4-Link Navbar 
   const navLinks = [
     {
       key: "courses",
@@ -84,15 +117,6 @@ export default function Navbar() {
       ],
     },
     {
-      key: "ebooks",
-      name: t("nav.ebooks"),
-      href: "/ebooks",
-      sections: [
-        { label: t("navDropdown.ebooksLibrary"), href: "/ebooks#ebooks-library" },
-        { label: t("navDropdown.ebooksSearch"), href: "/ebooks#ebooks-filter" },
-      ],
-    },
-    {
       key: "about",
       name: t("nav.about"),
       href: "/about",
@@ -101,16 +125,7 @@ export default function Navbar() {
         { label: t("navDropdown.aboutVisionMission"), href: "/about#vision-mission" },
         { label: t("navDropdown.aboutCoreValues"), href: "/about#core-values" },
         { label: t("navDropdown.aboutRoadmap"), href: "/about#roadmap" },
-      ],
-    },
-    {
-      key: "career",
-      name: t("nav.career"),
-      href: "/career",
-      sections: [
-        { label: t("navDropdown.careerBenefits"), href: "/career#teacher-benefits" },
-        { label: t("navDropdown.careerApplyForm"), href: "/career#teacher-application" },
-        { label: t("navDropdown.careerPolicy"), href: "/policies#conduct" },
+        { label: t("nav.career"), href: "/career" },
       ],
     },
     {
@@ -169,6 +184,7 @@ export default function Navbar() {
 
   const handleSectionNavigate = () => {
     setOpenDropdownKey(null);
+    setIsLangOpen(false);
     setIsOpen(false);
     setMobileExpandedKey(null);
   };
@@ -180,24 +196,28 @@ export default function Navbar() {
         }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-3">
-          {/* Logo & Institute Title */}
+        <div className="flex items-center justify-between gap-4">
+          {/* Logo & Brand Name */}
           <Link href="/" className="flex items-center gap-3 group shrink-0">
-            <div className="w-10 h-10 rounded-full bg-[#E3F2FD] dark:bg-[#132544] border border-[#90CAF9] dark:border-[#90CAF9]/30 flex items-center justify-center text-[#2196F3] dark:text-[#64B5F6] group-hover:bg-[#0D47A1] group-hover:text-white transition-all shadow-xs shrink-0">
-              <BookOpen className="w-5 h-5" />
+            <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden bg-white border-2 border-[#90CAF9] dark:border-[#2196F3]/60 group-hover:border-[#2196F3] dark:group-hover:border-[#90CAF9] group-hover:scale-105 transition-all duration-200 shadow-[0_2px_10px_rgba(13,71,161,0.12)] shrink-0">
+              <Image
+                src="/logo.png"
+                alt={t("brand.short")}
+                width={160}
+                height={160}
+                quality={100}
+                unoptimized
+                priority
+                className="w-full h-full object-cover object-top scale-[1.15]"
+              />
             </div>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-sm sm:text-base text-[#0D47A1] dark:text-[#90CAF9] tracking-tight leading-tight">
-                {t("brand.short")}
-              </span>
-              <span className="text-[10px] sm:text-[11px] font-bold tracking-wide text-[#2196F3] dark:text-sky-300/90 leading-tight mt-0.5">
-                {t("brand.instituteSubtitle")}
-              </span>
-            </div>
+            <span className="font-extrabold text-lg sm:text-xl text-[#0D47A1] dark:text-[#90CAF9] group-hover:text-[#2196F3] dark:group-hover:text-white tracking-tight transition-colors">
+              {t("brand.short")}
+            </span>
           </Link>
 
           {/* Desktop Navigation Links with Accessible Section Dropdowns */}
-          <div className="hidden lg:flex items-center gap-4 xl:gap-5">
+          <div className="hidden lg:flex items-center gap-5 xl:gap-6">
             {navLinks.map((link) => {
               const isActive =
                 pathname === link.href ||
@@ -281,7 +301,67 @@ export default function Navbar() {
 
           {/* Right Controls (Desktop) */}
           <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-            <ThemeLangControls compact />
+            {/* Language Dropdown */}
+            <div ref={langRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsLangOpen((prev) => !prev)}
+                aria-expanded={isLangOpen}
+                aria-haspopup="listbox"
+                aria-label="Select Language"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E3F2FD]/70 dark:bg-[#132544] border border-[#90CAF9]/80 dark:border-[#244785] text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] hover:border-[#2196F3] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] transition-colors cursor-pointer"
+              >
+                <Globe className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+                <span>{currentLangObj.native}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${isLangOpen ? "rotate-180" : ""
+                    }`}
+                />
+              </button>
+
+              {isLangOpen && (
+                <div
+                  role="listbox"
+                  className="absolute end-0 top-full mt-2 w-40 rounded-2xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] shadow-[0_18px_40px_-12px_rgba(13,71,161,0.22)] dark:shadow-black/50 p-1.5 space-y-0.5 z-50"
+                >
+                  {LANGUAGES.map((item) => {
+                    const isSelected = item.code === lang;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => handleSelectLanguage(item.code)}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${isSelected
+                          ? "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-white"
+                          : "text-slate-700 dark:text-slate-300 hover:bg-[#E3F2FD]/60 dark:hover:bg-[#162C54]/70 hover:text-[#0D47A1] dark:hover:text-white"
+                          }`}
+                      >
+                        <span>{item.native}</span>
+                        {isSelected && (
+                          <Check className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6] shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Theme Toggle Button */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="p-2 rounded-xl bg-[#E3F2FD]/70 dark:bg-[#132544] border border-[#90CAF9]/80 dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] hover:border-[#2196F3] transition-colors cursor-pointer"
+            >
+              {theme === "dark" ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
 
             {/* Auth Button */}
             {user ? (
@@ -417,8 +497,35 @@ export default function Navbar() {
               );
             })}
 
+            {/* Mobile Language Dropdown + Theme + Auth */}
             <div className="pt-3 border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 flex flex-wrap items-center justify-between gap-3 px-2">
-              <ThemeLangControls compact />
+              <div className="flex items-center gap-2">
+                <select
+                  value={lang}
+                  onChange={(e) => handleSelectLanguage(e.target.value)}
+                  aria-label="Select Language"
+                  className="px-3 py-1.5 rounded-xl bg-[#E3F2FD]/80 dark:bg-[#132544] border border-[#90CAF9]/80 dark:border-[#244785] text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] focus:outline-hidden cursor-pointer"
+                >
+                  {LANGUAGES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.native}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label="Toggle theme"
+                  className="p-2 rounded-xl bg-[#E3F2FD]/80 dark:bg-[#132544] border border-[#90CAF9]/80 dark:border-[#244785] text-[#0D47A1] dark:text-[#90CAF9] cursor-pointer"
+                >
+                  {theme === "dark" ? (
+                    <Sun className="w-4 h-4 text-amber-400" />
+                  ) : (
+                    <Moon className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
 
               {user ? (
                 <button
