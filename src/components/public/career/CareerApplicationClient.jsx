@@ -32,6 +32,8 @@ import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl } from "@/lib/api-client";
 import { validateEmailSyntax } from "@/lib/email-validation";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
+import { resolveCountry } from "@/lib/countries";
 
 const QUALIFICATION_OPTIONS = [
   { value: "Primary Education", labelKey: "career.qualPrimary" },
@@ -386,7 +388,7 @@ export default function CareerPage() {
         setOtpSentEmail(check.normalized);
         setOtpCode("");
         setResendSeconds(60);
-        toast.success(resolveApiMessage(data.message, t("admission.otpSentToast"), t));
+        toast.success(t("admission.otpSentToast"));
       } else {
         if (data.retryAfterSeconds) setResendSeconds(data.retryAfterSeconds);
         toast.error(resolveApiMessage(data.message, t("admission.errOtpSendFailed"), t));
@@ -794,6 +796,12 @@ export default function CareerPage() {
       formData.countryOfResidence === "Other"
         ? formData.countryOther.trim()
         : formData.countryOfResidence;
+    const countryMeta = resolveCountry({
+      countryOfResidence: resolvedCountry,
+      nationality: formData.nationality,
+      dialCode: formData.countryCode,
+      phone: fullPhone,
+    });
 
     const { confirmPassword: _omitConfirmPassword, ...safeFormData } = formData;
     const payload = {
@@ -801,9 +809,11 @@ export default function CareerPage() {
       email: emailCheck.normalized,
       otpCode: cleanOtp,
       countryCode: formData.countryCode,
+      dialCode: formData.countryCode,
+      isoCountryCode: countryMeta.countryCode,
       phoneNumber: formData.phone.trim(),
       phone: fullPhone,
-      countryOfResidence: resolvedCountry,
+      countryOfResidence: countryMeta.country || resolvedCountry,
       countryOther: formData.countryOther ? formData.countryOther.trim() : null,
       photoType: activePhotoType,
       photoUrl: resolvedPhotoUrl,
@@ -835,7 +845,7 @@ export default function CareerPage() {
 
       if (res.ok && data.success) {
         setSubmitted(true);
-        toast.success(resolveApiMessage(data.message, t("career.appSuccessToast"), t));
+        toast.success(t("career.appSuccessToast"));
       } else {
         toast.error(resolveApiMessage(data.message, t("career.appFailedToast"), t));
       }
@@ -1253,9 +1263,21 @@ export default function CareerPage() {
                       </div>
 
                       <div className="form-group">
-                        <label className="form-label">
-                          {t("career.countryLabel")} *
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="form-label mb-0">
+                            {t("career.countryLabel")} *
+                          </label>
+                          <CountryFlag
+                            country={
+                              formData.countryOfResidence === "Other"
+                                ? formData.countryOther
+                                : formData.countryOfResidence
+                            }
+                            nationality={formData.nationality}
+                            size="sm"
+                            showCode
+                          />
+                        </div>
                         <select
                           name="countryOfResidence"
                           required

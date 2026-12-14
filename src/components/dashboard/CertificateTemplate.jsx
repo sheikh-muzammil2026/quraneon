@@ -154,7 +154,7 @@ export default function CertificateTemplate({
 
             <div className="flex items-center justify-center gap-5 pt-1">
               <div className="text-right flex-1">
-                <h1 className="text-lg sm:text-xl font-black text-[#0D47A1] tracking-tight leading-tight font-ubuntu-sans">
+                <h1 className="text-lg sm:text-xl font-black text-[#0D47A1] tracking-tight leading-tight font-heading">
                   {siteConfig.identity.name.en}
                 </h1>
                 <p className="text-[10px] font-extrabold text-[#1565C0] uppercase tracking-wider">
@@ -319,7 +319,7 @@ export default function CertificateTemplate({
                     className="h-10 max-w-[140px] object-contain mix-blend-multiply"
                   />
                 ) : (
-                  <span className="text-xs italic font-serif font-bold text-[#0D47A1]">
+                  <span className="text-xs italic font-heading font-bold text-[#0D47A1]">
                     {chairman.nameEn}
                   </span>
                 )}

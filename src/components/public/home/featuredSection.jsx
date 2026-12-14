@@ -1,20 +1,19 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChevronRight,
+  ChevronLeft,
   Clock,
   CheckCircle2,
-  UserCheck,
   BookOpen,
   Calendar,
   Sparkles,
   ArrowUpRight,
   Award,
-  Layers,
   Users,
   UserPlus,
   RefreshCw,
@@ -53,26 +52,73 @@ export default function CoursesSection({
 }) {
   const router = useRouter();
   const { lang, t, formatNumber } = useLanguage();
+  const isRtl = lang === "ar";
+
   const [selectedCourseForApply, setSelectedCourseForApply] = useState(null);
   const [retrying, setRetrying] = useState(false);
+
+  // Carousel States
+  const [visibleCards, setVisibleCards] = useState(4);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const courses = Array.isArray(propCourses)
+    ? propCourses.filter((c) => c && c._id)
+    : [];
+
+  // Responsive visible cards: 1 on mobile, 3 on medium (md), 4 on large (lg)
+  useEffect(() => {
+    const updateVisibleCount = () => {
+      const width = window.innerWidth;
+      if (width >= 1024) {
+        setVisibleCards(4);
+      } else if (width >= 768) {
+        setVisibleCards(3);
+      } else {
+        setVisibleCards(1);
+      }
+    };
+
+    updateVisibleCount();
+    window.addEventListener("resize", updateVisibleCount);
+    return () => window.removeEventListener("resize", updateVisibleCount);
+  }, []);
+
+  const maxIndex = Math.max(0, courses.length - visibleCards);
+
+  useEffect(() => {
+    setCurrentIndex((prev) => Math.min(prev, maxIndex));
+  }, [maxIndex]);
+
+  const slideNext = useCallback(() => {
+    if (maxIndex <= 0) return;
+    setCurrentIndex((prev) => (prev >= maxIndex ? 0 : prev + 1));
+  }, [maxIndex]);
+
+  const slidePrev = useCallback(() => {
+    if (maxIndex <= 0) return;
+    setCurrentIndex((prev) => (prev <= 0 ? maxIndex : prev - 1));
+  }, [maxIndex]);
+
+  // Auto-play Left-to-Right Carousel Timer
+  useEffect(() => {
+    if (isPaused || maxIndex <= 0 || selectedCourseForApply) return;
+    const interval = setInterval(() => {
+      slideNext();
+    }, 3600);
+    return () => clearInterval(interval);
+  }, [isPaused, maxIndex, selectedCourseForApply, slideNext]);
 
   if (isLoading) {
     return <CoursesLoadingSkeleton variant="home" />;
   }
 
-  const courses = Array.isArray(propCourses)
-    ? propCourses.filter((c) => c && c._id)
-    : [];
-  const [featuredCourse, secondCourse, thirdCourse, ...extraCourses] = courses;
-
   const padNum = (n) => formatNumber(n < 10 ? `0${n}` : `${n}`);
   const getCourseTitle = (c) => getLocalizedText(c, "title", lang, "");
   const getCourseBadge = (c) => getLocalizedText(c, "badge", lang, "");
-  const getCourseShortDesc = (c) => getLocalizedText(c, "shortDesc", lang, "");
   const getCourseDuration = (c) => getLocalizedText(c, "duration", lang, "");
-  const getCourseClassDuration = (c) => getLocalizedText(c, "classDuration", lang, "");
-  const getCourseSpecialProvision = (c) =>
-    getLocalizedText(c, "specialProvision", lang, "");
+  const getCourseClassDuration = (c) =>
+    getLocalizedText(c, "classDuration", lang, "");
   const getCourseFeatures = (c) => getLocalizedList(c, "features", lang, []);
   const getCourseDept = (c) => getCourseDepartmentLabel(c?.department, lang);
   const getModeLabel = (m) => getCourseModeLabel(m, t);
@@ -83,15 +129,20 @@ export default function CoursesSection({
     setTimeout(() => setRetrying(false), 900);
   };
 
+  const stepPercent = 100 / visibleCards;
+  const translateValue = isRtl
+    ? currentIndex * stepPercent
+    : -(maxIndex - currentIndex) * stepPercent;
+
   return (
-    <section className="relative overflow-hidden py-16 sm:py-24 bg-[#F4F8FD] dark:bg-[#081226] text-slate-900 dark:text-white transition-colors duration-500">
-      {/* Custom Keyframes Synced with HeroSection */}
+    <section className="relative overflow-hidden py-14 sm:py-20 bg-[#F4F8FD] dark:bg-[#081226] text-slate-900 dark:text-white transition-colors duration-500">
       <style jsx>{`
         @keyframes shimmerSweep {
           0% {
             transform: translateX(-150%) skewX(-20deg);
           }
-          55%, 100% {
+          55%,
+          100% {
             transform: translateX(260%) skewX(-20deg);
           }
         }
@@ -104,7 +155,8 @@ export default function CoursesSection({
           }
         }
         @keyframes glowFloat {
-          0%, 100% {
+          0%,
+          100% {
             transform: translateY(0px) scale(1);
             opacity: 0.45;
           }
@@ -125,52 +177,52 @@ export default function CoursesSection({
         }
       `}</style>
 
-      {/* Top Subtle Digital Lattice & Ambient Glows Matching Hero Transition */}
+      {/* Subtle Lattice & Ambient Glows */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-[0.06] dark:opacity-15 bg-lattice"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 end-10 h-96 w-96 rounded-full bg-[#2196F3]/20 dark:bg-[#2196F3]/15 blur-[110px] anim-glow-float"
+        className="pointer-events-none absolute -top-24 end-10 h-80 w-80 rounded-full bg-[#2196F3]/20 dark:bg-[#2196F3]/15 blur-[100px] anim-glow-float"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-16 -start-24 h-80 w-80 rounded-full bg-[#0D47A1]/15 dark:bg-[#64B5F6]/10 blur-[100px]"
+        className="pointer-events-none absolute bottom-12 -start-24 h-72 w-72 rounded-full bg-[#0D47A1]/15 dark:bg-[#64B5F6]/10 blur-[90px]"
       />
 
-      {/* Decorative Animated Circuit Connector Line at Top */}
+      {/* Top Circuit Connector */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 1200 40"
-        className="pointer-events-none w-full h-8 opacity-40 dark:opacity-50 mb-4"
+        viewBox="0 0 1200 32"
+        className="pointer-events-none w-full h-6 opacity-40 dark:opacity-50 mb-3"
         fill="none"
         preserveAspectRatio="none"
       >
         <path
-          d="M0 20 H420 L445 6 H755 L780 20 H1200"
+          d="M0 16 H420 L445 5 H755 L780 16 H1200"
           stroke="#2196F3"
           strokeWidth="1.5"
           className="anim-circuit"
         />
-        <circle cx="445" cy="6" r="3" fill="#2196F3" />
-        <circle cx="755" cy="6" r="3" fill="#2196F3" />
+        <circle cx="445" cy="5" r="2.5" fill="#2196F3" />
+        <circle cx="755" cy="5" r="2.5" fill="#2196F3" />
       </svg>
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Holographic Editorial Section Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 mb-12 border-b border-[#90CAF9]/60 dark:border-[#1E3A6D]">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/90 dark:bg-[#0F1F3D]/90 backdrop-blur-md border border-[#90CAF9] dark:border-[#2196F3]/50 px-4 py-1.5 text-xs font-extrabold tracking-wider uppercase text-[#0D47A1] dark:text-[#90CAF9] shadow-sm">
+        {/* Section Header + Carousel Controls */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 mb-8 border-b border-[#90CAF9]/60 dark:border-[#1E3A6D]">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/90 dark:bg-[#0F1F3D]/90 backdrop-blur-md border border-[#90CAF9] dark:border-[#2196F3]/50 px-3.5 py-1 text-[11px] font-extrabold tracking-wider uppercase text-[#0D47A1] dark:text-[#90CAF9] shadow-xs">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2196F3] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#2196F3]" />
               </span>
-              <Sparkles className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6]" />
+
               <span>{t("home.coursesBadge")}</span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-black text-[#072B66] dark:text-white tracking-tight leading-[1.12]">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#072B66] dark:text-white tracking-tight leading-tight">
               {t("home.featuredCoursesStart")}{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0D47A1] via-[#1976D2] to-[#2196F3] dark:from-[#64B5F6] dark:via-[#90CAF9] dark:to-white">
                 {t("home.featuredCoursesHighlight")}
@@ -182,42 +234,68 @@ export default function CoursesSection({
             </p>
           </div>
 
-          <Link
-            href="/courses"
-            className="group relative overflow-hidden self-start lg:self-auto inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] px-6 py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-[0_12px_30px_-6px_rgba(13,71,161,0.4)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_rgba(33,150,243,0.5)]"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 w-14 bg-gradient-to-r from-transparent via-white/30 to-transparent anim-shimmer"
-            />
-            <BookOpen className="w-4 h-4 text-[#90CAF9]" />
-            <span>{t("home.allCoursesDetails")}</span>
-            <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
+            {maxIndex > 0 && (
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#244785] p-1 shadow-xs">
+                <button
+                  type="button"
+                  onClick={slidePrev}
+                  aria-label="Previous courses"
+                  className="p-2 rounded-full text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] hover:text-[#2196F3] transition cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
+                </button>
+                <span className="px-1.5 text-[11px] font-black text-[#0D47A1] dark:text-[#90CAF9] tabular-nums">
+                  {padNum(currentIndex + 1)} / {padNum(maxIndex + 1)}
+                </span>
+                <button
+                  type="button"
+                  onClick={slideNext}
+                  aria-label="Next courses"
+                  className="p-2 rounded-full text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] hover:text-[#2196F3] transition cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+                </button>
+              </div>
+            )}
+
+            <Link
+              href="/courses"
+              className="group relative overflow-hidden inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-[0_10px_24px_-6px_rgba(13,71,161,0.4)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-6px_rgba(33,150,243,0.5)]"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 w-12 bg-gradient-to-r from-transparent via-white/30 to-transparent anim-shimmer"
+              />
+              <BookOpen className="w-3.5 h-3.5 text-[#90CAF9]" />
+              <span>{t("home.allCoursesDetails")}</span>
+              <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Link>
+          </div>
         </div>
 
-        {/* HOLOGRAPHIC ASYMMETRIC BENTO SHOWCASE (100% LIVE MONGODB COURSES) */}
+        {/* COMPACT LEFT-TO-RIGHT COURSE CAROUSEL */}
         {courses.length === 0 ? (
-          <div className="rounded-3xl bg-white/90 dark:bg-[#0F1F3D]/90 backdrop-blur-xl border-2 border-dashed border-[#90CAF9] dark:border-[#2196F3]/50 p-10 sm:p-14 text-center max-w-xl mx-auto space-y-3.5 shadow-[0_20px_50px_-15px_rgba(13,71,161,0.18)]">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] flex items-center justify-center text-[#0D47A1] dark:text-[#90CAF9]">
+          <div className="rounded-3xl bg-white/90 dark:bg-[#0F1F3D]/90 backdrop-blur-xl border-2 border-dashed border-[#90CAF9] dark:border-[#2196F3]/50 p-10 text-center max-w-xl mx-auto space-y-3 shadow-[0_20px_50px_-15px_rgba(13,71,161,0.18)]">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] flex items-center justify-center text-[#0D47A1] dark:text-[#90CAF9]">
               {fetchError ? (
-                <AlertCircle className="w-7 h-7 text-rose-600 dark:text-rose-400" />
+                <AlertCircle className="w-6 h-6 text-rose-600 dark:text-rose-400" />
               ) : (
-                <BookOpen className="w-7 h-7 text-[#2196F3] dark:text-[#64B5F6]" />
+                <BookOpen className="w-6 h-6 text-[#2196F3] dark:text-[#64B5F6]" />
               )}
             </div>
-            <h3 className="text-lg sm:text-xl font-extrabold text-[#072B66] dark:text-white">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#072B66] dark:text-white">
               {t("home.noCoursesTitle")}
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               {fetchError ? t("home.noCoursesError") : t("home.noCoursesDesc")}
             </p>
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={handleRetry}
                 disabled={retrying}
-                className="inline-flex items-center gap-2 rounded-full border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF] dark:bg-[#162C54] hover:bg-[#E3F2FD] dark:hover:bg-[#1E3A6D] px-6 py-2.5 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-full border border-[#90CAF9] dark:border-[#244785] bg-[#F4F9FF] dark:bg-[#162C54] hover:bg-[#E3F2FD] dark:hover:bg-[#1E3A6D] px-5 py-2 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] transition cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6] ${retrying ? "animate-spin" : ""
@@ -228,482 +306,257 @@ export default function CoursesSection({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* CARD 1: FLAGSHIP PORTAL SPLIT SHOWCASE */}
-            {featuredCourse && (
-              <article
-                key={featuredCourse._id}
-                className="lg:col-span-12 group relative rounded-[30px] bg-white/95 dark:bg-[#0F1F3D]/95 backdrop-blur-xl border-2 border-[#90CAF9]/80 dark:border-[#1E3A6D] overflow-hidden shadow-[0_22px_55px_-15px_rgba(13,71,161,0.18)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] transition-all duration-300 hover:border-[#2196F3] dark:hover:border-[#42A5F5] hover:shadow-[0_28px_65px_-15px_rgba(33,150,243,0.28)]"
+          <div
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            className="relative"
+          >
+            <div className="overflow-hidden py-2 -mx-2.5">
+              <div
+                className="flex transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                style={{
+                  transform: `translate3d(${translateValue}%, 0, 0)`,
+                }}
               >
-                {/* Top Holographic Accent Bar */}
-                <div
-                  aria-hidden="true"
-                  className="h-1.5 w-full bg-gradient-to-r from-[#072B66] via-[#2196F3] to-[#90CAF9]"
-                />
+                {courses.map((course, idx) => {
+                  const isFeatured = idx === 0;
+                  const topFeature = getCourseFeatures(course)[0];
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-                  <div className="lg:col-span-5 relative min-h-[250px] sm:min-h-[300px] overflow-hidden bg-[#072B66]">
-                    <img
-                      src={featuredCourse.image}
-                      alt={getCourseTitle(featuredCourse)}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
+                  return (
                     <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-tr from-[#062254]/85 via-[#072B66]/25 to-transparent"
-                    />
+                      key={course._id}
+                      style={{ flex: `0 0 ${100 / visibleCards}%` }}
+                      className="w-full md:w-1/3 lg:w-1/4 shrink-0 px-2.5"
+                    >
+                      <article
+                        className={`group relative h-full rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1.5 flex flex-col justify-between ${isFeatured
+                          ? "bg-gradient-to-b from-[#072B66] via-[#0D47A1] to-[#1256B8] dark:from-[#081A3E] dark:via-[#0D2B63] dark:to-[#133C8A] text-white border border-[#2196F3]/70 shadow-[0_14px_34px_-12px_rgba(13,71,161,0.45)] hover:shadow-[0_20px_42px_-12px_rgba(33,150,243,0.5)]"
+                          : "bg-white/95 dark:bg-[#0F1F3D]/95 backdrop-blur-xl text-slate-900 dark:text-white border border-[#90CAF9]/75 dark:border-[#1E3A6D] shadow-[0_12px_30px_-12px_rgba(13,71,161,0.14)] dark:shadow-black/50 hover:border-[#2196F3] dark:hover:border-[#42A5F5] hover:shadow-[0_18px_38px_-12px_rgba(33,150,243,0.25)]"
+                          }`}
+                      >
+                        {/* Top Holographic Accent Strip */}
+                        <div
+                          aria-hidden="true"
+                          className={`h-1 w-full ${isFeatured
+                            ? "bg-gradient-to-r from-[#90CAF9] via-white to-[#2196F3]"
+                            : "bg-gradient-to-r from-[#072B66] via-[#2196F3] to-[#90CAF9]"
+                            }`}
+                        />
 
-                    {/* Portal Top Status Bar */}
-                    <div className="absolute top-4 inset-x-4 flex items-center justify-between gap-2">
-                      <div className="inline-flex items-center gap-1.5 rounded-full bg-white/95 dark:bg-[#081226]/90 backdrop-blur-md px-3.5 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] shadow-md border border-[#90CAF9]/50">
-                        <Award className="w-3.5 h-3.5 text-[#2196F3]" />
-                        <span>{getCourseBadge(featuredCourse)}</span>
-                      </div>
+                        <div>
+                          {/* Compact Thumbnail Header */}
+                          <div className="relative h-36 w-full overflow-hidden bg-[#072B66]">
+                            {course.image ? (
+                              <img
+                                src={course.image}
+                                alt={getCourseTitle(course)}
+                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#072B66] to-[#2196F3]">
+                                <BookOpen className="w-9 h-9 text-white/70" />
+                              </div>
+                            )}
 
-                      <span className="rounded-full bg-[#072B66]/90 backdrop-blur-md border border-[#90CAF9]/40 px-3 py-1 text-xs font-black text-[#E3F2FD]">
-                        {t("home.courseNumber", { num: padNum(1) })}
-                      </span>
-                    </div>
-
-                    <div className="absolute bottom-4 start-4">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-3.5 py-1 text-[11px] font-extrabold tracking-wide text-white uppercase shadow-md">
-                        <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                        {getCourseDept(featuredCourse)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
-                          <Clock className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>
-                            {getCourseClassDuration(featuredCourse)} {t("home.perClass")}
-                          </span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
-                          <Calendar className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>{getCourseDuration(featuredCourse)}</span>
-                        </span>
-                        {(
-                          featuredCourse.courseModes || [
-                            t("home.defaultCourseMode"),
-                          ]
-                        ).map((modeLabel) => (
-                          <span
-                            key={modeLabel}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9] dark:border-[#2196F3]/40 px-3.5 py-1 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
-                          >
-                            <Users className="w-3.5 h-3.5 text-[#2196F3]" />
-                            <span>{getModeLabel(modeLabel)}</span>
-                          </span>
-                        ))}
-                      </div>
-
-                      <div>
-                        <h3 className="text-xl sm:text-2xl lg:text-[26px] font-black text-[#072B66] dark:text-white leading-snug group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors">
-                          {getCourseTitle(featuredCourse)}
-                        </h3>
-                        <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {getCourseShortDesc(featuredCourse)}
-                        </p>
-                      </div>
-
-                      {getCourseSpecialProvision(featuredCourse) && (
-                        <div className="rounded-2xl bg-gradient-to-r from-[#E3F2FD] to-[#F4F8FD] dark:from-[#162C54] dark:to-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] px-4 py-3 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-2.5">
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0D47A1] to-[#2196F3] text-white shadow-xs">
-                            <UserCheck className="w-4 h-4" />
-                          </div>
-                          <span>{getCourseSpecialProvision(featuredCourse)}</span>
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        {getCourseFeatures(featuredCourse)
-                          .slice(0, 4)
-                          .map((feat, idx) => (
                             <div
-                              key={idx}
-                              className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-200 bg-[#F4F8FD] dark:bg-[#13264A]/90 rounded-xl px-3.5 py-2.5 border border-[#90CAF9]/40 dark:border-[#1E3A6D]"
-                            >
-                              <CheckCircle2 className="w-4 h-4 text-[#2196F3] dark:text-[#64B5F6] shrink-0 mt-0.5" />
-                              <span className="line-clamp-1 font-semibold">
-                                {feat}
+                              aria-hidden="true"
+                              className="absolute inset-0 bg-gradient-to-t from-[#062254]/85 via-[#062254]/20 to-transparent"
+                            />
+
+                            {/* Badge & Number Pill */}
+                            <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1.5">
+                              {getCourseBadge(course) ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-[#081226]/90 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] shadow-xs truncate max-w-[75%]">
+                                  <Award className="w-3 h-3 text-[#2196F3] shrink-0" />
+                                  <span className="truncate">
+                                    {getCourseBadge(course)}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span />
+                              )}
+
+                              <span className="rounded-full bg-[#072B66]/90 backdrop-blur-md border border-[#90CAF9]/40 px-2 py-0.5 text-[10px] font-black text-[#E3F2FD] shrink-0">
+                                {padNum(idx + 1)}
                               </span>
                             </div>
-                          ))}
-                      </div>
-                    </div>
 
-                    <div className="pt-4 border-t border-[#90CAF9]/50 dark:border-[#1E3A6D] flex flex-wrap items-center justify-between gap-4">
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#90CAF9]/80 block">
-                          {t("home.hourlyFeeLabel")}
-                        </span>
-                        <span className="text-xl sm:text-2xl font-black text-[#0D47A1] dark:text-white">
-                          {getHourlyDisplay(
-                            featuredCourse,
-                            t("home.negotiableFee")
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Link
-                          href={`/courses/${featuredCourse.slug || featuredCourse._id}`}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#13264A] px-5 py-3 text-xs sm:text-sm font-extrabold text-[#0D47A1] dark:text-[#90CAF9] transition-all duration-200 hover:bg-[#E3F2FD] dark:hover:bg-[#1A3566] hover:border-[#2196F3]"
-                        >
-                          <BookOpen className="w-4 h-4 text-[#2196F3]" />
-                          <span>{t("home.detailsBtn")}</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSelectedCourseForApply(featuredCourse)
-                          }
-                          className="group/btn relative overflow-hidden inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] px-6 py-3 text-xs sm:text-sm font-extrabold text-white shadow-[0_10px_25px_-5px_rgba(13,71,161,0.45)] transition-all duration-300 hover:shadow-[0_14px_30px_-5px_rgba(33,150,243,0.55)] hover:-translate-y-0.5 cursor-pointer"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-y-0 w-14 bg-gradient-to-r from-transparent via-white/35 to-transparent anim-shimmer"
-                          />
-                          <UserPlus className="w-4 h-4" />
-                          <span>{t("home.applyCourseBtn")}</span>
-                          <ChevronRight className="w-4 h-4 rtl:rotate-180 transition-transform duration-200 group-hover/btn:translate-x-1 rtl:group-hover/btn:-translate-x-1" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            )}
-
-            {/* CARD 2: DEEP COBALT HOLOGRAPHIC CARD (Matches Hero Dark-Blue Stage) */}
-            {secondCourse && (
-              <article
-                key={secondCourse._id}
-                className="lg:col-span-6 group relative rounded-[30px] bg-gradient-to-br from-[#062254] via-[#0D47A1] to-[#1565C0] dark:from-[#06132E] dark:via-[#0B2352] dark:to-[#103478] text-white overflow-hidden shadow-[0_24px_60px_-15px_rgba(7,43,102,0.4)] border-2 border-[#2196F3]/50 dark:border-[#2196F3]/40 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_28px_70px_-15px_rgba(33,150,243,0.45)] flex flex-col justify-between"
-              >
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-20 bg-lattice"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-20 -end-20 h-64 w-64 rounded-full bg-[#2196F3]/40 blur-3xl"
-                />
-
-                <div className="relative p-6 sm:p-7 space-y-5">
-                  <div className="relative h-52 w-full rounded-2xl overflow-hidden border border-[#90CAF9]/40 shadow-lg">
-                    <img
-                      src={secondCourse.image}
-                      alt={getCourseTitle(secondCourse)}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#062254]/90 via-transparent to-transparent"
-                    />
-                    <div className="absolute top-3 start-3 inline-flex items-center gap-1.5 rounded-full bg-[#072B66]/90 backdrop-blur-md border border-[#90CAF9]/40 px-3 py-1 text-[11px] font-extrabold text-[#E3F2FD]">
-                      <Layers className="w-3 h-3 text-[#90CAF9]" />
-                      <span>{getCourseBadge(secondCourse)}</span>
-                    </div>
-                    <div className="absolute top-3 end-3 rounded-full bg-white/95 px-3 py-0.5 text-[11px] font-black text-[#0D47A1]">
-                      {padNum(2)}
-                    </div>
-                    <span className="absolute bottom-3 start-3 rounded-full bg-[#2196F3] px-3 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase shadow-sm">
-                      {getCourseDept(secondCourse)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-xl sm:text-2xl font-black text-white leading-snug group-hover:text-[#90CAF9] transition-colors">
-                      {getCourseTitle(secondCourse)}
-                    </h3>
-                    <p className="mt-2 text-xs sm:text-[13px] text-[#E3F2FD]/85 line-clamp-2 leading-relaxed">
-                      {getCourseShortDesc(secondCourse)}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-bold text-white">
-                      <Clock className="w-3.5 h-3.5 text-[#90CAF9]" />
-                      <span>
-                        {getCourseClassDuration(secondCourse)} {t("home.perClass")}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-bold text-white">
-                      <Calendar className="w-3.5 h-3.5 text-[#90CAF9]" />
-                      <span>{getCourseDuration(secondCourse)}</span>
-                    </span>
-                    {(
-                      secondCourse.courseModes || [t("home.defaultCourseMode")]
-                    ).map((modeLabel) => (
-                      <span
-                        key={modeLabel}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#2196F3]/35 border border-[#90CAF9]/45 px-3 py-1 text-[11px] font-extrabold text-white"
-                      >
-                        <Users className="w-3.5 h-3.5 text-[#90CAF9]" />
-                        <span>{getModeLabel(modeLabel)}</span>
-                      </span>
-                    ))}
-                  </div>
-
-                  {getCourseSpecialProvision(secondCourse) && (
-                    <div className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 px-3.5 py-2.5 text-[11px] font-semibold text-[#E3F2FD] flex items-center gap-2">
-                      <UserCheck className="w-4 h-4 text-[#90CAF9] shrink-0" />
-                      <span>{getCourseSpecialProvision(secondCourse)}</span>
-                    </div>
-                  )}
-
-                  <div className="space-y-2 pt-1">
-                    {getCourseFeatures(secondCourse)
-                      .slice(0, 2)
-                      .map((feat, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-start gap-2 text-xs text-[#E3F2FD]/95"
-                        >
-                          <CheckCircle2 className="w-4 h-4 text-[#90CAF9] shrink-0 mt-0.5" />
-                          <span className="line-clamp-1 font-medium">
-                            {feat}
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-
-                <div className="relative px-6 sm:px-7 py-4 bg-white/10 backdrop-blur-md border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#90CAF9] block">
-                      {t("home.hourlyFeeLabel")}
-                    </span>
-                    <span className="text-lg sm:text-xl font-black text-white">
-                      {getHourlyDisplay(secondCourse, t("home.negotiableFee"))}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/courses/${secondCourse.slug || secondCourse._id}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white transition-all duration-200"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-[#90CAF9]" />
-                      <span>{t("home.detailsBtn")}</span>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCourseForApply(secondCourse)}
-                      className="group/btn relative overflow-hidden inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-[#2196F3] px-4 py-2.5 text-xs font-extrabold text-[#0D47A1] dark:text-white shadow-md transition-all duration-200 hover:bg-[#E3F2FD] dark:hover:bg-[#1976D2] cursor-pointer"
-                    >
-                      <UserPlus className="w-3.5 h-3.5 text-[#2196F3] dark:text-white" />
-                      <span>{t("home.applyCourseBtn")}</span>
-                      <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180 transition-transform duration-200 group-hover/btn:translate-x-0.5 rtl:group-hover/btn:-translate-x-0.5" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            )}
-
-            {/* CARD 3: CRYSTAL GLASS AZURE PORTAL CARD */}
-            {thirdCourse && (
-              <article
-                key={thirdCourse._id}
-                className="lg:col-span-6 group relative rounded-[30px] bg-white/95 dark:bg-[#0F1F3D]/95 backdrop-blur-xl border-2 border-[#90CAF9]/80 dark:border-[#1E3A6D] overflow-hidden shadow-[0_20px_50px_-15px_rgba(13,71,161,0.16)] dark:shadow-black/50 transition-all duration-300 hover:border-[#2196F3] dark:hover:border-[#42A5F5] hover:shadow-[0_26px_60px_-15px_rgba(33,150,243,0.26)] hover:-translate-y-1.5 flex flex-col justify-between"
-              >
-                <div className="bg-gradient-to-b from-[#E3F2FD]/85 to-white dark:from-[#162C54] dark:to-[#0F1F3D] p-6 sm:p-7 pb-4 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0D47A1] to-[#2196F3] px-3.5 py-1 text-[11px] font-extrabold text-white shadow-xs">
-                      <Sparkles className="w-3 h-3 text-[#90CAF9]" />
-                      <span>{getCourseBadge(thirdCourse)}</span>
-                    </span>
-                    <span className="text-xs font-black text-[#0D47A1] dark:text-[#90CAF9] bg-white dark:bg-[#081226] border border-[#90CAF9] dark:border-[#244785] px-3 py-0.5 rounded-full">
-                      {t("home.courseNumber", { num: padNum(3) })}
-                    </span>
-                  </div>
-
-                  <div className="relative h-52 w-full rounded-2xl overflow-hidden border border-[#90CAF9]/60 dark:border-[#244785] shadow-sm bg-[#E3F2FD] dark:bg-[#13264A]">
-                    <img
-                      src={thirdCourse.image}
-                      alt={getCourseTitle(thirdCourse)}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
-                    <div className="absolute bottom-3 start-3">
-                      <span className="inline-block rounded-full bg-white/95 dark:bg-[#081226]/90 backdrop-blur-md border border-[#90CAF9]/50 px-3 py-1 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9] uppercase shadow-xs">
-                        {getCourseDept(thirdCourse)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-6 sm:px-7 pb-6 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-3.5">
-                    <div>
-                      <h3 className="text-xl sm:text-2xl font-black text-[#072B66] dark:text-white leading-snug group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors">
-                        {getCourseTitle(thirdCourse)}
-                      </h3>
-                      <p className="mt-2 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                        {getCourseShortDesc(thirdCourse)}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
-                        <Clock className="w-3.5 h-3.5 text-[#2196F3]" />
-                        <span>
-                          {getCourseClassDuration(thirdCourse)} {t("home.perClass")}
-                        </span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8FD] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-1 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
-                        <Calendar className="w-3.5 h-3.5 text-[#2196F3]" />
-                        <span>{getCourseDuration(thirdCourse)}</span>
-                      </span>
-                      {(
-                        thirdCourse.courseModes || [t("home.defaultCourseMode")]
-                      ).map((modeLabel) => (
-                        <span
-                          key={modeLabel}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9] dark:border-[#2196F3]/40 px-3 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
-                        >
-                          <Users className="w-3.5 h-3.5 text-[#2196F3]" />
-                          <span>{getModeLabel(modeLabel)}</span>
-                        </span>
-                      ))}
-                    </div>
-
-                    {getCourseSpecialProvision(thirdCourse) && (
-                      <div className="rounded-2xl bg-[#E3F2FD]/75 dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-3.5 py-2.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-2">
-                        <UserCheck className="w-4 h-4 text-[#2196F3] shrink-0" />
-                        <span>{getCourseSpecialProvision(thirdCourse)}</span>
-                      </div>
-                    )}
-
-                    <div className="space-y-2 pt-1">
-                      {getCourseFeatures(thirdCourse)
-                        .slice(0, 2)
-                        .map((feat, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300"
-                          >
-                            <CheckCircle2 className="w-4 h-4 text-[#2196F3] shrink-0 mt-0.5" />
-                            <span className="line-clamp-1 font-medium">
-                              {feat}
+                            {/* Department Tag on Bottom-Start of Image */}
+                            <span className="absolute bottom-2.5 start-2.5 inline-flex items-center gap-1 rounded-full bg-[#2196F3]/95 backdrop-blur-xs px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wide text-white uppercase shadow-xs max-w-[88%] truncate">
+                              <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0" />
+                              <span className="truncate">
+                                {getCourseDept(course)}
+                              </span>
                             </span>
                           </div>
-                        ))}
-                    </div>
-                  </div>
-                </div>
 
-                <div className="px-6 sm:px-7 py-4 bg-gradient-to-r from-[#F4F8FD] to-[#E3F2FD]/80 dark:from-[#13264A] dark:to-[#162C54] border-t border-[#90CAF9]/60 dark:border-[#1E3A6D] flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#90CAF9]/80 block">
-                      {t("home.hourlyFeeLabel")}
-                    </span>
-                    <span className="text-lg sm:text-xl font-black text-[#0D47A1] dark:text-white">
-                      {getHourlyDisplay(thirdCourse, t("home.negotiableFee"))}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/courses/${thirdCourse.slug || thirdCourse._id}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#081226] px-4 py-2.5 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] transition-all duration-200 hover:bg-[#E3F2FD] dark:hover:bg-[#1A3566] hover:border-[#2196F3]"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-[#2196F3]" />
-                      <span>{t("home.detailsBtn")}</span>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCourseForApply(thirdCourse)}
-                      className="group/btn relative overflow-hidden inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-all duration-200 hover:shadow-md hover:shadow-[#2196F3]/30 cursor-pointer"
-                    >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      <span>{t("home.applyCourseBtn")}</span>
-                      <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180 transition-transform duration-200 group-hover/btn:translate-x-0.5 rtl:group-hover/btn:-translate-x-0.5" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            )}
-
-            {/* Additional published courses from MongoDB */}
-            {extraCourses.map((course, idx) => (
-              <article
-                key={course._id}
-                className="lg:col-span-6 group rounded-[30px] bg-white/95 dark:bg-[#0F1F3D]/95 backdrop-blur-xl border-2 border-[#90CAF9]/70 dark:border-[#1E3A6D] overflow-hidden shadow-[0_18px_45px_-15px_rgba(13,71,161,0.16)] dark:shadow-black/40 hover:border-[#2196F3] dark:hover:border-[#42A5F5] hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  {course.image && (
-                    <div className="relative h-48 w-full overflow-hidden bg-[#E3F2FD] dark:bg-[#13264A]">
-                      <img
-                        src={course.image}
-                        alt={getCourseTitle(course)}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                      <span className="absolute top-3 end-3 rounded-full bg-[#072B66]/90 backdrop-blur-md border border-[#90CAF9]/40 px-3 py-0.5 text-[11px] font-black text-white">
-                        {t("home.courseNumber", { num: padNum(idx + 4) })}
-                      </span>
-                    </div>
-                  )}
-                  <div className="p-6 space-y-3">
-                    <span className="inline-block rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/60 dark:border-[#244785] px-3 py-1 text-[11px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]">
-                      {getCourseBadge(course) || getCourseDept(course)}
-                    </span>
-                    <h3 className="text-xl font-black text-[#072B66] dark:text-white group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors">
-                      {getCourseTitle(course)}
-                    </h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                      {getCourseShortDesc(course)}
-                    </p>
-                    {Array.isArray(course.courseModes) &&
-                      course.courseModes.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {course.courseModes.map((modeLabel) => (
-                            <span
-                              key={modeLabel}
-                              className="inline-flex items-center gap-1 rounded-full bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D47A1] dark:text-[#90CAF9]"
+                          {/* Compact Body Content (Short Description Removed) */}
+                          <div className="p-4 space-y-2.5">
+                            <h3
+                              className={`text-sm sm:text-[15px] font-black leading-snug line-clamp-2 min-h-[2.6rem] transition-colors ${isFeatured
+                                ? "text-white group-hover:text-[#90CAF9]"
+                                : "text-[#072B66] dark:text-white group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6]"
+                                }`}
                             >
-                              <Users className="w-3 h-3 text-[#2196F3]" />
-                              <span>{getModeLabel(modeLabel)}</span>
-                            </span>
-                          ))}
+                              {getCourseTitle(course)}
+                            </h3>
+
+                            {/* Micro Meta Pills (Duration + Class Time + Mode) */}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {getCourseClassDuration(course) && (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${isFeatured
+                                    ? "bg-white/12 text-white border border-white/20"
+                                    : "bg-[#F4F8FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/60 dark:border-[#244785]"
+                                    }`}
+                                >
+                                  <Clock className="w-2.5 h-2.5 text-[#2196F3] dark:text-[#64B5F6] shrink-0" />
+                                  <span>{getCourseClassDuration(course)}</span>
+                                </span>
+                              )}
+
+                              {getCourseDuration(course) && (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${isFeatured
+                                    ? "bg-white/12 text-white border border-white/20"
+                                    : "bg-[#F4F8FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/60 dark:border-[#244785]"
+                                    }`}
+                                >
+                                  <Calendar className="w-2.5 h-2.5 text-[#2196F3] dark:text-[#64B5F6] shrink-0" />
+                                  <span>{getCourseDuration(course)}</span>
+                                </span>
+                              )}
+
+                              {(
+                                course.courseModes || [
+                                  t("home.defaultCourseMode"),
+                                ]
+                              )
+                                .slice(0, 1)
+                                .map((modeLabel) => (
+                                  <span
+                                    key={modeLabel}
+                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${isFeatured
+                                      ? "bg-[#2196F3]/35 text-white border border-[#90CAF9]/40"
+                                      : "bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/80 dark:border-[#2196F3]/40"
+                                      }`}
+                                  >
+                                    <Users className="w-2.5 h-2.5 text-[#2196F3] dark:text-[#64B5F6] shrink-0" />
+                                    <span className="truncate max-w-[95px]">
+                                      {getModeLabel(modeLabel)}
+                                    </span>
+                                  </span>
+                                ))}
+                            </div>
+
+                            {/* Single Highlight Feature Line */}
+                            {topFeature && (
+                              <div
+                                className={`flex items-center gap-1.5 text-[11px] pt-0.5 ${isFeatured
+                                  ? "text-[#E3F2FD]/95"
+                                  : "text-slate-600 dark:text-slate-300"
+                                  }`}
+                              >
+                                <CheckCircle2
+                                  className={`w-3.5 h-3.5 shrink-0 ${isFeatured
+                                    ? "text-[#90CAF9]"
+                                    : "text-[#2196F3] dark:text-[#64B5F6]"
+                                    }`}
+                                />
+                                <span className="truncate font-medium">
+                                  {topFeature}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      )}
-                  </div>
-                </div>
-                <div className="px-6 py-4 bg-[#F4F8FD] dark:bg-[#13264A] border-t border-[#90CAF9]/50 dark:border-[#1E3A6D] flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#90CAF9]/80 block">
-                      {t("home.hourlyFeeLabel")}
-                    </span>
-                    <span className="text-lg font-black text-[#0D47A1] dark:text-white">
-                      {getHourlyDisplay(course, t("home.negotiableFee"))}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/courses/${course.slug || course._id}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#081226] px-4 py-2 text-xs font-extrabold text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#1A3566] hover:border-[#2196F3] transition"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-[#2196F3]" />
-                      <span>{t("home.detailsBtn")}</span>
-                    </Link>
+
+                        {/* Responsive Card Footer: Hourly Fee + Full-Width Responsive Buttons */}
+                        <div
+                          className={`p-3.5 border-t flex flex-col gap-2.5 ${isFeatured
+                            ? "bg-white/10 backdrop-blur-md border-white/15"
+                            : "bg-[#F4F8FD]/90 dark:bg-[#13264A] border-[#90CAF9]/50 dark:border-[#1E3A6D]"
+                            }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wider shrink-0 ${isFeatured
+                                ? "text-[#90CAF9]"
+                                : "text-slate-500 dark:text-[#90CAF9]/80"
+                                }`}
+                            >
+                              {t("home.hourlyFeeLabel")}
+                            </span>
+                            <span
+                              className={`text-sm sm:text-[15px] font-black truncate ${isFeatured
+                                ? "text-white"
+                                : "text-[#0D47A1] dark:text-white"
+                                }`}
+                            >
+                              {getHourlyDisplay(
+                                course,
+                                t("home.negotiableFee")
+                              )}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <Link
+                              href={`/courses/${course.slug || course._id}`}
+                              title={t("home.detailsBtn")}
+                              className={`inline-flex items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-[11px] font-extrabold text-center transition-all duration-200 ${isFeatured
+                                ? "border-white/35 bg-white/10 text-white hover:bg-white/20"
+                                : "border-[#90CAF9] dark:border-[#244785] bg-white dark:bg-[#081226] text-[#0D47A1] dark:text-[#90CAF9] hover:bg-[#E3F2FD] dark:hover:bg-[#1A3566] hover:border-[#2196F3]"
+                                }`}
+                            >
+                              <BookOpen className="w-3 h-3 shrink-0" />
+                              <span className="truncate">
+                                {t("home.detailsBtn")}
+                              </span>
+                            </Link>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCourseForApply(course)}
+                              className={`inline-flex items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-extrabold text-center shadow-xs transition-all duration-200 cursor-pointer ${isFeatured
+                                ? "bg-white text-[#0D47A1] hover:bg-[#E3F2FD]"
+                                : "bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] text-white hover:shadow-md hover:shadow-[#2196F3]/30"
+                                }`}
+                            >
+                              <UserPlus className="w-3 h-3 shrink-0" />
+                              <span className="truncate">
+                                {t("home.applyCourseBtn")}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bottom Carousel Pagination Dots */}
+            {maxIndex > 0 && (
+              <div className="flex items-center justify-center gap-1.5 mt-5">
+                {Array.from({ length: maxIndex + 1 }).map((_, dotIdx) => {
+                  const isActive = dotIdx === currentIndex;
+                  return (
                     <button
+                      key={dotIdx}
                       type="button"
-                      onClick={() => setSelectedCourseForApply(course)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#072B66] via-[#0D47A1] to-[#2196F3] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:shadow-md transition cursor-pointer"
-                    >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      <span>{t("home.applyCourseBtn")}</span>
-                      <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
+                      onClick={() => setCurrentIndex(dotIdx)}
+                      aria-label={`Slide ${dotIdx + 1}`}
+                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${isActive
+                        ? "w-7 bg-[#2196F3]"
+                        : "w-2 bg-[#90CAF9]/70 dark:bg-[#244785] hover:bg-[#2196F3]/60"
+                        }`}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

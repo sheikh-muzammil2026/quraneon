@@ -29,6 +29,7 @@ import { getCurrentUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
 import {
   isChatSoundMuted,
   setChatSoundMuted,
@@ -920,8 +921,13 @@ export default function MessagesClient({
                     {/* Metadata */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <p className="text-xs font-bold text-[#0D47A1] dark:text-white truncate">
-                          {other.name || t("messages.defaultUser")}
+                        <p className="text-xs font-bold text-[#0D47A1] dark:text-white truncate flex items-center gap-1.5 min-w-0">
+                          <span className="truncate">{other.name || t("messages.defaultUser")}</span>
+                          <CountryFlag
+                            country={other.country}
+                            countryCode={other.countryCode}
+                            size="xs"
+                          />
                         </p>
                         <span className="text-[9px] text-slate-400 whitespace-nowrap shrink-0">
                           {formatShortTime(conv.updatedAt)}
@@ -1019,6 +1025,11 @@ export default function MessagesClient({
                       <h3 className="text-xs sm:text-sm font-bold text-[#0D47A1] dark:text-white truncate max-w-[140px] sm:max-w-xs">
                         {activeConversation.recipient?.name || t("messages.defaultUser")}
                       </h3>
+                      <CountryFlag
+                        country={activeConversation.recipient?.country}
+                        countryCode={activeConversation.recipient?.countryCode}
+                        size="xs"
+                      />
                       <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-[#E3F2FD] dark:bg-[#13264A] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9] dark:border-[#244785] shrink-0">
                         {getRoleLabel(activeConversation.recipient?.role)}
                       </span>
@@ -1554,8 +1565,13 @@ export default function MessagesClient({
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-[#0D47A1] dark:text-white truncate">
-                        {contact.name}
+                      <p className="text-xs font-bold text-[#0D47A1] dark:text-white truncate flex items-center gap-1.5">
+                        <span className="truncate">{contact.name}</span>
+                        <CountryFlag
+                          country={contact.country}
+                          countryCode={contact.countryCode}
+                          size="xs"
+                        />
                       </p>
                       <p className="text-[10px] text-slate-400 truncate" dir="ltr">
                         {contact.email}

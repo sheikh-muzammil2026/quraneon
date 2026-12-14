@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 export default function VerifyReportClient({ report = null, id = "" }) {
   const { lang, t, dir, formatNumber } = useLanguage();
@@ -147,8 +148,13 @@ export default function VerifyReportClient({ report = null, id = "" }) {
                 <span className="text-slate-500 dark:text-slate-400 print:text-slate-500 font-medium">
                   {t("verifyReport.studentName")}
                 </span>
-                <span className="font-bold text-slate-900 dark:text-white print:text-slate-900 text-sm">
-                  {report.studentName}
+                <span className="font-bold text-slate-900 dark:text-white print:text-slate-900 text-sm inline-flex items-center gap-1.5">
+                  <span>{report.studentName}</span>
+                  <CountryFlag
+                    country={report.studentCountry || report.country}
+                    countryCode={report.studentCountryCode || report.countryCode}
+                    size="xs"
+                  />
                 </span>
               </div>
               <div className="flex items-center gap-2">

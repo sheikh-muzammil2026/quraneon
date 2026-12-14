@@ -7,11 +7,14 @@
 const BENGALI_CHAR_RE = /[\u0980-\u09FF]/;
 const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
 
+const SUCCESS_MESSAGE_RE =
+  /সফলভাবে|সফল হয়েছে|সফল হয়েছে|গৃহীত হয়েছে|গৃহীত হয়েছে|successfully|submitted|approved|activated/i;
+
 const SERVER_MESSAGE_PATTERNS = [
   {
     key: "toasts.accountPendingApproval",
     test: (s) =>
-      /অনুমোদনের অপেক্ষ|pending.*approv|awaiting.*approv|under review/i.test(s),
+      /অনুমোদনের অপেক্ষ|পর্যালোচনাধীন|pending.*approv|awaiting.*approv|under review/i.test(s),
   },
   {
     key: "toasts.accountSuspended",
@@ -23,7 +26,7 @@ const SERVER_MESSAGE_PATTERNS = [
   {
     key: "toasts.invalidCredentials",
     test: (s) =>
-      /ভুল ইমেইল|পাসওয়ার্ড.*ভুল|পাসওয়ার্ড.*ভুল|পাসওয়ার্ড.*সঠিক নয়|পাসওয়ার্ড.*সঠিক নয়|ইমেইল.*পাসওয়ার্ড|invalid credentials|wrong password|invalid email or password/i.test(
+      /ভুল ইমেইল|ভুল পাসওয়ার্ড|ভুল পাসওয়ার্ড|(?:ইমেইল|পাসওয়ার্ড|পাসওয়ার্ড)[^\n.]*(?:ভুল|সঠিক নয়|সঠিক নয়|মেলেনি|মিলছে না)|invalid credentials|wrong password|invalid email or password/i.test(
         s
       ),
   },
@@ -97,7 +100,9 @@ export function getActiveLanguage() {
   }
   if (typeof window !== "undefined") {
     try {
-      const saved = window.localStorage.getItem("quraneon_lang");
+      const saved =
+        window.localStorage.getItem("qn_lang") ||
+        window.localStorage.getItem("quraneon_lang");
       if (saved === "en" || saved === "bn" || saved === "ar") {
         return saved;
       }
@@ -114,17 +119,24 @@ export function getActiveLanguage() {
  * - Never allows Bengali backend strings to leak in EN or AR mode.
  * - Never allows raw English backend strings to override localized BN or AR fallbacks.
  */
-export function resolveApiMessage(serverMessage, fallbackMessage, t) {
+export function resolveApiMessage(
+  serverMessage,
+  fallbackMessage,
+  t,
+  options = {}
+) {
   const lang = getActiveLanguage();
   const raw = typeof serverMessage === "string" ? serverMessage.trim() : "";
   const fallback = typeof fallbackMessage === "string" ? fallbackMessage.trim() : "";
+  const isSuccess = Boolean(options?.isSuccess);
 
   if (!raw) {
     return fallback;
   }
 
   // First check known actionable server error patterns when `t` is available
-  if (typeof t === "function") {
+  // Never run error-pattern matching on explicit or clearly positive success messages
+  if (typeof t === "function" && !isSuccess && !SUCCESS_MESSAGE_RE.test(raw)) {
     for (const pattern of SERVER_MESSAGE_PATTERNS) {
       if (pattern.test(raw)) {
         const translated = t(pattern.key);

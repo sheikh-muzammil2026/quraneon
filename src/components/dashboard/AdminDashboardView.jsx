@@ -27,6 +27,7 @@ import { deleteUserAction } from "@/app/actions/userActions";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 import OnlineStatusDot, { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 export default function AdminDashboardView({
   section = "overview",
@@ -707,7 +708,16 @@ export default function AdminDashboardView({
                               />
                             </div>
                             <div className="min-w-0">
-                              <span className="block truncate">{u.name}</span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate">{u.name}</span>
+                                <CountryFlag
+                                  country={u.country}
+                                  countryCode={u.countryCode}
+                                  nationality={u.nationality}
+                                  phone={u.phone}
+                                  size="xs"
+                                />
+                              </div>
                               {["student", "teacher"].includes(String(u.role || "").toLowerCase()) && u.attendanceMetrics && (
                                 <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
                                   {t("attendanceCounters.approvedLeaveDays")}: {formatNumber(u.attendanceMetrics.approvedLeaveDays || 0)} &bull; {t("attendanceCounters.missedClasses")}: {formatNumber(u.attendanceMetrics.missedClasses || 0)}

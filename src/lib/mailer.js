@@ -52,7 +52,7 @@ export async function sendOtpEmail({ toEmail, otp, userName }) {
       <meta charset="utf-8">
       <title>ইমেইল পরিবর্তনের ভেরিফিকেশন কোড</title>
       <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #1e293b; }
+        body { font-family: 'Bornomala', 'Epilogue', sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #1e293b; }
         .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #90CAF9; box-shadow: 0 4px 12px rgba(13, 71, 161, 0.08); }
         .header { background: #0D47A1; color: #ffffff; padding: 32px 24px; text-align: center; }
         .header h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }
@@ -130,7 +130,7 @@ export async function sendPasswordResetEmail({ toEmail, otp, userName }) {
       <meta charset="utf-8">
       <title>পাসওয়ার্ড রিসেট ভেরিফিকেশন কোড</title>
       <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #1e293b; }
+        body { font-family: 'Bornomala', 'Epilogue', sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #1e293b; }
         .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #90CAF9; }
         .header { background: #0D47A1; color: #ffffff; padding: 28px 24px; text-align: center; }
         .header h1 { margin: 0; font-size: 18px; font-weight: 800; }
@@ -235,7 +235,7 @@ export async function sendVerificationOtpEmail({
       <meta charset="utf-8">
       <title>${subjectTitle}</title>
     </head>
-    <body style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background-color:#E3F2FD;margin:0;padding:24px 12px;color:#072B66;">
+    <body style="font-family:'Bornomala','Epilogue',sans-serif;background-color:#E3F2FD;margin:0;padding:24px 12px;color:#072B66;">
       <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #90CAF9;box-shadow:0 8px 24px rgba(13,71,161,0.12);">
         <div style="background:linear-gradient(135deg,#072B66 0%,#0D47A1 60%,#2196F3 100%);color:#ffffff;padding:28px 24px;text-align:center;">
           <h1 style="margin:0;font-size:20px;font-weight:800;letter-spacing:0.3px;">${instituteNameBn}</h1>

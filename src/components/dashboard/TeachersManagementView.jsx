@@ -34,6 +34,7 @@ import LeavePolicyManagerClient from "@/components/dashboard/LeavePolicyManagerC
 import { normalizeLeavePolicy } from "@/lib/leave-policy-defaults";
 import { useLanguage } from "@/context/LanguageContext";
 import OnlineStatusDot, { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 const TEACHER_SECTION_MAP = {
   directory: { tab: "teachers", titleKey: "teachersMgmt.dirTitle", subKey: "teachersMgmt.dirSubtitle" },
@@ -685,9 +686,18 @@ export default function TeachersManagementView({
                               />
                             </div>
                             <div>
-                              <p className="font-bold text-[#0D47A1] dark:text-white">
-                                {teacher.name}
-                              </p>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="font-bold text-[#0D47A1] dark:text-white">
+                                  {teacher.name}
+                                </p>
+                                <CountryFlag
+                                  country={teacher.country}
+                                  countryCode={teacher.countryCode}
+                                  nationality={teacher.nationality}
+                                  phone={teacher.phone}
+                                  size="xs"
+                                />
+                              </div>
                               <p className="text-[10px] text-slate-400" dir="ltr">
                                 {teacher.email}
                               </p>
@@ -927,22 +937,33 @@ export default function TeachersManagementView({
                           )}
                         </td>
                         <td className="p-3">
-                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-700 dark:text-slate-300">
-                            <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
-                            <span>
-                              {app.countryOfResidence ||
-                                app.country ||
-                                t("teachersMgmt.notProvided")}
+                          {app.countryOfResidence || app.country || app.countryCode || app.nationality ? (
+                            <CountryFlag
+                              country={app.countryOfResidence || app.country}
+                              countryCode={app.countryCode}
+                              nationality={app.nationality}
+                              phone={app.phone}
+                              showName
+                              size="sm"
+                              className="text-[11px] text-slate-700 dark:text-slate-300"
+                            />
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-700 dark:text-slate-300">
+                              <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                              <span>{t("teachersMgmt.notProvided")}</span>
                             </span>
-                          </span>
+                          )}
                           <p className="text-[10px] text-slate-400" dir="ltr">
-                            {app.phone
-                              ? app.countryCode &&
-                                !String(app.phone).startsWith(app.countryCode) &&
-                                !String(app.phone).startsWith("+")
-                                ? `${app.countryCode} ${app.phone}`
-                                : app.phone
-                              : t("teachersMgmt.notProvided")}
+                            {(() => {
+                              const dial =
+                                app.phoneDialCode ||
+                                (String(app.countryCode || "").startsWith("+") ? app.countryCode : "");
+                              if (!app.phone) return t("teachersMgmt.notProvided");
+                              if (dial && !String(app.phone).startsWith(dial) && !String(app.phone).startsWith("+")) {
+                                return `${dial} ${app.phone}`;
+                              }
+                              return app.phone;
+                            })()}
                           </p>
                         </td>
                         <td className="p-3 text-slate-500 dark:text-slate-400 text-[11px]">

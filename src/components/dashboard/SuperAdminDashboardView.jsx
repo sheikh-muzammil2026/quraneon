@@ -33,6 +33,7 @@ import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import LeavePolicyManagerClient from "@/components/dashboard/LeavePolicyManagerClient";
 import { useLanguage } from "@/context/LanguageContext";
 import { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 export default function SuperAdminDashboardView({
   section = "overview",
@@ -513,7 +514,16 @@ export default function SuperAdminDashboardView({
                     return (
                       <tr key={adminId} className="hover:bg-[#E3F2FD]/20 dark:hover:bg-[#13264A]">
                         <td className="table-td font-semibold text-[#0D47A1] dark:text-white">
-                          {admin.name}
+                          <div className="flex items-center gap-1.5">
+                            <CountryFlag
+                              country={admin.country}
+                              countryCode={admin.countryCode}
+                              nationality={admin.nationality}
+                              phone={admin.phone}
+                              size="xs"
+                            />
+                            <span>{admin.name}</span>
+                          </div>
                         </td>
                         <td className="table-td text-slate-600 dark:text-slate-300" dir="ltr">
                           {admin.email}

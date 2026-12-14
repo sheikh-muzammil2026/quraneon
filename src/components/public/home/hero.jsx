@@ -267,17 +267,7 @@ export default function HeroSection() {
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pt-9 sm:pb-28">
         {/* TOP GLASS RIBBON */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/15">
-          <div className="inline-flex items-center gap-2.5 rounded-full bg-white/10 backdrop-blur-md border border-[#90CAF9]/35 px-4 py-1.5 text-xs font-bold text-[#E3F2FD]">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#90CAF9] opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#90CAF9]" />
-            </span>
-            <Globe className="w-3.5 h-3.5 text-[#90CAF9]" />
-            <span>
-              {t("brand.serviceArea")} • {t("brand.mode")}
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-4 pb-6 border-b border-white/15">
 
           <p
             dir="rtl"

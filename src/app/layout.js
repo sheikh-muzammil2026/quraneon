@@ -1,10 +1,4 @@
-import {
-  Cinzel_Decorative,
-  Epilogue,
-  Hind_Siliguri,
-  Reem_Kufi,
-  Cairo,
-} from "next/font/google";
+import { Cinzel_Decorative, Epilogue } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/Providers/providers";
 import { siteConfig } from "@/config/siteConfig";
@@ -12,7 +6,7 @@ import { siteConfig } from "@/config/siteConfig";
 const cinzelDecorative = Cinzel_Decorative({
   weight: ["400", "700", "900"],
   subsets: ["latin"],
-  variable: "--font-cinzel",
+  variable: "--font-cinzel-decorative",
   display: "swap",
 });
 
@@ -20,27 +14,6 @@ const epilogue = Epilogue({
   weight: ["300", "400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-epilogue",
-  display: "swap",
-});
-
-const hindSiliguri = Hind_Siliguri({
-  weight: ["300", "400", "500", "600", "700"],
-  subsets: ["bengali", "latin"],
-  variable: "--font-hind-siliguri",
-  display: "swap",
-});
-
-const reemKufi = Reem_Kufi({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["arabic", "latin"],
-  variable: "--font-reem-kufi",
-  display: "swap",
-});
-
-const cairo = Cairo({
-  weight: ["300", "400", "500", "600", "700"],
-  subsets: ["arabic", "latin"],
-  variable: "--font-cairo",
   display: "swap",
 });
 
@@ -102,7 +75,7 @@ export default function RootLayout({ children }) {
       lang="en"
       dir="ltr"
       data-lang="en"
-      className={`${cinzelDecorative.variable} ${epilogue.variable} ${hindSiliguri.variable} ${reemKufi.variable} ${cairo.variable} h-full antialiased dark`}
+      className={`${cinzelDecorative.variable} ${epilogue.variable} h-full antialiased dark`}
       suppressHydrationWarning
     >
       <head>

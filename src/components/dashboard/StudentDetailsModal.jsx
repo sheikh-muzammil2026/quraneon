@@ -36,6 +36,7 @@ import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { getCachedData, swrFetchJson } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
 import OnlineStatusDot from "@/components/shared/OnlineStatusDot";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 function hasVal(v) {
   if (v === undefined || v === null) return false;
@@ -398,6 +399,9 @@ export default function StudentDetailsModal({
   const countryVal = isAdmissionMode
     ? admissionDoc?.country || studentUserDoc?.country
     : studentUserDoc?.country || latestEnrollment?.country;
+  const countryCodeVal = isAdmissionMode
+    ? admissionDoc?.countryCode || studentUserDoc?.countryCode
+    : studentUserDoc?.countryCode || latestEnrollment?.countryCode;
   const nationalityVal = isAdmissionMode
     ? admissionDoc?.nationality || studentUserDoc?.nationality
     : studentUserDoc?.nationality || latestEnrollment?.nationality;
@@ -627,11 +631,16 @@ export default function StudentDetailsModal({
                         <span>{phoneVal}</span>
                       </span>
                     )}
-                    {hasVal(countryVal) && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Globe2 className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
-                        <span>{countryVal}</span>
-                      </span>
+                    {(hasVal(countryVal) || hasVal(countryCodeVal) || hasVal(nationalityVal)) && (
+                      <CountryFlag
+                        country={countryVal}
+                        countryCode={countryCodeVal}
+                        nationality={nationalityVal}
+                        phone={phoneVal}
+                        showName
+                        size="sm"
+                        className="text-[#E3F2FD]"
+                      />
                     )}
                   </div>
                 </div>
@@ -667,7 +676,26 @@ export default function StudentDetailsModal({
                   <InfoCell icon={Users} label={t("studentModal.fatherName")} value={fatherNameVal} emptyLabel={emptyFallback} />
                   <InfoCell icon={Calendar} label={t("studentModal.dob")} value={formatDateValue(dobVal)} emptyLabel={emptyFallback} />
                   <InfoCell icon={Globe2} label={t("studentModal.nationality")} value={nationalityVal} emptyLabel={emptyFallback} />
-                  <InfoCell icon={Globe2} label={t("studentModal.country")} value={countryVal} emptyLabel={emptyFallback} />
+                  <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3.5 py-2.5 space-y-0.5 print:bg-white print:border-slate-200">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <Globe2 className="w-3 h-3 text-[#2196F3] shrink-0" />
+                      <span>{t("studentModal.country")}</span>
+                    </p>
+                    <div className="text-xs font-bold text-[#072B66] dark:text-white pt-0.5">
+                      {hasVal(countryVal) || hasVal(countryCodeVal) || hasVal(nationalityVal) ? (
+                        <CountryFlag
+                          country={countryVal}
+                          countryCode={countryCodeVal}
+                          nationality={nationalityVal}
+                          phone={phoneVal}
+                          showName
+                          size="sm"
+                        />
+                      ) : (
+                        <span className="text-slate-400 font-normal">{emptyFallback}</span>
+                      )}
+                    </div>
+                  </div>
                   <InfoCell icon={Languages} label={t("studentModal.languages")} value={formatListOrText(languagesVal)} emptyLabel={emptyFallback} />
                   {!isAdmissionMode && (
                     <InfoCell icon={UserCheck} label={t("studentModal.gender")} value={formatGender(genderVal)} emptyLabel={emptyFallback} />

@@ -666,7 +666,7 @@ export default function RoleFinanceHistoryClient({
                 </div>
                 <div className="space-y-1">
                   <div className="h-10 flex items-end justify-center">
-                    <span className="font-serif italic text-sm text-[#072B66]">
+                    <span className="font-heading italic text-sm text-[#072B66]">
                       {siteConfig.identity.leadership.chairman.nameEn}
                     </span>
                   </div>

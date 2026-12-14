@@ -21,6 +21,7 @@ import { playIncomingMessageSound, unlockChatAudio } from "@/lib/chat-sound";
 import { useLanguage } from "@/context/LanguageContext";
 import ThemeLangControls from "@/components/shared/ThemeLangControls";
 import OnlineStatusDot from "@/components/shared/OnlineStatusDot";
+import CountryFlag from "@/components/shared/CountryFlag";
 import Link from "next/link";
 
 export default function DashboardLayout({ children }) {
@@ -363,9 +364,16 @@ export default function DashboardLayout({ children }) {
                       />
                     </div>
 
-                    <div className="hidden xl:flex flex-col text-start max-w-[140px]">
-                      <span className="text-xs font-bold text-[#0D47A1] dark:text-slate-100 leading-tight truncate">
-                        {currentUser?.name}
+                    <div className="hidden xl:flex flex-col text-start max-w-[155px]">
+                      <span className="text-xs font-bold text-[#0D47A1] dark:text-slate-100 leading-tight inline-flex items-center gap-1.5">
+                        <span className="truncate">{currentUser?.name}</span>
+                        <CountryFlag
+                          country={currentUser?.country}
+                          countryCode={currentUser?.countryCode}
+                          nationality={currentUser?.nationality}
+                          phone={currentUser?.phone}
+                          size="xs"
+                        />
                       </span>
                       <span className="text-[10px] font-semibold text-slate-500 dark:text-[#90CAF9]/80 leading-tight truncate">
                         {roleLabel}
@@ -387,9 +395,18 @@ export default function DashboardLayout({ children }) {
                       {/* User Info Header */}
                       <div className="px-2.5 py-2 rounded-xl bg-[#F5FAFD] dark:bg-[#132544]/70 border border-[#90CAF9]/40 dark:border-[#90CAF9]/15 space-y-1.5">
                         <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-[#0D47A1] dark:text-slate-100 truncate">
-                            {currentUser?.name}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-xs font-extrabold text-[#0D47A1] dark:text-slate-100 truncate">
+                              {currentUser?.name}
+                            </p>
+                            <CountryFlag
+                              country={currentUser?.country}
+                              countryCode={currentUser?.countryCode}
+                              nationality={currentUser?.nationality}
+                              phone={currentUser?.phone}
+                              size="xs"
+                            />
+                          </div>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate font-ubuntu-sans">
                             {currentUser?.email}
                           </p>

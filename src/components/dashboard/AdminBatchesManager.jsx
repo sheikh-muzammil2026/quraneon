@@ -24,6 +24,7 @@ import { toast } from "react-toastify";
 import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 export default function AdminBatchesManager({
   initialTeachers = [],
@@ -711,6 +712,13 @@ export default function AdminBatchesManager({
                                   key={sid}
                                   className="inline-flex items-center gap-1.5 bg-[#E3F2FD]/70 dark:bg-[#13264A] border border-[#90CAF9]/60 dark:border-[#244785] text-[#072B66] dark:text-white text-[11px] font-bold ps-2.5 pe-1.5 py-1 rounded-full"
                                 >
+                                  <CountryFlag
+                                    country={st.country}
+                                    countryCode={st.countryCode}
+                                    nationality={st.nationality}
+                                    phone={st.phone}
+                                    size="xs"
+                                  />
                                   <span>{st.name}</span>
                                   {st.studentId && (
                                     <span className="font-mono text-[10px] text-[#0D47A1]/80 dark:text-[#90CAF9]">
@@ -875,9 +883,18 @@ export default function AdminBatchesManager({
                           {t("batches.studentLabel")}
                         </p>
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-extrabold text-[#0D47A1] dark:text-white truncate">
-                            {studentObj?.name || t("common.student")}
-                          </p>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <CountryFlag
+                              country={studentObj?.country}
+                              countryCode={studentObj?.countryCode}
+                              nationality={studentObj?.nationality}
+                              phone={studentObj?.phone}
+                              size="xs"
+                            />
+                            <p className="text-xs font-extrabold text-[#0D47A1] dark:text-white truncate">
+                              {studentObj?.name || t("common.student")}
+                            </p>
+                          </div>
                           {studentObj?.studentId && (
                             <span className="font-mono text-[10px] font-bold bg-white dark:bg-[#0B1730] text-[#0D47A1] dark:text-[#90CAF9] px-1.5 py-0.5 rounded border border-[#90CAF9]/50 dark:border-[#244785] shrink-0">
                               {studentObj.studentId}
@@ -946,9 +963,18 @@ export default function AdminBatchesManager({
                       className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3 py-2.5 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-[#072B66] dark:text-white truncate">
-                          {teacher.name}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <CountryFlag
+                            country={teacher.country}
+                            countryCode={teacher.countryCode}
+                            nationality={teacher.nationality}
+                            phone={teacher.phone}
+                            size="xs"
+                          />
+                          <p className="text-xs font-extrabold text-[#072B66] dark:text-white truncate">
+                            {teacher.name}
+                          </p>
+                        </div>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
                           {teacher.email}
                         </p>
@@ -1012,6 +1038,13 @@ export default function AdminBatchesManager({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
+                          <CountryFlag
+                            country={s.country}
+                            countryCode={s.countryCode}
+                            nationality={s.nationality}
+                            phone={s.phone}
+                            size="xs"
+                          />
                           <p className="text-xs font-extrabold text-[#072B66] dark:text-white truncate">
                             {s.name}
                           </p>

@@ -26,12 +26,15 @@ import {
   CalendarX2,
   CalendarCheck2,
   AlertCircle,
+  Globe2,
 } from "lucide-react";
 import { setCurrentUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 import OnlineStatusDot from "@/components/shared/OnlineStatusDot";
+import CountryFlag from "@/components/shared/CountryFlag";
+import { COUNTRIES_LIST, resolveCountry } from "@/lib/countries";
 
 export default function ProfileSettingsView({
   section = "general",
@@ -52,6 +55,7 @@ export default function ProfileSettingsView({
     bio: seedUser?.bio || "",
     designation: seedUser?.designation || "",
     bloodGroup: seedUser?.bloodGroup || "",
+    country: seedUser?.country || seedUser?.nationality || "",
     address: seedUser?.address || "",
     gender: seedUser?.gender || "",
     guardianEmail: seedUser?.guardianEmail || "",
@@ -194,6 +198,10 @@ export default function ProfileSettingsView({
 
     setSavingProfile(true);
     try {
+      const resolvedCountry = resolveCountry({
+        country: formData.country.trim(),
+        phone: formData.phone.trim(),
+      });
       const res = await fetch(buildApiUrl("/api/users/profile"), {
         method: "PUT",
         headers: buildClientAuthHeaders(),
@@ -204,6 +212,8 @@ export default function ProfileSettingsView({
           bio: formData.bio.trim(),
           designation: formData.designation.trim(),
           bloodGroup: formData.bloodGroup.trim(),
+          country: resolvedCountry?.name || formData.country.trim(),
+          countryCode: resolvedCountry?.code || "",
           address: formData.address.trim(),
           gender: formData.gender,
           guardianEmail: formData.guardianEmail.trim().toLowerCase(),
@@ -544,6 +554,15 @@ export default function ProfileSettingsView({
                   {t("profile.teacherIdBadge", { id: currentUserData.teacherId })}
                 </span>
               )}
+              <CountryFlag
+                country={currentUserData?.country}
+                countryCode={currentUserData?.countryCode}
+                nationality={currentUserData?.nationality}
+                phone={currentUserData?.phone}
+                showName
+                size="xs"
+                variant="pill"
+              />
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
@@ -726,7 +745,35 @@ export default function ProfileSettingsView({
                 </select>
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
+                <label className="flex items-center justify-between gap-2 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                  <span>{t("idCard.countryLabel")}</span>
+                  <CountryFlag
+                    country={formData.country}
+                    phone={formData.phone}
+                    size="xs"
+                    showCode
+                  />
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    list="profile-country-list"
+                    value={formData.country}
+                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                    placeholder={t("placeholders.country")}
+                    className="w-full ps-9 pe-3 py-2.5 border border-[#90CAF9]/60 dark:border-[#244785] rounded-xl bg-[#E3F2FD]/20 dark:bg-[#13264A] text-xs text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3] focus:ring-1 focus:ring-[#90CAF9]"
+                  />
+                  <Globe2 className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
+                  <datalist id="profile-country-list">
+                    {COUNTRIES_LIST.map((c) => (
+                      <option key={c.code} value={c.name} />
+                    ))}
+                  </datalist>
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
                   {t("profile.address")}
                 </label>

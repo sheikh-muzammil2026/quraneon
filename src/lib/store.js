@@ -140,6 +140,8 @@ export function setCurrentUser(user) {
           email: user.email,
           name: user.name,
           image: user.image || null,
+          country: user.country || "",
+          countryCode: user.countryCode || "",
           emailVerified: Boolean(user.emailVerified),
         })
       );
@@ -210,6 +212,7 @@ export async function loginUser(email, password) {
     return {
       success: false,
       reason: "invalid_credentials",
+      code: data.code || null,
       message: data.message || "Invalid email or password. Please try again.",
     };
   } catch (err) {

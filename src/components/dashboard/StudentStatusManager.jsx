@@ -20,6 +20,7 @@ import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
 import StudentDetailsModal from "./StudentDetailsModal";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 export default function StudentStatusManager({ initialStudents = [] }) {
   const { t, formatNumber } = useLanguage();
@@ -302,10 +303,23 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                           <p className="font-semibold" dir="ltr">
                             {st.phone || t("common.notProvided")}
                           </p>
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                            <Globe2 className="w-3 h-3 text-[#2196F3]" />
-                            <span>{st.country || t("common.notProvided")}</span>
-                          </p>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                            {st.country || st.countryCode || st.nationality ? (
+                              <CountryFlag
+                                country={st.country}
+                                countryCode={st.countryCode}
+                                nationality={st.nationality}
+                                phone={st.phone}
+                                showName
+                                size="xs"
+                              />
+                            ) : (
+                              <>
+                                <Globe2 className="w-3 h-3 text-[#2196F3]" />
+                                <span>{t("common.notProvided")}</span>
+                              </>
+                            )}
+                          </div>
                         </td>
                         <td className="p-3">
                           <span
@@ -388,9 +402,18 @@ export default function StudentStatusManager({ initialStudents = [] }) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#072B66] dark:text-white truncate">
-                          {st.name}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <CountryFlag
+                            country={st.country}
+                            countryCode={st.countryCode}
+                            nationality={st.nationality}
+                            phone={st.phone}
+                            size="xs"
+                          />
+                          <p className="font-bold text-sm text-[#072B66] dark:text-white truncate">
+                            {st.name}
+                          </p>
+                        </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" dir="ltr">
                           {st.email}
                         </p>

@@ -43,6 +43,7 @@ import {
   initStore,
 } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
+import CountryFlag from "@/components/shared/CountryFlag";
 import CourseCreationForm from "@/components/dashboard/CourseCreationForm";
 import StudentDetailsModal from "@/components/dashboard/StudentDetailsModal";
 import { deleteCourseAction } from "@/app/actions/courseActions";
@@ -513,6 +514,8 @@ export default function TeacherDashboardClient({
           studentId: st.studentId || "—",
           studentName: st.studentName || st.userName || "",
           studentEmail: st.studentEmail || st.userEmail || "",
+          country: st.country || "",
+          countryCode: st.countryCode || "",
           courseId: st.courseId || st.courseSlug || "",
           courseTitle: st.courseTitle || "",
           teacherName: st.teacherName || user?.name || "",
@@ -1719,7 +1722,14 @@ export default function TeacherDashboardClient({
                         {enr.studentId || "—"}
                       </td>
                       <td className="table-td font-bold text-slate-800 dark:text-white">
-                        {enr.studentName}
+                        <div className="flex items-center gap-1.5">
+                          <CountryFlag
+                            country={enr.country}
+                            countryCode={enr.countryCode}
+                            size="xs"
+                          />
+                          <span>{enr.studentName}</span>
+                        </div>
                       </td>
                       <td className="table-td text-slate-600 dark:text-slate-300" dir="ltr">
                         {enr.studentEmail}

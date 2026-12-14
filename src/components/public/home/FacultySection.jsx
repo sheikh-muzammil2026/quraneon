@@ -16,27 +16,92 @@ import {
 } from "lucide-react";
 import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
+import { getCourseDepartmentLabel } from "@/lib/localized-content";
+import CountryFlag from "@/components/shared/CountryFlag";
+
+const FACULTY_DEPT_KEY_MAP = {
+  "department of quran studies": "career.deptQuran",
+  "quran studies": "career.deptQuran",
+  "কুরআন শিক্ষা বিভাগ": "career.deptQuran",
+  "department of hadith studies": "career.deptHadith",
+  "hadith studies": "career.deptHadith",
+  "হাদিস বিভাগ": "career.deptHadith",
+  "department of arabic language": "career.deptArabic",
+  "arabic language": "career.deptArabic",
+  "আরবি ভাষা বিভাগ": "career.deptArabic",
+  "department of islamic jurisprudence": "career.deptFiqh",
+  "islamic jurisprudence": "career.deptFiqh",
+  "ইসলামী আইন ও ফিকহ বিভাগ": "career.deptFiqh",
+  "ফিকহ বিভাগ": "career.deptFiqh",
+  "department of islamic studies": "career.deptStudies",
+  "islamic studies": "career.deptStudies",
+  "ইসলামিক স্টাডিজ বিভাগ": "career.deptStudies",
+  "department of research & publications": "career.deptResearch",
+  "research & publications": "career.deptResearch",
+  "গবেষণা ও প্রকাশনা বিভাগ": "career.deptResearch",
+};
+
+function localizeFacultyDepartment(rawDept, lang, t) {
+  const cleaned = String(rawDept || "").trim();
+  if (!cleaned) return "";
+  const mappedKey = FACULTY_DEPT_KEY_MAP[cleaned.toLowerCase()];
+  if (mappedKey) return t(mappedKey);
+  return getCourseDepartmentLabel(cleaned, lang) || cleaned;
+}
+
+function localizeFacultyDesignation(rawDesignation, rawDept, lang, t) {
+  const cleaned = String(rawDesignation || "").trim();
+  const teacherWord = t("common.teacher");
+
+  if (!cleaned) {
+    const localizedDept = localizeFacultyDepartment(rawDept, lang, t);
+    return localizedDept ? `${teacherWord} (${localizedDept})` : t("home.facultyDefaultDesignation");
+  }
+
+  // Handle legacy Bengali "শিক্ষক", "শিক্ষক (...)", English "Teacher (...)", or Arabic "معلم (...)"
+  const bareRoleRe = /^(?:শিক্ষক|teacher|instructor|معلم)$/i;
+  if (bareRoleRe.test(cleaned)) {
+    const localizedDept = localizeFacultyDepartment(rawDept, lang, t);
+    return localizedDept ? `${teacherWord} (${localizedDept})` : teacherWord;
+  }
+
+  const parenMatch = cleaned.match(/^(?:শিক্ষক|teacher|instructor|معلم)\s*\((.+)\)$/i);
+  if (parenMatch) {
+    const innerDept = localizeFacultyDepartment(parenMatch[1], lang, t);
+    return innerDept ? `${teacherWord} (${innerDept})` : teacherWord;
+  }
+
+  return cleaned;
+}
 
 export default function FacultySection({ initialFaculty = [] }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
   const facultyList = useMemo(() => {
     if (Array.isArray(initialFaculty) && initialFaculty.length > 0) {
       return initialFaculty.map((teacher, idx) => {
         const fallback =
           siteConfig.faculty?.[idx % (siteConfig.faculty?.length || 1)] || {};
+        const rawDesig = teacher.designation || fallback.designation || "";
+        const parenDeptMatch = String(rawDesig).match(
+          /^(?:শিক্ষক|teacher|instructor|معلم)\s*\((.+)\)$/i
+        );
+        const rawDept =
+          teacher.department ||
+          (parenDeptMatch ? parenDeptMatch[1].trim() : "") ||
+          teacher.teacherCategory ||
+          fallback.department ||
+          "";
+        const localizedDept =
+          localizeFacultyDepartment(rawDept, lang, t) || t("home.facultyDefaultDept");
+        const localizedDesig = localizeFacultyDesignation(rawDesig, rawDept, lang, t);
+
         return {
           id: teacher.id || teacher._id || `teacher-${idx}`,
           name: teacher.name || fallback.name || t("home.facultyDefaultName"),
           nameEn: teacher.nameEn || fallback.nameEn,
-          designation:
-            teacher.designation ||
-            fallback.designation ||
-            t("home.facultyDefaultDesignation"),
-          department:
-            teacher.department ||
-            fallback.department ||
-            t("home.facultyDefaultDept"),
+          designation: localizedDesig,
+          department: localizedDept,
           qualification:
             teacher.qualification ||
             fallback.qualification ||
@@ -50,12 +115,15 @@ export default function FacultySection({ initialFaculty = [] }) {
             fallback.specialty ||
             t("home.facultyDefaultSpec"),
           gender: teacher.gender || fallback.gender || "male",
-          image: teacher.image || teacher.avatar || fallback.image,
+          image: teacher.image || teacher.avatar || fallback.image || "",
+          country: teacher.country || "",
+          countryCode: teacher.countryCode || "",
+          nationality: teacher.nationality || "",
         };
       });
     }
     return siteConfig.faculty || [];
-  }, [initialFaculty, t]);
+  }, [initialFaculty, lang, t]);
 
   const loopTrack = useMemo(() => {
     if (!facultyList || facultyList.length === 0) return [];
@@ -162,6 +230,19 @@ export default function FacultySection({ initialFaculty = [] }) {
                       aria-hidden="true"
                       className="absolute inset-0 opacity-20 bg-lattice"
                     />
+                    {(faculty.country || faculty.countryCode || faculty.nationality) && (
+                      <div className="absolute top-2.5 left-3 z-10">
+                        <CountryFlag
+                          country={faculty.country}
+                          countryCode={faculty.countryCode}
+                          nationality={faculty.nationality}
+                          showName
+                          size="xs"
+                          variant="pill"
+                          className="bg-white/95 dark:bg-[#0B1730]/90 border-white/40 dark:border-[#244785] shadow-2xs max-w-[120px]"
+                        />
+                      </div>
+                    )}
                     <span className="absolute top-2.5 right-3 text-[10px] font-bold text-white/90 bg-white/15 backdrop-blur-xs px-2.5 py-0.5 rounded-full">
                       {faculty.experience}
                     </span>
@@ -169,11 +250,17 @@ export default function FacultySection({ initialFaculty = [] }) {
 
                   <div className="px-5 pb-5 text-center -mt-11 relative">
                     <div className="relative w-22 h-22 mx-auto mb-3">
-                      <img
-                        src={faculty.image}
-                        alt={faculty.name}
-                        className="w-22 h-22 rounded-2xl object-cover bg-[#E3F2FD] dark:bg-[#162C54] ring-4 ring-white dark:ring-[#0F1F3D] border-2 border-[#2196F3] shadow-md group-hover:scale-105 transition duration-300"
-                      />
+                      {faculty.image ? (
+                        <img
+                          src={faculty.image}
+                          alt={faculty.name}
+                          className="w-22 h-22 rounded-2xl object-cover bg-[#E3F2FD] dark:bg-[#162C54] ring-4 ring-white dark:ring-[#0F1F3D] border-2 border-[#2196F3] shadow-md group-hover:scale-105 transition duration-300"
+                        />
+                      ) : (
+                        <div className="w-22 h-22 rounded-2xl bg-gradient-to-br from-[#0D47A1] to-[#2196F3] text-white ring-4 ring-white dark:ring-[#0F1F3D] border-2 border-[#90CAF9] shadow-md flex items-center justify-center text-2xl font-black">
+                          {(faculty.name || "T").trim().charAt(0).toUpperCase()}
+                        </div>
+                      )}
                       {faculty.gender === "female" ? (
                         <span
                           className="absolute -bottom-1.5 -right-1.5 bg-pink-600 text-white p-1.5 rounded-xl shadow-sm ring-2 ring-white dark:ring-[#0F1F3D]"

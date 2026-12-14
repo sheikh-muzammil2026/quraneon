@@ -38,6 +38,7 @@ import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import QRCode from "react-qr-code";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 export default function StudentDashboardView({
   section = "overview",
@@ -192,6 +193,15 @@ export default function StudentDashboardView({
                 {t("student.studentIdLabel", { id: studentId || t("student.idPending") })}
               </span>
             </span>
+            <CountryFlag
+              country={currentUser?.country}
+              countryCode={currentUser?.countryCode}
+              nationality={currentUser?.nationality}
+              phone={currentUser?.phone}
+              showName
+              size="xs"
+              variant="pill"
+            />
           </div>
           <h1 className="page-title-main">
             {t("student.welcomeHeading", {

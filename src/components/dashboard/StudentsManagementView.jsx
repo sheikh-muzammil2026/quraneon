@@ -36,6 +36,7 @@ import StudentDetailsModal from "./StudentDetailsModal";
 import AdminBatchesManager from "./AdminBatchesManager";
 import { useLanguage } from "@/context/LanguageContext";
 import OnlineStatusDot, { useOnlinePresence } from "@/components/shared/OnlineStatusDot";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 const STUDENT_SECTION_MAP = {
   directory: { tab: "students", titleKey: "studentsMgmt.dirTitle", subKey: "studentsMgmt.dirSubtitle" },
@@ -637,10 +638,22 @@ export default function StudentsManagementView({
                             {st.phone || t("studentsMgmt.noInfo")}
                           </td>
                           <td className="p-3">
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
-                              <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
-                              <span>{st.country || t("studentsMgmt.noInfo")}</span>
-                            </span>
+                            {st.country || st.countryCode || st.nationality ? (
+                              <CountryFlag
+                                country={st.country}
+                                countryCode={st.countryCode}
+                                nationality={st.nationality}
+                                phone={st.phone}
+                                showName
+                                size="sm"
+                                className="text-[11px] text-slate-600 dark:text-slate-300"
+                              />
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
+                                <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                                <span>{t("studentsMgmt.noInfo")}</span>
+                              </span>
+                            )}
                           </td>
                           <td className="p-3">
                             <span
@@ -795,10 +808,22 @@ export default function StudentsManagementView({
                           <span className="text-slate-400 block text-[10px]">
                             {t("studentsMgmt.colCountry")}
                           </span>
-                          <span className="inline-flex items-center gap-1 font-semibold">
-                            <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
-                            <span>{st.country || t("studentsMgmt.noInfo")}</span>
-                          </span>
+                          {st.country || st.countryCode || st.nationality ? (
+                            <CountryFlag
+                              country={st.country}
+                              countryCode={st.countryCode}
+                              nationality={st.nationality}
+                              phone={st.phone}
+                              showName
+                              size="sm"
+                              className="font-semibold"
+                            />
+                          ) : (
+                            <span className="inline-flex items-center gap-1 font-semibold">
+                              <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                              <span>{t("studentsMgmt.noInfo")}</span>
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -966,8 +991,21 @@ export default function StudentsManagementView({
                               </span>
                             )}
                             <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                              <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
-                              <span>{item.country || t("studentsMgmt.noInfo")}</span>
+                              {item.country || item.countryCode || item.nationality ? (
+                                <CountryFlag
+                                  country={item.country}
+                                  countryCode={item.countryCode}
+                                  nationality={item.nationality}
+                                  phone={item.phone}
+                                  showName
+                                  size="xs"
+                                />
+                              ) : (
+                                <>
+                                  <Globe2 className="w-3 h-3 text-[#2196F3] dark:text-[#64B5F6]" />
+                                  <span>{t("studentsMgmt.noInfo")}</span>
+                                </>
+                              )}
                             </div>
                           </td>
                           <td className="p-3 text-slate-500 dark:text-slate-400 text-[11px]">
@@ -1111,9 +1149,19 @@ export default function StudentsManagementView({
                           <span className="text-slate-400 block text-[10px]">
                             {t("studentsMgmt.colCountry")}
                           </span>
-                          <span className="font-semibold">
-                            {item.country || t("studentsMgmt.noInfo")}
-                          </span>
+                          {item.country || item.countryCode || item.nationality ? (
+                            <CountryFlag
+                              country={item.country}
+                              countryCode={item.countryCode}
+                              nationality={item.nationality}
+                              phone={item.phone}
+                              showName
+                              size="xs"
+                              className="font-semibold"
+                            />
+                          ) : (
+                            <span className="font-semibold">{t("studentsMgmt.noInfo")}</span>
+                          )}
                         </div>
                       </div>
 

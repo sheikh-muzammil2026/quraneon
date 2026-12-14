@@ -1562,7 +1562,7 @@ export default function AdminFinanceClient({
                 </div>
                 <div>
                   <div className="h-10 flex items-end justify-center pb-1">
-                    <span className="font-serif italic text-sm text-[#072B66]">
+                    <span className="font-heading italic text-sm text-[#072B66]">
                       {siteConfig.identity.leadership.chairman.nameEn}
                     </span>
                   </div>
@@ -1702,7 +1702,7 @@ export default function AdminFinanceClient({
                 </div>
                 <div>
                   <div className="h-10 flex items-end justify-center pb-1">
-                    <span className="font-serif italic text-sm text-[#072B66]">
+                    <span className="font-heading italic text-sm text-[#072B66]">
                       {siteConfig.identity.leadership.chairman.nameEn}
                     </span>
                   </div>

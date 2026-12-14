@@ -247,9 +247,18 @@ export default function LoginComponent() {
       );
       redirectAfterLogin(res.user);
     } else {
+      const pendingCodes = [
+        "PENDING_APPROVAL",
+        "PENDING_TEACHER_APPROVAL",
+        "PENDING_ENROLLMENT_APPROVAL",
+      ];
       const msg =
         res.reason === "network_error"
           ? t("toasts.networkError")
+          : pendingCodes.includes(res.code)
+          ? t("toasts.accountPendingApproval")
+          : res.code === "ACCOUNT_INACTIVE"
+          ? t("toasts.accountSuspended")
           : resolveApiMessage(res.message, t("auth.errInvalidCredentials"), t);
       setErrorMessage(msg);
       toast.error(msg);

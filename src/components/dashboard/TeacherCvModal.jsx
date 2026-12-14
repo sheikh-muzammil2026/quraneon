@@ -42,6 +42,7 @@ import { getCurrentUser } from "@/lib/store";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { getCachedData, swrFetchJson } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 function formatFileSize(bytes) {
   const n = Number(bytes);
@@ -125,7 +126,8 @@ export default function TeacherCvModal({
 
   const formatDisplayPhone = (rec) => {
     const phone = String(rec?.phone || rec?.phoneNumber || "").trim();
-    const code = String(rec?.countryCode || "").trim();
+    const rawCode = String(rec?.countryCode || "").trim();
+    const code = String(rec?.phoneDialCode || (rawCode.startsWith("+") ? rawCode : "")).trim();
     if (!phone) return emptyFallback;
     if (code && !phone.startsWith(code) && !phone.startsWith("+")) {
       return `${code} ${phone}`;
@@ -477,10 +479,22 @@ export default function TeacherCvModal({
                       <Phone className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
                       <span>{phoneDisplay}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Globe2 className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
-                      <span>{countryDisplay}</span>
-                    </span>
+                    {record.countryOfResidence || record.countryOther || record.country || record.countryCode || record.nationality ? (
+                      <CountryFlag
+                        country={record.countryOfResidence || record.countryOther || record.country}
+                        countryCode={record.countryCode}
+                        nationality={record.nationality}
+                        phone={phoneDisplay}
+                        showName
+                        size="sm"
+                        className="text-[#E3F2FD]"
+                      />
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Globe2 className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
+                        <span>{countryDisplay}</span>
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -517,7 +531,28 @@ export default function TeacherCvModal({
                   <InfoCell icon={Phone} label={t("teacherModal.phone")} value={phoneDisplay} emptyLabel={emptyFallback} ltr />
                   <InfoCell icon={MessageSquare} label={t("teacherModal.whatsapp")} value={whatsappDisplay} emptyLabel={emptyFallback} ltr />
                   <InfoCell icon={Globe2} label={t("teacherModal.nationality")} value={record.nationality} emptyLabel={emptyFallback} />
-                  <InfoCell icon={MapPin} label={t("teacherModal.country")} value={countryDisplay} emptyLabel={emptyFallback} />
+                  <div className="rounded-xl bg-[#F8FBFF] dark:bg-[#13264A] border border-[#90CAF9]/45 dark:border-[#1E3A6D] px-3.5 py-2.5 space-y-0.5 print:border-slate-200 print:bg-white">
+                    <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 print:text-slate-500">
+                      <MapPin className="w-3.5 h-3.5 text-[#2196F3] shrink-0" />
+                      <span>{t("teacherModal.country")}</span>
+                    </p>
+                    <div className="text-xs sm:text-[13px] font-bold leading-snug text-[#072B66] dark:text-white print:text-[#072B66]">
+                      {record.countryOfResidence || record.countryOther || record.country || record.countryCode || record.nationality ? (
+                        <CountryFlag
+                          country={record.countryOfResidence || record.countryOther || record.country}
+                          countryCode={record.countryCode}
+                          nationality={record.nationality}
+                          phone={phoneDisplay}
+                          showName
+                          size="sm"
+                        />
+                      ) : (
+                        <span className="text-slate-400 dark:text-slate-500 italic font-medium">
+                          {emptyFallback}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                   <InfoCell icon={MapPin} label={t("teacherModal.address")} value={record.address} emptyLabel={emptyFallback} />
                   <InfoCell icon={CreditCard} label={t("teacherModal.idType")} value={record.idNumber || record.idType ? idTypeLabel : ""} emptyLabel={emptyFallback} />
                   <InfoCell icon={ShieldCheck} label={t("teacherModal.idNumber")} value={record.idNumber} emptyLabel={emptyFallback} ltr />

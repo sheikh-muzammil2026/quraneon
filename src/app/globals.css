@@ -10,14 +10,45 @@
   --color-navy-dark: #0D47A1;
   --color-navy-deep: #09357A;
 
-  --font-sans: var(--font-epilogue), sans-serif;
-  --font-heading: var(--font-cinzel), cursive;
+  --font-sans: var(--active-font-body);
+  --font-heading: var(--active-font-heading);
+  --font-serif: var(--active-font-heading);
 }
 
-:root {
+/*
+  Local Webfont Drop-in Registration (uncomment once font files are added to public/fonts/):
+  @font-face {
+    font-family: "Bornomala";
+    src: url("/fonts/Bornomala-Regular.woff2") format("woff2"),
+         url("/fonts/Bornomala-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Bornomala";
+    src: url("/fonts/Bornomala-Bold.woff2") format("woff2"),
+         url("/fonts/Bornomala-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Traditional Arabic";
+    src: url("/fonts/TraditionalArabic.woff2") format("woff2"),
+         url("/fonts/TraditionalArabic.ttf") format("truetype");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+  }
+*/
+
+:root,
+html[lang="en"],
+html[data-lang="en"] {
   /* 4-Tone Blue Color System */
   --color-primary: #0D47A1;    /* Deep Navy Blue — Navbar, Footer, h1/h2 headings, primary buttons */
-  --color-accent: #2196F3;     /* Vibrant Blue — CTAs like "এখনই কোর্সে ভর্তি হোন", active links, icons, badges */
+  --color-accent: #2196F3;     /* Vibrant Blue — CTAs, active links, icons, badges */
   --color-secondary: #90CAF9;  /* Soft Sky Blue — card borders, input focus rings, active tab indicators, table header borders */
   --color-surface: #E3F2FD;    /* Ice Blue — page tint, alternating table rows, feature cards, notice banners */
 
@@ -28,8 +59,23 @@
   --color-bg-ice: #E3F2FD;
   --bg-page: #E3F2FD;
   --text-slate: #1E293B;
-  /* Font Stacks (English/Bengali/Arabic variables injected on <html> by next/font/google) */
-  --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Strict 4-Font Multilingual Typography Tokens (English Default) */
+  --active-font-body: var(--font-epilogue), sans-serif;
+  --active-font-heading: var(--font-cinzel-decorative), serif;
+}
+
+html[lang="bn"],
+html[data-lang="bn"] {
+  --active-font-body: "Bornomala", sans-serif;
+  --active-font-heading: "Bornomala", sans-serif;
+}
+
+html[lang="ar"],
+html[data-lang="ar"],
+html[dir="rtl"] {
+  --active-font-body: "Traditional Arabic", serif;
+  --active-font-heading: "Traditional Arabic", serif;
 }
 
 html {
@@ -38,7 +84,7 @@ html {
 
 @layer base {
   body {
-    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--active-font-body);
     background-color: #E3F2FD;
     color: #1E293B;
     -webkit-font-smoothing: antialiased;
@@ -51,7 +97,7 @@ html {
   select,
   span,
   a {
-    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--active-font-body);
   }
 
   h1,
@@ -60,7 +106,7 @@ html {
   h4,
   h5,
   h6 {
-    font-family: var(--font-cinzel), cursive;
+    font-family: var(--active-font-heading);
   }
 
   h1 span,
@@ -79,17 +125,19 @@ html {
   }
 }
 
-/* Custom Font Utilities */
+/* Custom Font Utilities (Strictly Limited to the 4 Approved Fonts) */
 @utility font-heading {
-  font-family: var(--font-cinzel), cursive;
+  font-family: var(--active-font-heading);
 }
 
 @utility font-arabic {
-  font-family: var(--font-reem-kufi), var(--font-cairo), "Traditional Arabic", "Amiri", serif;
+  font-family: "Traditional Arabic", serif;
+  line-height: 1.85;
 }
 
 @utility font-bengali {
-  font-family: var(--font-hind-siliguri), "Noto Sans Bengali", "Kalpurush", sans-serif;
+  font-family: "Bornomala", sans-serif;
+  line-height: 1.7;
 }
 
 /* Subtle Diamond Lattice Pattern (Light Surface) */
@@ -593,7 +641,7 @@ html {
 
 @layer base {
   .font-bornomala {
-    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--active-font-body);
   }
 
   h1.font-bornomala,
@@ -602,11 +650,11 @@ html {
   h4.font-bornomala,
   h5.font-bornomala,
   h6.font-bornomala {
-    font-family: var(--font-cinzel), cursive;
+    font-family: var(--active-font-heading);
   }
 
   .font-ubuntu-sans {
-    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--active-font-body);
   }
 }
 
@@ -872,7 +920,10 @@ html {
 }
 
 /* ==========================================================================
-   RTL / Multilingual Typography Support
+   RTL / Multilingual Typography Support (Strict 4-Font Binding by html[lang])
+   - EN: Headings = Cinzel Decorative | Body = Epilogue
+   - BN: All Text = Bornomala (safe matra clearance)
+   - AR: All Text = Traditional Arabic (safe harakat clearance + RTL)
    ========================================================================== */
 
 @layer base {
@@ -885,6 +936,7 @@ html {
   html[lang="en"] span,
   html[lang="en"] a,
   html[lang="en"] .font-bornomala,
+  html[lang="en"] .font-ubuntu-sans,
   html[data-lang="en"] body,
   html[data-lang="en"] p,
   html[data-lang="en"] button,
@@ -893,8 +945,9 @@ html {
   html[data-lang="en"] select,
   html[data-lang="en"] span,
   html[data-lang="en"] a,
-  html[data-lang="en"] .font-bornomala {
-    font-family: var(--font-epilogue), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  html[data-lang="en"] .font-bornomala,
+  html[data-lang="en"] .font-ubuntu-sans {
+    font-family: var(--font-epilogue), sans-serif;
   }
 
   html[lang="en"] h1,
@@ -903,6 +956,7 @@ html {
   html[lang="en"] h4,
   html[lang="en"] h5,
   html[lang="en"] h6,
+  html[lang="en"] .font-heading,
   html[lang="en"] h1.font-bornomala,
   html[lang="en"] h2.font-bornomala,
   html[lang="en"] h3.font-bornomala,
@@ -915,13 +969,14 @@ html {
   html[data-lang="en"] h4,
   html[data-lang="en"] h5,
   html[data-lang="en"] h6,
+  html[data-lang="en"] .font-heading,
   html[data-lang="en"] h1.font-bornomala,
   html[data-lang="en"] h2.font-bornomala,
   html[data-lang="en"] h3.font-bornomala,
   html[data-lang="en"] h4.font-bornomala,
   html[data-lang="en"] h5.font-bornomala,
   html[data-lang="en"] h6.font-bornomala {
-    font-family: var(--font-cinzel), cursive;
+    font-family: var(--font-cinzel-decorative), serif;
   }
 
   html[lang="en"] :where(h1, h2, h3, h4, h5, h6) span,
@@ -945,7 +1000,9 @@ html {
   html[lang="bn"] h4,
   html[lang="bn"] h5,
   html[lang="bn"] h6,
+  html[lang="bn"] .font-heading,
   html[lang="bn"] .font-bornomala,
+  html[lang="bn"] .font-ubuntu-sans,
   html[data-lang="bn"] body,
   html[data-lang="bn"] p,
   html[data-lang="bn"] button,
@@ -960,8 +1017,68 @@ html {
   html[data-lang="bn"] h4,
   html[data-lang="bn"] h5,
   html[data-lang="bn"] h6,
-  html[data-lang="bn"] .font-bornomala {
-    font-family: var(--font-hind-siliguri), "Noto Sans Bengali", "Kalpurush", sans-serif;
+  html[data-lang="bn"] .font-heading,
+  html[data-lang="bn"] .font-bornomala,
+  html[data-lang="bn"] .font-ubuntu-sans {
+    font-family: "Bornomala", sans-serif;
+  }
+
+  html[lang="bn"] body,
+  html[data-lang="bn"] body {
+    line-height: 1.7;
+  }
+
+  html[lang="bn"] :where(h1, h2, h3, h4, h5, h6, .font-heading),
+  html[data-lang="bn"] :where(h1, h2, h3, h4, h5, h6, .font-heading) {
+    line-height: 1.42;
+    padding-top: 0.1em;
+  }
+
+  /* Bengali Matra Clearance — prevent top matra/diacritic clipping on buttons, pills, badges & modal headers */
+  html[lang="bn"] :where(
+    button,
+    .btn-primary,
+    .btn-accent,
+    .btn-outline,
+    .btn-subtle,
+    .btn-white,
+    .section-pill,
+    .gradient-badge,
+    .policy-badge,
+    .badge-success,
+    .badge-pending,
+    .badge-danger,
+    .badge-teacher,
+    .badge-admin,
+    .badge-superadmin,
+    .badge-active,
+    .badge-suspended,
+    .modal-header h2,
+    .modal-header h3
+  ),
+  html[data-lang="bn"] :where(
+    button,
+    .btn-primary,
+    .btn-accent,
+    .btn-outline,
+    .btn-subtle,
+    .btn-white,
+    .section-pill,
+    .gradient-badge,
+    .policy-badge,
+    .badge-success,
+    .badge-pending,
+    .badge-danger,
+    .badge-teacher,
+    .badge-admin,
+    .badge-superadmin,
+    .badge-active,
+    .badge-suspended,
+    .modal-header h2,
+    .modal-header h3
+  ) {
+    line-height: 1.5;
+    padding-top: max(0.18em, 2px);
   }
 
   html[dir="rtl"] body,
@@ -978,6 +1095,9 @@ html {
   html[dir="rtl"] h4,
   html[dir="rtl"] h5,
   html[dir="rtl"] h6,
+  html[dir="rtl"] .font-heading,
+  html[dir="rtl"] .font-bornomala,
+  html[dir="rtl"] .font-ubuntu-sans,
   html[lang="ar"] body,
   html[lang="ar"] p,
   html[lang="ar"] button,
@@ -992,6 +1112,9 @@ html {
   html[lang="ar"] h4,
   html[lang="ar"] h5,
   html[lang="ar"] h6,
+  html[lang="ar"] .font-heading,
+  html[lang="ar"] .font-bornomala,
+  html[lang="ar"] .font-ubuntu-sans,
   html[data-lang="ar"] body,
   html[data-lang="ar"] p,
   html[data-lang="ar"] button,
@@ -1006,8 +1129,39 @@ html {
   html[data-lang="ar"] h4,
   html[data-lang="ar"] h5,
   html[data-lang="ar"] h6,
-  html[data-lang="ar"] .font-bornomala {
-    font-family: var(--font-cairo), var(--font-reem-kufi), "Noto Sans Arabic", "Amiri", "Traditional Arabic", "Segoe UI", Tahoma, sans-serif;
+  html[data-lang="ar"] .font-heading,
+  html[data-lang="ar"] .font-bornomala,
+  html[data-lang="ar"] .font-ubuntu-sans {
+    font-family: "Traditional Arabic", serif;
+  }
+
+  html[lang="ar"] body,
+  html[data-lang="ar"] body,
+  html[dir="rtl"] body {
+    line-height: 1.85;
+  }
+
+  html[lang="ar"] :where(h1, h2, h3, h4, h5, h6, .font-heading),
+  html[data-lang="ar"] :where(h1, h2, h3, h4, h5, h6, .font-heading),
+  html[dir="rtl"] :where(h1, h2, h3, h4, h5, h6, .font-heading) {
+    line-height: 1.65;
+    padding-top: 0.1em;
+  }
+
+  /* Bilingual English + Arabic Printable Certificate Typography */
+  html[lang] .certificate-print-root,
+  html[lang] .certificate-print-root p,
+  html[lang] .certificate-print-root span,
+  html[lang] .certificate-print-root a {
+    --active-font-body: var(--font-epilogue), sans-serif;
+    --active-font-heading: var(--font-cinzel-decorative), serif;
+    font-family: var(--font-epilogue), sans-serif;
+  }
+
+  html[lang] .certificate-print-root h1,
+  html[lang] .certificate-print-root h2,
+  html[lang] .certificate-print-root h3 {
+    font-family: var(--font-cinzel-decorative), serif;
   }
 }
 

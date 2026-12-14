@@ -37,6 +37,8 @@ import { siteConfig } from "@/config/siteConfig";
 import { validateEmailSyntax } from "@/lib/email-validation";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
+import { resolveCountry, COUNTRIES_LIST } from "@/lib/countries";
 
 const getTodayIso = () => new Date().toISOString().split("T")[0];
 
@@ -423,9 +425,7 @@ function CourseApplyModalContent({
       setStep("otp");
       setOtpCode("");
       setResendSeconds(60);
-      toast.success(
-        resolveApiMessage(data.message, t("admission.otpSentToast"), t)
-      );
+      toast.success(t("admission.otpSentToast"));
       return true;
     } catch {
       toast.error(t("toasts.networkError"));
@@ -441,6 +441,11 @@ function CourseApplyModalContent({
     try {
       const normalizedEmail =
         emailStatus.normalized || studentForm.studentEmail.trim().toLowerCase();
+      const countryMeta = resolveCountry({
+        country: studentForm.country,
+        nationality: studentForm.nationality,
+        phone: studentForm.whatsapp,
+      });
       const res = await fetch(buildApiUrl("/api/course-enrollments"), {
         method: "POST",
         headers: buildClientAuthHeaders(),
@@ -457,7 +462,8 @@ function CourseApplyModalContent({
           courseSlug,
           courseTitle: course.titleBn || course.titleEn || "Course",
           fatherName: studentForm.fatherName.trim(),
-          country: studentForm.country.trim(),
+          country: countryMeta.country || studentForm.country.trim(),
+          countryCode: countryMeta.countryCode,
           whatsapp: studentForm.whatsapp.trim(),
           nationality: studentForm.nationality.trim(),
           dateOfBirth: studentForm.dateOfBirth,
@@ -487,9 +493,7 @@ function CourseApplyModalContent({
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
-        toast.success(
-          resolveApiMessage(data.message, t("admission.submitSuccessToast"), t)
-        );
+        toast.success(t("admission.submitSuccessToast"));
         if (typeof onSuccess === "function") {
           onSuccess(data.enrollment || null);
         }
@@ -1467,12 +1471,21 @@ function CourseApplyModalContent({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
-                      {t("admission.country")}{" "}
-                      <span className="text-rose-500">*</span>
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                        {t("admission.country")}{" "}
+                        <span className="text-rose-500">*</span>
+                      </label>
+                      <CountryFlag
+                        country={studentForm.country}
+                        nationality={studentForm.nationality}
+                        size="sm"
+                        showCode
+                      />
+                    </div>
                     <input
                       type="text"
+                      list="admission-country-list"
                       required
                       value={studentForm.country}
                       onChange={(e) =>
@@ -1484,6 +1497,11 @@ function CourseApplyModalContent({
                       placeholder={t("placeholders.country")}
                       className={inputBaseClass}
                     />
+                    <datalist id="admission-country-list">
+                      {COUNTRIES_LIST.map((c) => (
+                        <option key={c.code} value={c.name} />
+                      ))}
+                    </datalist>
                   </div>
 
                   <div>

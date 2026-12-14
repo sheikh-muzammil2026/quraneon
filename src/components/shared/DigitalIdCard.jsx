@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
+import CountryFlag from "@/components/shared/CountryFlag";
 
 export function buildClientIdCardSerial(user) {
   if (!user) return "QN-ID-0000";
@@ -208,10 +209,18 @@ export default function DigitalIdCard({ user, showControls = true }) {
                   </span>
                 </div>
               )}
-              {user?.country && (
+              {(user?.country || user?.countryCode || user?.nationality) && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500 font-semibold">{t("idCard.countryLabel")}:</span>
-                  <span className="font-semibold text-slate-700 truncate">{user.country}</span>
+                  <CountryFlag
+                    country={user?.country}
+                    countryCode={user?.countryCode}
+                    nationality={user?.nationality}
+                    phone={user?.phone}
+                    showName
+                    size="xs"
+                    className="font-semibold text-slate-700 truncate"
+                  />
                 </div>
               )}
             </div>
@@ -273,7 +282,7 @@ export default function DigitalIdCard({ user, showControls = true }) {
                 <span className="font-bold text-slate-600 mt-1">{t("payroll.officialSeal")}</span>
               </div>
               <div className="space-y-1">
-                <p className="font-serif italic text-xs font-bold text-[#072B66]">
+                <p className="font-heading italic text-xs font-bold text-[#072B66]">
                   {siteConfig.identity.leadership.chairman.nameEn}
                 </p>
                 <div className="border-t border-slate-400 pt-1 font-bold text-slate-600">
