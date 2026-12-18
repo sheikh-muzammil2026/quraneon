@@ -1,143 +1,50 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   GraduationCap,
-  Award,
   ChevronRight,
   Briefcase,
   Users,
-  Sparkles,
-  BookOpen,
-  ShieldCheck,
   ArrowUpRight,
 } from "lucide-react";
-import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
-import { getCourseDepartmentLabel } from "@/lib/localized-content";
-import CountryFlag from "@/components/shared/CountryFlag";
-
-const FACULTY_DEPT_KEY_MAP = {
-  "department of quran studies": "career.deptQuran",
-  "quran studies": "career.deptQuran",
-  "কুরআন শিক্ষা বিভাগ": "career.deptQuran",
-  "department of hadith studies": "career.deptHadith",
-  "hadith studies": "career.deptHadith",
-  "হাদিস বিভাগ": "career.deptHadith",
-  "department of arabic language": "career.deptArabic",
-  "arabic language": "career.deptArabic",
-  "আরবি ভাষা বিভাগ": "career.deptArabic",
-  "department of islamic jurisprudence": "career.deptFiqh",
-  "islamic jurisprudence": "career.deptFiqh",
-  "ইসলামী আইন ও ফিকহ বিভাগ": "career.deptFiqh",
-  "ফিকহ বিভাগ": "career.deptFiqh",
-  "department of islamic studies": "career.deptStudies",
-  "islamic studies": "career.deptStudies",
-  "ইসলামিক স্টাডিজ বিভাগ": "career.deptStudies",
-  "department of research & publications": "career.deptResearch",
-  "research & publications": "career.deptResearch",
-  "গবেষণা ও প্রকাশনা বিভাগ": "career.deptResearch",
-};
-
-function localizeFacultyDepartment(rawDept, lang, t) {
-  const cleaned = String(rawDept || "").trim();
-  if (!cleaned) return "";
-  const mappedKey = FACULTY_DEPT_KEY_MAP[cleaned.toLowerCase()];
-  if (mappedKey) return t(mappedKey);
-  return getCourseDepartmentLabel(cleaned, lang) || cleaned;
-}
-
-function localizeFacultyDesignation(rawDesignation, rawDept, lang, t) {
-  const cleaned = String(rawDesignation || "").trim();
-  const teacherWord = t("common.teacher");
-
-  if (!cleaned) {
-    const localizedDept = localizeFacultyDepartment(rawDept, lang, t);
-    return localizedDept ? `${teacherWord} (${localizedDept})` : t("home.facultyDefaultDesignation");
-  }
-
-  // Handle legacy Bengali "শিক্ষক", "শিক্ষক (...)", English "Teacher (...)", or Arabic "معلم (...)"
-  const bareRoleRe = /^(?:শিক্ষক|teacher|instructor|معلم)$/i;
-  if (bareRoleRe.test(cleaned)) {
-    const localizedDept = localizeFacultyDepartment(rawDept, lang, t);
-    return localizedDept ? `${teacherWord} (${localizedDept})` : teacherWord;
-  }
-
-  const parenMatch = cleaned.match(/^(?:শিক্ষক|teacher|instructor|معلم)\s*\((.+)\)$/i);
-  if (parenMatch) {
-    const innerDept = localizeFacultyDepartment(parenMatch[1], lang, t);
-    return innerDept ? `${teacherWord} (${innerDept})` : teacherWord;
-  }
-
-  return cleaned;
-}
+import TeacherCard from "@/components/public/shared/TeacherCard";
+import TeacherProfileModal from "@/components/public/shared/TeacherProfileModal";
 
 export default function FacultySection({ initialFaculty = [] }) {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
+  const [selectedTeacher, setSelectedTeacher] = useState(null);
 
+  // Strictly real database records only — zero static or hardcoded fallbacks.
   const facultyList = useMemo(() => {
-    if (Array.isArray(initialFaculty) && initialFaculty.length > 0) {
-      return initialFaculty.map((teacher, idx) => {
-        const fallback =
-          siteConfig.faculty?.[idx % (siteConfig.faculty?.length || 1)] || {};
-        const rawDesig = teacher.designation || fallback.designation || "";
-        const parenDeptMatch = String(rawDesig).match(
-          /^(?:শিক্ষক|teacher|instructor|معلم)\s*\((.+)\)$/i
-        );
-        const rawDept =
-          teacher.department ||
-          (parenDeptMatch ? parenDeptMatch[1].trim() : "") ||
-          teacher.teacherCategory ||
-          fallback.department ||
-          "";
-        const localizedDept =
-          localizeFacultyDepartment(rawDept, lang, t) || t("home.facultyDefaultDept");
-        const localizedDesig = localizeFacultyDesignation(rawDesig, rawDept, lang, t);
-
-        return {
-          id: teacher.id || teacher._id || `teacher-${idx}`,
-          name: teacher.name || fallback.name || t("home.facultyDefaultName"),
-          nameEn: teacher.nameEn || fallback.nameEn,
-          designation: localizedDesig,
-          department: localizedDept,
-          qualification:
-            teacher.qualification ||
-            fallback.qualification ||
-            t("home.facultyDefaultQual"),
-          experience:
-            teacher.experience ||
-            fallback.experience ||
-            t("home.facultyDefaultExp"),
-          specialty:
-            teacher.specialty ||
-            fallback.specialty ||
-            t("home.facultyDefaultSpec"),
-          gender: teacher.gender || fallback.gender || "male",
-          image: teacher.image || teacher.avatar || fallback.image || "",
-          country: teacher.country || "",
-          countryCode: teacher.countryCode || "",
-          nationality: teacher.nationality || "",
-        };
-      });
+    if (!Array.isArray(initialFaculty) || initialFaculty.length === 0) {
+      return [];
     }
-    return siteConfig.faculty || [];
-  }, [initialFaculty, lang, t]);
+    return initialFaculty
+      .filter((teacher) => teacher && String(teacher.name || "").trim() !== "")
+      .map((teacher, idx) => ({
+        ...teacher,
+        id: teacher.id || teacher._id || `teacher-${idx}`,
+      }));
+  }, [initialFaculty]);
+
+  const useMarquee = facultyList.length >= 4;
 
   const loopTrack = useMemo(() => {
-    if (!facultyList || facultyList.length === 0) return [];
-    let base = [...facultyList];
-    while (base.length < 6) {
-      base = [...base, ...facultyList];
-    }
-    return [...base, ...base];
-  }, [facultyList]);
+    if (!useMarquee) return facultyList;
+    return [...facultyList, ...facultyList];
+  }, [facultyList, useMarquee]);
 
   const animationDuration = useMemo(() => {
-    const count = Math.max(loopTrack.length / 2, 4);
-    return `${count * 5.5}s`;
-  }, [loopTrack.length]);
+    const count = Math.max(facultyList.length, 4);
+    return `${count * 6}s`;
+  }, [facultyList.length]);
+
+  if (facultyList.length === 0) {
+    return null;
+  }
 
   return (
     <section className="relative overflow-hidden py-16 sm:py-20 bg-gradient-to-b from-white via-[#F4F9FF] to-white dark:from-[#081226] dark:via-[#0B1730] dark:to-[#081226] border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] font-bornomala transition-colors duration-200">
@@ -200,121 +107,52 @@ export default function FacultySection({ initialFaculty = [] }) {
         </div>
       </div>
 
-      {/* INFINITE MARQUEE TRACK (dir="ltr" keeps horizontal marquee math stable in Arabic RTL too) */}
-      <div
-        dir="ltr"
-        className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-10"
-      >
-        <div className="faculty-marquee-wrapper relative overflow-hidden py-3">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-gradient-to-r from-[#F8FBFF] via-[#F8FBFF]/80 dark:from-[#0B1730] dark:via-[#0B1730]/80 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-gradient-to-l from-[#F8FBFF] via-[#F8FBFF]/80 dark:from-[#0B1730] dark:via-[#0B1730]/80 to-transparent"
-          />
+      {/* Cards Grid (1-3 teachers) or Smooth Infinite Marquee (4+ teachers) */}
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-10">
+        {useMarquee ? (
+          <div dir="ltr" className="faculty-marquee-wrapper relative overflow-hidden py-3">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-gradient-to-r from-[#F8FBFF] via-[#F8FBFF]/80 dark:from-[#0B1730] dark:via-[#0B1730]/80 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-gradient-to-l from-[#F8FBFF] via-[#F8FBFF]/80 dark:from-[#0B1730] dark:via-[#0B1730]/80 to-transparent"
+            />
 
+            <div
+              className="animate-faculty-marquee gap-6"
+              style={{ "--marquee-duration": animationDuration }}
+            >
+              {loopTrack.map((faculty, idx) => (
+                <TeacherCard
+                  key={`${faculty.id}-${idx}`}
+                  teacher={faculty}
+                  onViewProfile={setSelectedTeacher}
+                  className="w-[290px] sm:w-[315px] shrink-0"
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
           <div
-            className="animate-faculty-marquee gap-6"
-            style={{ "--marquee-duration": animationDuration }}
+            className={`grid gap-6 justify-center ${
+              facultyList.length === 1
+                ? "grid-cols-1 max-w-sm mx-auto"
+                : facultyList.length === 2
+                ? "grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto"
+                : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+            }`}
           >
-            {loopTrack.map((faculty, idx) => (
-              <article
-                key={`${faculty.id}-${idx}`}
-                className="w-[275px] sm:w-[300px] shrink-0 rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] overflow-hidden shadow-[0_14px_32px_-14px_rgba(13,71,161,0.12)] dark:shadow-black/30 hover:border-[#2196F3] dark:hover:border-[#42A5F5] hover:shadow-[0_20px_40px_-14px_rgba(33,150,243,0.24)] transition-all duration-300 flex flex-col justify-between group hover:-translate-y-1.5"
-              >
-                <div>
-                  <div className="h-14 bg-gradient-to-r from-[#0D47A1] via-[#1565C0] to-[#2196F3] relative overflow-hidden">
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 opacity-20 bg-lattice"
-                    />
-                    {(faculty.country || faculty.countryCode || faculty.nationality) && (
-                      <div className="absolute top-2.5 left-3 z-10">
-                        <CountryFlag
-                          country={faculty.country}
-                          countryCode={faculty.countryCode}
-                          nationality={faculty.nationality}
-                          showName
-                          size="xs"
-                          variant="pill"
-                          className="bg-white/95 dark:bg-[#0B1730]/90 border-white/40 dark:border-[#244785] shadow-2xs max-w-[120px]"
-                        />
-                      </div>
-                    )}
-                    <span className="absolute top-2.5 right-3 text-[10px] font-bold text-white/90 bg-white/15 backdrop-blur-xs px-2.5 py-0.5 rounded-full">
-                      {faculty.experience}
-                    </span>
-                  </div>
-
-                  <div className="px-5 pb-5 text-center -mt-11 relative">
-                    <div className="relative w-22 h-22 mx-auto mb-3">
-                      {faculty.image ? (
-                        <img
-                          src={faculty.image}
-                          alt={faculty.name}
-                          className="w-22 h-22 rounded-2xl object-cover bg-[#E3F2FD] dark:bg-[#162C54] ring-4 ring-white dark:ring-[#0F1F3D] border-2 border-[#2196F3] shadow-md group-hover:scale-105 transition duration-300"
-                        />
-                      ) : (
-                        <div className="w-22 h-22 rounded-2xl bg-gradient-to-br from-[#0D47A1] to-[#2196F3] text-white ring-4 ring-white dark:ring-[#0F1F3D] border-2 border-[#90CAF9] shadow-md flex items-center justify-center text-2xl font-black">
-                          {(faculty.name || "T").trim().charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                      {faculty.gender === "female" ? (
-                        <span
-                          className="absolute -bottom-1.5 -right-1.5 bg-pink-600 text-white p-1.5 rounded-xl shadow-sm ring-2 ring-white dark:ring-[#0F1F3D]"
-                          title={t("home.femaleTeacherTitle")}
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                        </span>
-                      ) : (
-                        <span
-                          className="absolute -bottom-1.5 -right-1.5 bg-[#0D47A1] text-white p-1.5 rounded-xl shadow-sm ring-2 ring-white dark:ring-[#0F1F3D]"
-                          title={t("home.maleTeacherTitle")}
-                        >
-                          <Award className="w-3.5 h-3.5" />
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="text-base sm:text-[17px] font-extrabold text-[#0D47A1] dark:text-white group-hover:text-[#2196F3] dark:group-hover:text-[#64B5F6] transition-colors leading-snug line-clamp-1">
-                      {faculty.name}
-                    </h3>
-                    {faculty.nameEn && (
-                      <p className="text-[11px] text-slate-400 font-ubuntu-sans mt-0.5 line-clamp-1">
-                        {faculty.nameEn}
-                      </p>
-                    )}
-
-                    <div className="mt-2.5 space-y-1">
-                      <span className="text-[10px] font-bold text-[#0D47A1] dark:text-[#90CAF9] bg-[#E3F2FD] dark:bg-[#162C54] border border-[#90CAF9]/70 dark:border-[#244785] px-3 py-0.5 rounded-full inline-block">
-                        {faculty.designation}
-                      </span>
-                      <p className="text-[11px] font-semibold text-[#2196F3] dark:text-[#64B5F6]">
-                        {faculty.department}
-                      </p>
-                    </div>
-
-                    <div className="bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/40 dark:border-[#1E3A6D] rounded-xl p-3 text-left mt-3.5">
-                      <div className="flex items-start gap-2 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                        <BookOpen className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6] shrink-0 mt-0.5" />
-                        <span className="line-clamp-2">
-                          {faculty.qualification}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-5 py-3 bg-[#F8FBFF] dark:bg-[#13264A] border-t border-slate-100 dark:border-[#1E3A6D] flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
-                  <Sparkles className="w-3.5 h-3.5 text-[#2196F3] dark:text-[#64B5F6] shrink-0" />
-                  <span className="truncate">{faculty.specialty}</span>
-                </div>
-              </article>
+            {facultyList.map((faculty) => (
+              <TeacherCard
+                key={faculty.id}
+                teacher={faculty}
+                onViewProfile={setSelectedTeacher}
+              />
             ))}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Bottom Architectural CTA Banner */}
@@ -350,6 +188,13 @@ export default function FacultySection({ initialFaculty = [] }) {
           </div>
         </div>
       </div>
+
+      {/* Public Teacher Profile Modal */}
+      <TeacherProfileModal
+        teacher={selectedTeacher}
+        isOpen={Boolean(selectedTeacher)}
+        onClose={() => setSelectedTeacher(null)}
+      />
     </section>
   );
 }

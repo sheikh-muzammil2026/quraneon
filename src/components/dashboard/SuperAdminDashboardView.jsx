@@ -363,7 +363,7 @@ export default function SuperAdminDashboardView({
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Link
-                href="/dashboard/admin/course-enrollments"
+                href="/dashboard/admin/academics/students-management/admissions"
                 className="p-4 rounded-xl border border-slate-200 dark:border-[#1E3A6D] bg-white dark:bg-[#13264A] hover:border-[#2196F3] hover:bg-[#E3F2FD]/40 dark:hover:bg-[#162C54] transition group"
               >
                 <div className="flex items-center gap-3">
@@ -382,7 +382,7 @@ export default function SuperAdminDashboardView({
               </Link>
 
               <Link
-                href="/dashboard/admin/teacher-applications"
+                href="/dashboard/admin/academics/teachers-management/applications"
                 className="p-4 rounded-xl border border-slate-200 dark:border-[#1E3A6D] bg-white dark:bg-[#13264A] hover:border-[#2196F3] hover:bg-[#E3F2FD]/40 dark:hover:bg-[#162C54] transition group"
               >
                 <div className="flex items-center gap-3">

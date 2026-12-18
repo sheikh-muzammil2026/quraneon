@@ -4,8 +4,8 @@ const TAB_TO_ROUTE = {
   overview: "/dashboard/admin/overview",
   courses: "/dashboard/admin/overview",
   users: "/dashboard/admin/users",
-  attendance: "/dashboard/admin/teachers-management/attendance",
-  leaves: "/dashboard/admin/teachers-management/leaves",
+  attendance: "/dashboard/admin/academics/teachers-management/attendance",
+  leaves: "/dashboard/admin/academics/teachers-management/leaves",
 };
 
 export default async function AdminRedirectPage({ searchParams }) {

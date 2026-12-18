@@ -41,8 +41,8 @@ export async function deleteUserAction(userId) {
 
   revalidateTag(CACHE_TAGS.FACULTY, "max");
   revalidatePath("/dashboard/admin");
-  revalidatePath("/dashboard/admin/students-management");
-  revalidatePath("/dashboard/admin/teachers-management");
+  revalidatePath("/dashboard/admin/academics/students-management");
+  revalidatePath("/dashboard/admin/academics/teachers-management");
   revalidatePath("/dashboard/super-admin");
 
   return {

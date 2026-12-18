@@ -27,10 +27,15 @@ import {
   CalendarCheck2,
   AlertCircle,
   Globe2,
+  GraduationCap,
+  Tag,
+  Languages,
+  BookOpen,
 } from "lucide-react";
 import { setCurrentUser } from "@/lib/store";
 import { siteConfig } from "@/config/siteConfig";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import { useLanguage } from "@/context/LanguageContext";
 import OnlineStatusDot from "@/components/shared/OnlineStatusDot";
 import CountryFlag from "@/components/shared/CountryFlag";
@@ -62,6 +67,29 @@ export default function ProfileSettingsView({
     guardianEmailRouting: seedUser?.guardianEmailRouting || "both",
   });
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // 1a. Teacher Academic & Public Card Self-Edit State
+  const isTeacherRole =
+    String(seedUser?.role || currentUserData?.role || "").toLowerCase() === "teacher";
+  const [teacherCardForm, setTeacherCardForm] = useState(() => ({
+    currentUniversity: seedUser?.currentUniversity || seedUser?.university || "",
+    institutionAttended: seedUser?.institutionAttended || "",
+    qualification: seedUser?.qualification || "",
+    fieldOfStudy: seedUser?.fieldOfStudy || "",
+    experience: seedUser?.experience || "",
+    subjectsText: Array.isArray(seedUser?.subjects)
+      ? seedUser.subjects.join(", ")
+      : typeof seedUser?.subjects === "string"
+        ? seedUser.subjects
+        : "",
+    languagesText: Array.isArray(seedUser?.languages)
+      ? seedUser.languages.join(", ")
+      : typeof seedUser?.languages === "string"
+        ? seedUser.languages
+        : "",
+    bio: seedUser?.bio || "",
+  }));
+  const [savingTeacherCard, setSavingTeacherCard] = useState(false);
 
   // 1b. Payment Receiving Details State (Teacher / Admin / Super Admin)
   const isStaffPaymentRole = ["teacher", "admin", "super_admin"].includes(
@@ -178,6 +206,7 @@ export default function ProfileSettingsView({
       setAvatarPreview(imageUrl);
       setCurrentUserData(updateData.user);
       setCurrentUser(updateData.user);
+      if (isTeacherRole) triggerClientTagRevalidation(["faculty"]);
       toast.success(t("profile.avatarUpdatedToast"));
     } catch (err) {
       console.error("Avatar update error:", err);
@@ -226,6 +255,7 @@ export default function ProfileSettingsView({
       if (res.ok && data.success) {
         setCurrentUserData(data.user);
         setCurrentUser(data.user);
+        if (isTeacherRole) triggerClientTagRevalidation(["faculty"]);
         toast.success(t("profile.profileUpdatedToast"));
       } else {
         toast.error(resolveApiMessage(data.message, t("profile.errProfileUpdate"), t));
@@ -235,6 +265,72 @@ export default function ProfileSettingsView({
       toast.error(t("toasts.networkError"));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  // Handler: Save Teacher Academic & Public Card Profile (Authenticated Teacher Self-Edit)
+  const handleSaveTeacherCard = async (e) => {
+    e.preventDefault();
+    setSavingTeacherCard(true);
+    try {
+      const subjects = Array.from(
+        new Set(
+          String(teacherCardForm.subjectsText || "")
+            .split(/[,;\n]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      );
+      const languages = Array.from(
+        new Set(
+          String(teacherCardForm.languagesText || "")
+            .split(/[,;\n]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      );
+
+      const res = await fetch(buildApiUrl("/api/teacher/profile"), {
+        method: "PATCH",
+        headers: buildClientAuthHeaders(),
+        body: JSON.stringify({
+          currentUniversity: teacherCardForm.currentUniversity.trim(),
+          institutionAttended: teacherCardForm.institutionAttended.trim(),
+          qualification: teacherCardForm.qualification.trim(),
+          fieldOfStudy: teacherCardForm.fieldOfStudy.trim(),
+          experience: teacherCardForm.experience.trim(),
+          subjects,
+          languages,
+          bio: teacherCardForm.bio.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data.success) {
+        triggerClientTagRevalidation(["faculty"]);
+        setCurrentUserData((prev) => ({
+          ...prev,
+          ...(data.user || {}),
+        }));
+        setFormData((prev) => ({
+          ...prev,
+          bio: teacherCardForm.bio.trim(),
+        }));
+        if (data.user) {
+          setCurrentUser({
+            ...currentUserData,
+            ...data.user,
+          });
+        }
+        toast.success(t("profile.teacherCardSavedToast"));
+      } else {
+        toast.error(resolveApiMessage(data.message, t("profile.errProfileUpdate"), t));
+      }
+    } catch (err) {
+      console.error("Save teacher card profile error:", err);
+      toast.error(t("toasts.networkError"));
+    } finally {
+      setSavingTeacherCard(false);
     }
   };
 
@@ -867,6 +963,219 @@ export default function ProfileSettingsView({
               </button>
             </div>
           </form>
+
+          {/* Teacher Academic & Public Card Self-Edit Section — Approved Teachers Only */}
+          {isTeacherRole && (
+            <form
+              onSubmit={handleSaveTeacherCard}
+              className="mt-6 rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/80 dark:border-[#1E3A6D] shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] overflow-hidden"
+            >
+              <div className="relative overflow-hidden bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1976D2] px-6 py-5 text-white">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-lattice-dark opacity-70"
+                />
+                <div className="relative z-10 space-y-1">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-0.5 text-[10px] font-bold text-[#E3F2FD]">
+                    <GraduationCap className="w-3 h-3 text-[#90CAF9]" />
+                    <span>{t("profile.teacherCardBadge")}</span>
+                  </span>
+                  <h3 className="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+                    <Landmark className="w-5 h-5 text-[#90CAF9]" />
+                    <span>{t("profile.teacherCardHeading")}</span>
+                  </h3>
+                  <p className="text-xs text-[#E3F2FD]/85">
+                    {t("profile.teacherCardSub")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-5 text-xs">
+                {currentUserData?.displayInstitution && (
+                  <div className="rounded-2xl bg-[#E3F2FD]/65 dark:bg-[#162C54] border border-[#2196F3]/40 dark:border-[#244785] px-4 py-3 flex items-start gap-2.5">
+                    <Landmark className="w-4 h-4 text-[#0D47A1] dark:text-[#64B5F6] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                        {t("profile.teacherPinnedInstNotice")}{" "}
+                        <span className="text-[#072B66] dark:text-white font-extrabold">
+                          {currentUserData.displayInstitution}
+                        </span>
+                      </p>
+                      <p className="text-[10px] text-slate-600 dark:text-slate-300">
+                        {t("profile.teacherPinnedInstNote")}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                      {t("teachersMgmt.currentUniversityLabel")}
+                    </label>
+                    <input
+                      type="text"
+                      value={teacherCardForm.currentUniversity}
+                      onChange={(e) =>
+                        setTeacherCardForm({
+                          ...teacherCardForm,
+                          currentUniversity: e.target.value,
+                        })
+                      }
+                      placeholder={t("teachersMgmt.currentUniversityPlaceholder")}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#E3F2FD]/20 dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                      {t("teachersMgmt.institutionAttendedLabel")}
+                    </label>
+                    <input
+                      type="text"
+                      value={teacherCardForm.institutionAttended}
+                      onChange={(e) =>
+                        setTeacherCardForm({
+                          ...teacherCardForm,
+                          institutionAttended: e.target.value,
+                        })
+                      }
+                      placeholder={t("teachersMgmt.institutionAttendedPlaceholder")}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#E3F2FD]/20 dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                      {t("teachersMgmt.qualificationLabel")}
+                    </label>
+                    <input
+                      type="text"
+                      value={teacherCardForm.qualification}
+                      onChange={(e) =>
+                        setTeacherCardForm({
+                          ...teacherCardForm,
+                          qualification: e.target.value,
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#E3F2FD]/20 dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1.5">
+                      {t("teachersMgmt.experienceLabel")}
+                    </label>
+                    <input
+                      type="text"
+                      value={teacherCardForm.experience}
+                      onChange={(e) =>
+                        setTeacherCardForm({
+                          ...teacherCardForm,
+                          experience: e.target.value,
+                        })
+                      }
+                      placeholder={t("teachersMgmt.experiencePlaceholder")}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#E3F2FD]/20 dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-[#2196F3]" />
+                    <span>{t("teachersMgmt.subjectsLabel")}</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={teacherCardForm.subjectsText}
+                    onChange={(e) =>
+                      setTeacherCardForm({
+                        ...teacherCardForm,
+                        subjectsText: e.target.value,
+                      })
+                    }
+                    placeholder={t("teachersMgmt.subjectsPlaceholder")}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#E3F2FD]/20 dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
+                  />
+                  {teacherCardForm.subjectsText.trim() && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {Array.from(
+                        new Set(
+                          teacherCardForm.subjectsText
+                            .split(/[,;\n]+/)
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                        )
+                      ).map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/60 dark:border-[#244785]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
+                    <Languages className="w-3.5 h-3.5 text-[#2196F3]" />
+                    <span>{t("teachersMgmt.languagesLabel")}</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={teacherCardForm.languagesText}
+                    onChange={(e) =>
+                      setTeacherCardForm({
+                        ...teacherCardForm,
+                        languagesText: e.target.value,
+                      })
+                    }
+                    placeholder={t("teachersMgmt.languagesPlaceholder")}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#E3F2FD]/20 dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-[#2196F3]" />
+                    <span>{t("teachersMgmt.bioLabel")}</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={teacherCardForm.bio}
+                    onChange={(e) =>
+                      setTeacherCardForm({ ...teacherCardForm, bio: e.target.value })
+                    }
+                    placeholder={t("teachersMgmt.bioPlaceholder")}
+                    className="w-full p-3 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#E3F2FD]/20 dark:bg-[#13264A] text-slate-800 dark:text-white focus:outline-hidden focus:border-[#2196F3]"
+                  />
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={savingTeacherCard}
+                    className="btn-primary py-2.5 px-6 text-xs font-bold"
+                  >
+                    {savingTeacherCard ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>{t("common.saving")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{t("profile.saveTeacherCardBtn")}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
 
           {/* Payment Receiving Details Section — Teacher & Admin Profiles Only */}
           {isStaffPaymentRole && (

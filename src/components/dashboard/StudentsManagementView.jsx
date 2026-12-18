@@ -414,7 +414,14 @@ export default function StudentsManagementView({
             </Link>
             <span>/</span>
             <Link
-              href="/dashboard/admin/students-management/directory"
+              href="/dashboard/admin/academics"
+              className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
+            >
+              {t("sidebar.academicsMgmt")}
+            </Link>
+            <span>/</span>
+            <Link
+              href="/dashboard/admin/academics/students-management/directory"
               className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
             >
               {t("sidebar.studentsMgmt")}
@@ -533,7 +540,7 @@ export default function StudentsManagementView({
                 </span>
               </span>
               <Link
-                href="/dashboard/admin/students-management/status"
+                href="/dashboard/admin/academics/students-management/status"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3F2FD] dark:bg-[#162C54] hover:bg-[#0D47A1] dark:hover:bg-[#2196F3] text-[#0D47A1] dark:text-[#90CAF9] hover:text-white text-xs font-bold transition"
               >
                 <UserX className="w-3.5 h-3.5" />

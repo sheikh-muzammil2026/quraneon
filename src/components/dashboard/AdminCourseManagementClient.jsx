@@ -70,7 +70,7 @@ export default function AdminCourseManagementClient({
     if (status && status !== "all") params.set("status", status);
     if (search && search.trim()) params.set("search", search.trim());
     const qs = params.toString();
-    return `/dashboard/admin/course-management${qs ? `?${qs}` : ""}`;
+    return `/dashboard/admin/academics/course-management${qs ? `?${qs}` : ""}`;
   };
 
   const handleSearchSubmit = (e) => {

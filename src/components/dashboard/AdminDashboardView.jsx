@@ -393,7 +393,7 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          <Link href="/dashboard/admin/course-enrollments" className="btn-primary self-start">
+          <Link href="/dashboard/admin/academics/students-management/admissions" className="btn-primary self-start">
             <span>{t("admin.viewEnrollListBtn")}</span>
             <ChevronRight className="w-4 h-4 rtl:rotate-180" />
           </Link>
@@ -422,7 +422,7 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          <Link href="/dashboard/admin/teacher-applications" className="btn-accent self-start">
+          <Link href="/dashboard/admin/academics/teachers-management/applications" className="btn-accent self-start">
             <span>{t("admin.viewTeacherAppsBtn")}</span>
             <ChevronRight className="w-4 h-4 rtl:rotate-180" />
           </Link>
@@ -531,7 +531,7 @@ export default function AdminDashboardView({
             </h2>
             <div className="flex items-center gap-2">
               <Link
-                href="/dashboard/admin/course-management"
+                href="/dashboard/admin/academics/course-management"
                 className="btn-primary py-1.5 px-3 text-xs flex items-center gap-1 shadow-2xs"
               >
                 <BookOpen className="w-3.5 h-3.5" />

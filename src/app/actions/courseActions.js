@@ -32,7 +32,7 @@ function revalidateAllCourseRoutes(slug) {
   if (slug) {
     revalidatePath(`/courses/${slug}`);
   }
-  revalidatePath("/dashboard/admin/course-management");
+  revalidatePath("/dashboard/admin/academics/course-management");
   revalidatePath("/dashboard/admin");
   revalidatePath("/dashboard/teacher");
 }

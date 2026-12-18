@@ -20,6 +20,7 @@ import { getCurrentUser, logoutUser, initStore } from "@/lib/store";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import LinkPendingIndicator from "@/components/shared/LinkPendingIndicator";
+import ThemeLangControls from "@/components/shared/ThemeLangControls";
 import Image from "next/image";
 
 const LANGUAGES = [
@@ -103,9 +104,10 @@ export default function Navbar() {
   // 4-Link Navbar 
   const navLinks = [
     {
-      key: "courses",
-      name: t("nav.courses"),
+      key: "academics",
+      name: t("nav.academics"),
       href: "/courses",
+      activePaths: ["/courses", "/career"],
       sections: [
         { label: t("navDropdown.coursesAll"), href: "/courses#all-courses" },
         { label: t("navDropdown.coursesQuranHifz"), href: "/courses?dept=quran-hifz#all-courses" },
@@ -114,6 +116,7 @@ export default function Navbar() {
         { label: t("navDropdown.coursesIslamicStudies"), href: "/courses?dept=islamic-studies#all-courses" },
         { label: t("navDropdown.coursesMethodology"), href: "/courses#teaching-methodology" },
         { label: t("navDropdown.coursesAdmissionPolicy"), href: "/policies#admission" },
+        { label: t("navDropdown.academicsTeacherApplication"), href: "/career" },
       ],
     },
     {
@@ -122,10 +125,10 @@ export default function Navbar() {
       href: "/about",
       sections: [
         { label: t("navDropdown.aboutIntro"), href: "/about#introduction" },
+        { label: t("navDropdown.aboutLeadership"), href: "/about#leadership" },
         { label: t("navDropdown.aboutVisionMission"), href: "/about#vision-mission" },
         { label: t("navDropdown.aboutCoreValues"), href: "/about#core-values" },
         { label: t("navDropdown.aboutRoadmap"), href: "/about#roadmap" },
-        { label: t("nav.career"), href: "/career" },
       ],
     },
     {
@@ -221,7 +224,11 @@ export default function Navbar() {
             {navLinks.map((link) => {
               const isActive =
                 pathname === link.href ||
-                (link.href !== "/" && pathname?.startsWith(`${link.href}/`));
+                (link.href !== "/" && pathname?.startsWith(`${link.href}/`)) ||
+                (Array.isArray(link.activePaths) &&
+                  link.activePaths.some(
+                    (p) => pathname === p || pathname?.startsWith(`${p}/`)
+                  ));
               const isDropdownOpen = openDropdownKey === link.key;
               const hasSections = Array.isArray(link.sections) && link.sections.length > 0;
 
@@ -398,8 +405,13 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile / Tablet Controls */}
-          <div className="flex items-center gap-2 lg:hidden">
+          {/* Mobile-Only (< md) Controls: Language Switcher + Light/Dark Toggle ONLY */}
+          <div className="flex items-center md:hidden shrink-0">
+            <ThemeLangControls compact showGlobeIcon={false} />
+          </div>
+
+          {/* Tablet Controls (md to < lg — Desktop & Tablet unchanged) */}
+          <div className="hidden md:flex items-center gap-2 lg:hidden">
             {user ? (
               <Link
                 href={getDashboardLink()}
@@ -434,15 +446,19 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu with Expandable Section Accordions */}
+        {/* Tablet Dropdown Menu (md to < lg; mobile < md uses BottomNavbar) */}
         {isOpen && (
-          <div className="lg:hidden border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 mt-3 pt-3 pb-4 space-y-1.5 max-h-[75vh] overflow-y-auto">
+          <div className="hidden md:block lg:hidden border-t border-[#90CAF9]/50 dark:border-[#90CAF9]/20 mt-3 pt-3 pb-4 space-y-1.5 max-h-[75vh] overflow-y-auto">
             {navLinks.map((link) => {
               const isExpanded = mobileExpandedKey === link.key;
               const hasSections = Array.isArray(link.sections) && link.sections.length > 0;
               const isActive =
                 pathname === link.href ||
-                (link.href !== "/" && pathname?.startsWith(`${link.href}/`));
+                (link.href !== "/" && pathname?.startsWith(`${link.href}/`)) ||
+                (Array.isArray(link.activePaths) &&
+                  link.activePaths.some(
+                    (p) => pathname === p || pathname?.startsWith(`${p}/`)
+                  ));
 
               return (
                 <div key={link.key} className="space-y-1">

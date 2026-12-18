@@ -25,11 +25,18 @@ import {
   UserX,
   ShieldAlert,
   Loader2,
+  Pencil,
+  Landmark,
+  Tag,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { resolveApiMessage } from "@/lib/toast-utils";
 import { buildApiUrl, buildClientAuthHeaders } from "@/lib/api-client";
+import { triggerClientTagRevalidation } from "@/lib/client-cache";
 import TeacherCvModal from "@/components/dashboard/TeacherCvModal";
+import AdminTeacherEditModal, {
+  FEATURED_INSTITUTIONS,
+} from "@/components/dashboard/AdminTeacherEditModal";
 import LeavePolicyManagerClient from "@/components/dashboard/LeavePolicyManagerClient";
 import { normalizeLeavePolicy } from "@/lib/leave-policy-defaults";
 import { useLanguage } from "@/context/LanguageContext";
@@ -80,9 +87,13 @@ export default function TeachersManagementView({
   const [selectedApp, setSelectedApp] = useState(null);
   const [selectedTeacherUser, setSelectedTeacherUser] = useState(null);
   const [approvingApp, setApprovingApp] = useState(null);
-  const [approveCategory, setApproveCategory] = useState("Hifz");
+  const [approveCategory, setApproveCategory] = useState("General");
   const [approveHourlyRate, setApproveHourlyRate] = useState("500");
   const [approveCurrency, setApproveCurrency] = useState("BDT");
+  const [approveDisplayInstitution, setApproveDisplayInstitution] = useState("");
+  const [approveSubjectsText, setApproveSubjectsText] = useState("");
+  const [approveBio, setApproveBio] = useState("");
+  const [editingTarget, setEditingTarget] = useState(null); // { mode: "teacher"|"application", record }
   const [rejectingApp, setRejectingApp] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
   const [processingAppId, setProcessingAppId] = useState(null);
@@ -273,6 +284,16 @@ export default function TeachersManagementView({
     setApproveCategory(appObj.teacherCategory || guessedCat);
     setApproveHourlyRate(appObj.hourlyRate !== undefined ? String(appObj.hourlyRate) : "500");
     setApproveCurrency(appObj.rateCurrency || "BDT");
+    setApproveDisplayInstitution(
+      appObj.displayInstitution ||
+        appObj.currentUniversity ||
+        appObj.institutionAttended ||
+        ""
+    );
+    setApproveSubjectsText(
+      Array.isArray(appObj.subjects) ? appObj.subjects.join(", ") : ""
+    );
+    setApproveBio(appObj.bio || "");
     setApprovingApp(appObj);
   };
 
@@ -287,6 +308,12 @@ export default function TeachersManagementView({
               teacherCategory: compensation.teacherCategory,
               hourlyRate: Number(compensation.hourlyRate || 0),
               rateCurrency: compensation.rateCurrency || "BDT",
+              displayInstitution: String(compensation.displayInstitution || "").trim(),
+              subjects: String(compensation.subjectsText || "")
+                .split(/[,;\n]+/)
+                .map((s) => s.trim())
+                .filter(Boolean),
+              bio: String(compensation.bio || "").trim(),
             }
           : {}),
       };
@@ -297,6 +324,7 @@ export default function TeachersManagementView({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
+        triggerClientTagRevalidation(["faculty"]);
         toast.success(resolveApiMessage(data.message, t("teachersMgmt.appApprovedToast"), t));
         setApplications((prev) =>
           prev.map((a) =>
@@ -308,6 +336,9 @@ export default function TeachersManagementView({
                   teacherCategory: data.teacherCategory || compensation?.teacherCategory || a.teacherCategory,
                   hourlyRate: data.hourlyRate ?? (compensation ? Number(compensation.hourlyRate || 0) : a.hourlyRate),
                   rateCurrency: data.rateCurrency || compensation?.rateCurrency || a.rateCurrency,
+                  displayInstitution: data.displayInstitution ?? compensation?.displayInstitution ?? a.displayInstitution,
+                  subjects: data.subjects ?? a.subjects,
+                  bio: data.bio ?? compensation?.bio ?? a.bio,
                   approvedAt: data.approvedAt || new Date().toISOString(),
                 }
               : a
@@ -321,6 +352,9 @@ export default function TeachersManagementView({
             teacherCategory: data.teacherCategory || compensation?.teacherCategory || prev?.teacherCategory,
             hourlyRate: data.hourlyRate ?? (compensation ? Number(compensation.hourlyRate || 0) : prev?.hourlyRate),
             rateCurrency: data.rateCurrency || compensation?.rateCurrency || prev?.rateCurrency,
+            displayInstitution: data.displayInstitution ?? compensation?.displayInstitution ?? prev?.displayInstitution,
+            subjects: data.subjects ?? prev?.subjects,
+            bio: data.bio ?? compensation?.bio ?? prev?.bio,
             approvedAt: data.approvedAt || new Date().toISOString(),
           }));
         }
@@ -505,7 +539,14 @@ export default function TeachersManagementView({
             </Link>
             <span>/</span>
             <Link
-              href="/dashboard/admin/teachers-management/directory"
+              href="/dashboard/admin/academics"
+              className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
+            >
+              {t("sidebar.academicsMgmt")}
+            </Link>
+            <span>/</span>
+            <Link
+              href="/dashboard/admin/academics/teachers-management/directory"
               className="text-[#2196F3] dark:text-[#64B5F6] hover:underline"
             >
               {t("sidebar.teachersMgmt")}
@@ -727,8 +768,20 @@ export default function TeachersManagementView({
                         <td className="p-3 text-slate-600 dark:text-slate-300" dir="ltr">
                           {teacher.phone || t("studentsMgmt.noInfo")}
                         </td>
-                        <td className="p-3 text-slate-600 dark:text-slate-300 max-w-xs truncate">
-                          {teacher.qualification || t("teachersMgmt.defaultQualification")}
+                        <td className="p-3 text-slate-600 dark:text-slate-300 max-w-xs">
+                          <span className="block truncate">
+                            {teacher.qualification || t("teachersMgmt.notProvided")}
+                          </span>
+                          {(teacher.displayInstitution || teacher.currentUniversity || teacher.institutionAttended) && (
+                            <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E3F2FD] dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9] border border-[#90CAF9]/60 dark:border-[#244785] max-w-[210px] truncate">
+                              <Landmark className="w-2.5 h-2.5 shrink-0 text-[#2196F3]" />
+                              <span className="truncate">
+                                {teacher.displayInstitution ||
+                                  teacher.currentUniversity ||
+                                  teacher.institutionAttended}
+                              </span>
+                            </span>
+                          )}
                         </td>
                         <td className="p-3">
                           <span
@@ -759,6 +812,17 @@ export default function TeachersManagementView({
                               title={t("teachersMgmt.viewCvTitle")}
                             >
                               <Eye className="w-4 h-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingTarget({ mode: "teacher", record: teacher })
+                              }
+                              className="p-1.5 text-[#2196F3] dark:text-[#64B5F6] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                              title={t("teachersMgmt.editTeacherBtn")}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
                             </button>
 
                             <button
@@ -1003,6 +1067,17 @@ export default function TeachersManagementView({
                               title={t("teachersMgmt.viewFullCvTitle")}
                             >
                               <Eye className="w-4 h-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingTarget({ mode: "application", record: app })
+                              }
+                              className="p-1.5 text-[#2196F3] dark:text-[#64B5F6] hover:bg-[#E3F2FD] dark:hover:bg-[#162C54] rounded-lg transition cursor-pointer"
+                              title={t("teachersMgmt.editAppBtn")}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
                             </button>
 
                             {isPending && (
@@ -1369,17 +1444,17 @@ export default function TeachersManagementView({
         processingId={processingAppId}
       />
 
-      {/* MODAL: Approve Teacher & Set Category / Hourly Rate */}
+      {/* MODAL: Approve Teacher & Set Category / Hourly Rate / Highlighted Institution */}
       {approvingApp && (
         <div
-          className="fixed inset-0 z-[65] bg-[#072B66]/70 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[65] bg-[#072B66]/70 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           onClick={() => {
             if (!processingAppId) setApprovingApp(null);
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-md w-full p-5 shadow-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] space-y-4"
+            className="bg-white dark:bg-[#0F1F3D] rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-[#90CAF9]/70 dark:border-[#1E3A6D] space-y-4 my-6"
           >
             <div className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-[#1E3A6D] pb-3">
               <div>
@@ -1402,7 +1477,83 @@ export default function TeachersManagementView({
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3.5 text-xs max-h-[68vh] overflow-y-auto pe-1">
+              {/* Highlighted Institution Selection for Public Card */}
+              <div className="rounded-xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/70 dark:border-[#244785] p-3 space-y-2">
+                <label className="block font-extrabold text-[#0D47A1] dark:text-[#90CAF9] flex items-center gap-1.5">
+                  <Landmark className="w-3.5 h-3.5 text-[#2196F3]" />
+                  <span>{t("teachersMgmt.highlightedInstLabel")}</span>
+                </label>
+                <input
+                  type="text"
+                  value={approveDisplayInstitution}
+                  onChange={(e) => setApproveDisplayInstitution(e.target.value)}
+                  placeholder={t("teachersMgmt.highlightedInstPlaceholder")}
+                  className="w-full p-2.5 rounded-xl border border-[#90CAF9]/80 dark:border-[#244785] bg-white dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 font-bold focus:outline-none focus:border-[#2196F3]"
+                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    {t("teachersMgmt.quickPickInstitutions")}
+                  </span>
+                  {Array.from(
+                    new Set(
+                      [
+                        approvingApp.currentUniversity,
+                        approvingApp.institutionAttended,
+                        ...FEATURED_INSTITUTIONS,
+                      ]
+                        .map((s) => String(s || "").trim())
+                        .filter(Boolean)
+                    )
+                  ).map((inst) => (
+                    <button
+                      key={inst}
+                      type="button"
+                      onClick={() => setApproveDisplayInstitution(inst)}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                        approveDisplayInstitution === inst
+                          ? "bg-[#0D47A1] dark:bg-[#2196F3] text-white border-[#0D47A1] dark:border-[#2196F3]"
+                          : "bg-white dark:bg-[#0B1730] text-[#0D47A1] dark:text-[#90CAF9] border-[#90CAF9]/70 dark:border-[#244785] hover:border-[#2196F3]"
+                      }`}
+                    >
+                      {inst}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  {t("teachersMgmt.highlightedInstHint")}
+                </p>
+              </div>
+
+              {/* Optional Subjects Tags for Public Card */}
+              <div>
+                <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1 flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-[#2196F3]" />
+                  <span>{t("teachersMgmt.subjectsLabel")}</span>
+                </label>
+                <input
+                  type="text"
+                  value={approveSubjectsText}
+                  onChange={(e) => setApproveSubjectsText(e.target.value)}
+                  placeholder={t("teachersMgmt.subjectsPlaceholder")}
+                  className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
+                />
+              </div>
+
+              {/* Optional Short Bio */}
+              <div>
+                <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
+                  {t("teachersMgmt.bioLabel")}
+                </label>
+                <textarea
+                  rows={2}
+                  value={approveBio}
+                  onChange={(e) => setApproveBio(e.target.value)}
+                  placeholder={t("teachersMgmt.bioPlaceholder")}
+                  className="w-full p-2.5 rounded-xl border border-[#90CAF9]/70 dark:border-[#244785] bg-[#F8FBFF] dark:bg-[#0B1730] text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2196F3]"
+                />
+              </div>
+
               <div>
                 <label className="block font-bold text-[#0D47A1] dark:text-[#90CAF9] mb-1">
                   {t("payroll.colCategory")}
@@ -1472,6 +1623,9 @@ export default function TeachersManagementView({
                     teacherCategory: approveCategory,
                     hourlyRate: Number(approveHourlyRate || 0),
                     rateCurrency: approveCurrency,
+                    displayInstitution: approveDisplayInstitution,
+                    subjectsText: approveSubjectsText,
+                    bio: approveBio,
                   })
                 }
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-4 rounded-xl text-xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
@@ -1486,6 +1640,39 @@ export default function TeachersManagementView({
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL: Admin Edit Teacher Profile or Application */}
+      {editingTarget?.record && (
+        <AdminTeacherEditModal
+          key={`${editingTarget.mode}-${editingTarget.record._id || editingTarget.record.id}`}
+          mode={editingTarget.mode}
+          record={editingTarget.record}
+          isOpen={Boolean(editingTarget)}
+          onClose={() => setEditingTarget(null)}
+          onSaved={(updatedRecord) => {
+            if (!updatedRecord) return;
+            const updatedId = String(updatedRecord._id || updatedRecord.id);
+            if (editingTarget.mode === "teacher") {
+              setTeachers((prev) =>
+                prev.map((item) =>
+                  String(item._id || item.id) === updatedId
+                    ? { ...item, ...updatedRecord }
+                    : item
+                )
+              );
+            } else {
+              setApplications((prev) =>
+                prev.map((item) =>
+                  String(item._id || item.id) === updatedId
+                    ? { ...item, ...updatedRecord }
+                    : item
+                )
+              );
+              fetchTeachers();
+            }
+          }}
+        />
       )}
 
       {/* MODAL: Reject Application */}

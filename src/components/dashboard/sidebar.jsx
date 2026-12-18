@@ -50,6 +50,7 @@ import LinkPendingIndicator from "@/components/shared/LinkPendingIndicator";
 const SIDEBAR_ID_KEY_MAP = {
   "super-admin-panel": "sidebar.superAdminPanel",
   "admin-core": "sidebar.adminDashboard",
+  "academics-mgmt": "sidebar.academicsMgmt",
   "students-mgmt": "sidebar.studentsMgmt",
   "teachers-mgmt": "sidebar.teachersMgmt",
   "courses-mgmt": "sidebar.coursesMgmt",
@@ -68,18 +69,20 @@ const SIDEBAR_HREF_KEY_MAP = {
   "/dashboard/super-admin/settings": "sidebar.instituteSettings",
   "/dashboard/admin/overview": "sidebar.overviewSummary",
   "/dashboard/admin/users": "sidebar.usersDirectory",
-  "/dashboard/admin/students-management/directory": "sidebar.allStudents",
-  "/dashboard/admin/students-management/admissions": "sidebar.newAdmissions",
-  "/dashboard/admin/students-management/batches": "sidebar.batchesClasses",
-  "/dashboard/admin/students-management/attendance": "sidebar.studentAttendance",
-  "/dashboard/admin/students-management/reports": "sidebar.monthlyReports",
-  "/dashboard/admin/students-management/status": "sidebar.studentStatus",
-  "/dashboard/admin/teachers-management/directory": "sidebar.allTeachers",
-  "/dashboard/admin/teachers-management/applications": "sidebar.teacherApps",
-  "/dashboard/admin/teachers-management/attendance": "sidebar.teacherAttendance",
-  "/dashboard/admin/teachers-management/leaves": "sidebar.teacherLeaves",
-  "/dashboard/admin/course-management": "sidebar.allCoursesCatalog",
-  "/dashboard/admin/course-management/create": "sidebar.createCourse",
+  "/dashboard/admin/academics": "sidebar.academicsHub",
+  "/dashboard/admin/academics/students-management/directory": "sidebar.allStudents",
+  "/dashboard/admin/academics/students-management/admissions": "sidebar.newAdmissions",
+  "/dashboard/admin/academics/students-management/batches": "sidebar.batchesClasses",
+  "/dashboard/admin/academics/students-management/attendance": "sidebar.studentAttendance",
+  "/dashboard/admin/academics/students-management/reports": "sidebar.monthlyReports",
+  "/dashboard/admin/academics/students-management/status": "sidebar.studentStatus",
+  "/dashboard/admin/academics/teachers-management/directory": "sidebar.allTeachers",
+  "/dashboard/admin/academics/teachers-management/applications": "sidebar.teacherApps",
+  "/dashboard/admin/academics/teachers-management/attendance": "sidebar.teacherAttendance",
+  "/dashboard/admin/academics/teachers-management/leaves": "sidebar.teacherLeaves",
+  "/dashboard/admin/academics/course-management": "sidebar.allCoursesCatalog",
+  "/dashboard/admin/academics/course-management/create": "sidebar.createCourse",
+  "/dashboard/admin/academics/certificates": "sidebar.certificatesGen",
   "/dashboard/admin/finance": "sidebar.incomeExpenseLedger",
   "/dashboard/admin/finance/payroll": "sidebar.teacherPayroll",
   "/dashboard/admin/finance/student-fees": "sidebar.studentFeeTracker",
@@ -91,7 +94,6 @@ const SIDEBAR_HREF_KEY_MAP = {
   "/dashboard/admin/reviews": "sidebar.reviewsMgmt",
   "/dashboard/admin/ebooks": "sidebar.ebooksLibrary",
   "/dashboard/admin/notices": "sidebar.noticeMgmt",
-  "/dashboard/admin/certificates": "sidebar.certificatesGen",
   "/dashboard/messages": "sidebar.messages",
   "/dashboard/profile/general": "sidebar.generalInfo",
   "/dashboard/id-card": "sidebar.digitalIdCard",
@@ -177,26 +179,19 @@ export default function Sidebar({
       siteConfig.dashboardNav?.[userRole] ||
       siteConfig.dashboardNav?.student ||
       [];
-    return rawNav.map((item, idx) => {
-      const groupKey = SIDEBAR_ID_KEY_MAP[item.id] || SIDEBAR_HREF_KEY_MAP[normalizePath(item.href)];
-      return {
-        ...item,
-        title: groupKey ? t(groupKey, item.title) : item.title,
-        key: item.id || item.href || `${item.title}-${idx}`,
-        icon: resolveIcon(item.icon),
-        children: Array.isArray(item.children)
-          ? item.children.map((child, cIdx) => {
-            const childKey = SIDEBAR_HREF_KEY_MAP[normalizePath(child.href)];
-            return {
-              ...child,
-              title: childKey ? t(childKey, child.title) : child.title,
-              key: child.href || `${child.title}-${cIdx}`,
-              icon: resolveIcon(child.icon),
-            };
-          })
-          : null,
-      };
-    });
+    const mapNavTree = (nodes) =>
+      nodes.map((item, idx) => {
+        const labelKey =
+          SIDEBAR_ID_KEY_MAP[item.id] || SIDEBAR_HREF_KEY_MAP[normalizePath(item.href)];
+        return {
+          ...item,
+          title: labelKey ? t(labelKey, item.title) : item.title,
+          key: item.id || item.href || `${item.title}-${idx}`,
+          icon: resolveIcon(item.icon),
+          children: Array.isArray(item.children) ? mapNavTree(item.children) : null,
+        };
+      });
+    return mapNavTree(rawNav);
   }, [userRole, t]);
 
   // Helper to check whether a specific leaf href is active
@@ -205,14 +200,26 @@ export default function Sidebar({
     return cleanPath === normalizePath(href);
   };
 
-  // Identify which parent group currently owns the active route
-  const activeParentKey = useMemo(() => {
-    for (const item of navItems) {
-      if (item.children && item.children.some((child) => isLeafActive(child.href))) {
-        return item.key;
+  // Identify all ancestor group keys owning the active route (supports nested groups like Academics)
+  const activeParentKeys = useMemo(() => {
+    const matched = new Set();
+    const walk = (nodes) => {
+      let anyActive = false;
+      for (const node of nodes) {
+        if (node.children && node.children.length > 0) {
+          const childActive = walk(node.children);
+          if (childActive) {
+            matched.add(node.key);
+            anyActive = true;
+          }
+        } else if (node.href && cleanPath === normalizePath(node.href)) {
+          anyActive = true;
+        }
       }
-    }
-    return null;
+      return anyActive;
+    };
+    walk(navItems);
+    return matched;
   }, [navItems, cleanPath]);
 
   // Track user's manual expand/collapse toggles (key -> boolean)
@@ -222,14 +229,14 @@ export default function Sidebar({
     if (Object.prototype.hasOwnProperty.call(manualOpenState, groupKey)) {
       return manualOpenState[groupKey];
     }
-    return groupKey === activeParentKey;
+    return activeParentKeys.has(groupKey);
   };
 
   const toggleGroup = (groupKey) => {
     setManualOpenState((prev) => {
       const current = Object.prototype.hasOwnProperty.call(prev, groupKey)
         ? prev[groupKey]
-        : groupKey === activeParentKey;
+        : activeParentKeys.has(groupKey);
       return { ...prev, [groupKey]: !current };
     });
   };
@@ -300,9 +307,9 @@ export default function Sidebar({
           {navItems.map((item) => {
             const Icon = item.icon;
 
-            // Collapsible Parent Menu Item
+            // Collapsible Parent Menu Item (supports 1 or 2 nesting levels)
             if (item.children && item.children.length > 0) {
-              const hasActiveChild = item.key === activeParentKey;
+              const hasActiveChild = activeParentKeys.has(item.key);
               const expanded = isGroupExpanded(item.key);
 
               return (
@@ -338,6 +345,70 @@ export default function Sidebar({
                       <div className="ms-4 ps-2.5 py-1 border-s-2 border-[#90CAF9]/70 dark:border-[#90CAF9]/25 space-y-1">
                         {item.children.map((child) => {
                           const ChildIcon = child.icon;
+
+                          // Nested Sub-Group inside a Parent Group (e.g. Academics -> Teachers / Students / Courses)
+                          if (child.children && child.children.length > 0) {
+                            const subHasActive = activeParentKeys.has(child.key);
+                            const subExpanded = isGroupExpanded(child.key);
+
+                            return (
+                              <div key={child.key} className="space-y-1">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleGroup(child.key)}
+                                  aria-expanded={subExpanded}
+                                  className={`w-full min-h-[38px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer text-start ${subHasActive
+                                      ? "bg-[#E3F2FD]/90 dark:bg-[#162C54] text-[#0D47A1] dark:text-[#90CAF9]"
+                                      : "text-slate-600 dark:text-slate-300 hover:bg-[#E3F2FD]/70 dark:hover:bg-[#132544] hover:text-[#0D47A1] dark:hover:text-white"
+                                    }`}
+                                >
+                                  <span className="flex items-center gap-2 min-w-0">
+                                    <ChildIcon className="w-3.5 h-3.5 shrink-0 text-[#2196F3] dark:text-sky-400" />
+                                    <span className="leading-snug truncate">{child.title}</span>
+                                  </span>
+                                  <ChevronDown
+                                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${subExpanded ? "rotate-180 text-[#2196F3] dark:text-sky-400" : "text-slate-400"
+                                      }`}
+                                  />
+                                </button>
+
+                                <div
+                                  className={`grid transition-all duration-200 ease-out ${subExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                                    }`}
+                                >
+                                  <div className="overflow-hidden">
+                                    <div className="ms-3 ps-2 py-0.5 border-s border-[#90CAF9]/60 dark:border-[#90CAF9]/20 space-y-0.5">
+                                      {child.children.map((leaf) => {
+                                        const LeafIcon = leaf.icon;
+                                        const leafActive = isLeafActive(leaf.href);
+                                        return (
+                                          <Link
+                                            key={leaf.key}
+                                            href={leaf.href}
+                                            onClick={() => setIsOpen(false)}
+                                            className={`min-h-[36px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-150 ${leafActive
+                                                ? "bg-[#0D47A1] dark:bg-[#1976D2] text-white shadow-xs"
+                                                : "text-slate-600 dark:text-slate-300 hover:bg-[#E3F2FD]/80 dark:hover:bg-[#132544] hover:text-[#0D47A1] dark:hover:text-white"
+                                              }`}
+                                          >
+                                            <span className="flex items-center gap-2 min-w-0">
+                                              <LeafIcon
+                                                className={`w-3 h-3 shrink-0 ${leafActive ? "text-[#90CAF9]" : "text-[#2196F3] dark:text-sky-400"
+                                                  }`}
+                                              />
+                                              <span className="leading-snug truncate">{leaf.title}</span>
+                                            </span>
+                                            <LinkPendingIndicator inverse={leafActive} />
+                                          </Link>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          }
+
                           const childActive = isLeafActive(child.href);
                           return (
                             <Link

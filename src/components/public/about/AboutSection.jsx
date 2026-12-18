@@ -21,7 +21,10 @@ import {
   Building2,
   Check,
   ArrowUpRight,
+  Briefcase,
+  UserCircle2,
 } from "lucide-react";
+import { siteConfig } from "@/config/siteConfig";
 import { useLanguage } from "@/context/LanguageContext";
 
 const CORE_VALUES_CONFIG = [
@@ -84,7 +87,32 @@ const CORE_VALUES_CONFIG = [
 ];
 
 export default function AboutSection({ isFullPage = true }) {
-  const { t, formatNumber } = useLanguage();
+  const { lang, t, formatNumber } = useLanguage();
+
+  const chairman = siteConfig.identity?.leadership?.chairman || {};
+  const chairmanName =
+    lang === "ar"
+      ? chairman.nameAr || chairman.nameEn || chairman.name
+      : lang === "bn"
+      ? chairman.name || chairman.nameEn
+      : chairman.nameEn || chairman.name;
+  const chairmanRole =
+    lang === "ar"
+      ? chairman.roleAr || chairman.roleEn
+      : lang === "bn"
+      ? chairman.roleBn || chairman.roleEn
+      : chairman.roleEn || chairman.roleBn;
+  const chairmanBio =
+    lang === "ar"
+      ? chairman.bioAr || chairman.bioEn
+      : lang === "bn"
+      ? chairman.bioBn || chairman.bioEn
+      : chairman.bioEn || chairman.bioBn;
+  const facultyOverviewText =
+    lang === "bn"
+      ? siteConfig.identity?.leadership?.facultyOverview?.bn
+      : siteConfig.identity?.leadership?.facultyOverview?.en ||
+        siteConfig.identity?.leadership?.facultyOverview?.bn;
 
   const padNum = (n) => formatNumber(n < 10 ? `0${n}` : `${n}`);
 
@@ -469,6 +497,105 @@ export default function AboutSection({ isFullPage = true }) {
                       <span>{item.label}</span>
                     </span>
                   ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 1B: MANAGEMENT & LEADERSHIP */}
+        <section id="leadership" className="space-y-8 scroll-mt-24">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#90CAF9]/50 dark:border-[#1E3A6D]">
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#162C54] border border-[#90CAF9]/80 dark:border-[#244785] px-3.5 py-1 text-xs font-bold text-[#0D47A1] dark:text-[#90CAF9] shadow-2xs">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2196F3]" />
+                <span>{t("about.leadershipBadge")}</span>
+              </div>
+
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#0D47A1] dark:text-white tracking-tight leading-tight">
+                {t("about.leadershipTitleStart")}{" "}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0D47A1] to-[#2196F3] dark:from-[#64B5F6] dark:to-[#90CAF9]">
+                  {t("about.leadershipTitleHighlight")}
+                </span>
+              </h2>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md lg:text-end leading-relaxed">
+              {t("about.leadershipSubtitle")}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div className="lg:col-span-5 relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#072B66] via-[#0D47A1] to-[#1565C0] dark:from-[#0A1E46] dark:via-[#0F2F6B] dark:to-[#15418D] text-white p-7 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.28)] dark:border dark:border-[#244785] flex flex-col justify-between gap-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-15 bg-lattice"
+              />
+              <div className="relative space-y-4">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 px-3 py-1 text-[11px] font-bold text-[#90CAF9]">
+                  <Award className="w-3.5 h-3.5" />
+                  <span>{t("about.leadershipPatronLabel")}</span>
+                </span>
+                <div className="flex items-center gap-4 pt-1">
+                  <div className="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <UserCircle2 className="w-8 h-8 text-[#90CAF9]" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-extrabold text-white leading-snug">
+                      {chairmanName}
+                    </h3>
+                    <p className="text-xs font-bold text-[#90CAF9] mt-0.5">
+                      {chairmanRole}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-xs sm:text-sm text-[#E3F2FD]/90 leading-relaxed">
+                  {chairmanBio}
+                </p>
+              </div>
+              <div className="relative pt-4 border-t border-white/15 flex items-center justify-between text-[11px] font-bold text-[#90CAF9]">
+                <span>{t("brand.short")}</span>
+                <span>{t("brand.mode")}</span>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="rounded-3xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#1E3A6D] p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#E3F2FD] dark:bg-[#162C54] text-[#2196F3] flex items-center justify-center">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-lg font-extrabold text-[#0D47A1] dark:text-white">
+                    {t("about.leadershipFacultyPanelTitle")}
+                  </h3>
+                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {facultyOverviewText}
+                  </p>
+                </div>
+                <Link
+                  href="/career"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0D47A1] dark:text-[#64B5F6] hover:text-[#2196F3] transition-colors"
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>{t("about.leadershipJoinFacultyBtn")}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="rounded-3xl bg-[#F4F9FF] dark:bg-[#13264A] border border-[#90CAF9]/80 dark:border-[#244785] p-6 shadow-[0_18px_40px_-15px_rgba(13,71,161,0.14)] dark:shadow-black/30 flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-[#0F1F3D] border border-[#90CAF9]/70 dark:border-[#244785] text-[#2196F3] flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-lg font-extrabold text-[#0D47A1] dark:text-white">
+                    {t("about.leadershipQualityTitle")}
+                  </h3>
+                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {t("about.leadershipQualityDesc")}
+                  </p>
+                </div>
+                <div className="pt-3 border-t border-[#90CAF9]/40 dark:border-[#1E3A6D] text-[11px] font-bold text-[#0D47A1] dark:text-[#90CAF9]">
+                  {t("home.academicMonitoring")}
                 </div>
               </div>
             </div>
